@@ -119,6 +119,7 @@
   .row-actions { margin-left: 0; width: 100%; justify-content: flex-start; }
   .form-section { padding: 20px; border-radius: 12px; }
   .form-grid, .question-grid { grid-template-columns: 1fr; gap: 16px; }
+  .form-grid.form-grid--3 { grid-template-columns: repeat(2, 1fr); }
   .region-form-fields { grid-template-columns: 1fr; gap: 16px; }
   .question-grid fieldset { flex-direction: column; align-items: flex-start; gap: 12px; }
   .question-grid legend { max-width: none; }
@@ -446,6 +447,43 @@
 .filter-grid .filter-count { color: var(--muted); font-size: 13px; }
 .filter-grid > .span-all { grid-column: 1 / -1; }
 
+/* Filter ringkas: hemat tinggi supaya tabel data entry lebih cepat terlihat. */
+.filter-panel--compact { padding: 12px 14px; margin-bottom: 14px; border-radius: 12px; }
+.filter-panel--compact:hover { transform: none; box-shadow: var(--shadow-sm); }
+.filter-grid--compact { gap: 10px 12px; }
+.filter-grid--compact label { font-size: 11.5px; }
+.filter-grid--compact input,
+.filter-grid--compact select { margin-top: 4px; padding: 7px 10px; border-radius: 6px; font-size: 13px; }
+.filter-grid--compact button { padding: 7px 12px; border-radius: 6px; font-size: 12.5px; line-height: 1.2; }
+.filter-grid--compact .filter-meta { font-size: 11.5px; }
+.filter-grid--compact .filter-pager { gap: 8px; }
+.filter-grid--compact .filter-pager span { font-size: 11.5px; }
+.filter-bulk--compact { padding: 7px 10px; border-radius: 6px; gap: 8px; }
+.filter-bulk--compact span { font-size: 12px; }
+.filter-bulk--compact button { padding: 6px 10px; font-size: 12px; border-radius: 6px; }
+
+/* Notifikasi aturan pemilihan (Duplicate) di atas tabel. */
+.notice { margin: 0; padding: 8px 10px; border-radius: 6px; font-size: 12.5px; line-height: 1.5; }
+.notice-warn { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-weight: 600; }
+.notice-info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; font-weight: 600; }
+
+/* Duplicate: sorot Tanggal Entry agar user memeriksa tanggal dulu. */
+.duplicate-banner { margin: 0 0 14px; padding: 10px 12px; border: 1px solid #fcd34d; background: #fffbeb; color: #92400e; border-radius: 8px; font-size: 13px; line-height: 1.55; }
+.form-grid label.is-duplicate-field { color: #b45309; }
+.form-grid .duplicate-date-input {
+  border: 2px solid #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  font-weight: 700;
+  box-shadow: 0 0 0 3px rgba(245, 187, 13, 0.3);
+}
+.form-grid .duplicate-date-input:focus {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  box-shadow: 0 0 0 3px rgba(245, 187, 13, 0.45);
+}
+.duplicate-hint { display: block; margin-top: 4px; color: #b45309; font-size: 11px; font-weight: 700; }
+
 /* === Skala tipografi & blok modul seragam === */
 .module-page { overflow-x: hidden; }
 .module-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 32px; }
@@ -510,6 +548,11 @@
 .compact-form .page-heading h1 { font-size: 22px; }
 .compact-form .page-heading p { font-size: 12px; }
 .compact-form .page-heading .primary { padding: 10px 16px; font-size: 13px; }
+/* Grid 3 kolom untuk form ringkas (mis. Informasi Entry) — hemat baris. */
+.form-grid--3 { grid-template-columns: repeat(3, 1fr); }
+.compact-form .section-title { margin-bottom: 14px; padding-bottom: 10px; }
+.compact-form .form-actions { gap: 10px; }
+.compact-form .form-actions button { padding: 9px 16px; font-size: 13px; }
 
 .auth-shell { min-height: 100vh; display: grid; place-items: center; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); padding: 20px; }
 .auth-card { width: 100%; max-width: 400px; padding: 48px 40px; border: 1px solid var(--line); border-radius: 24px; background: var(--paper); box-shadow: var(--shadow-xl); text-align: center; animation: slideUp 0.6s ease-out; backdrop-filter: blur(10px); background: rgba(255, 255, 255, 0.95); }
@@ -524,6 +567,10 @@
 .auth-card .primary { width: 100%; margin-top: 8px; padding: 14px; font-size: 15px; }
 .auth-copy { margin: 20px 0 0; color: var(--muted); font-size: 12px; }
 .auth-error { margin-bottom: 20px; padding: 12px 16px; border-radius: 10px; background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); color: #dc2626; font-size: 13px; text-align: left; border: 1px solid #fecaca; }
+.auth-info { margin-bottom: 20px; padding: 12px 16px; border-radius: 10px; background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); color: #0f766e; font-size: 13px; text-align: left; border: 1px solid #a7f3d0; }
+.auth-forgot { display: block; width: 100%; margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; background: transparent; color: var(--teal); font-size: 13px; font-weight: 700; cursor: pointer; transition: all 0.2s ease; }
+.auth-forgot:hover { background: var(--mint); border-color: var(--teal); }
+.auth-forgot:disabled { opacity: 0.6; cursor: default; }
 .auth-loading { color: var(--muted); font-size: 15px; font-weight: 500; }
 .logout { border: 1px solid var(--line); background: #fff; color: var(--coral); padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; transition: all 0.2s ease; cursor: pointer; }
 .logout:hover { background: #fef2f2; border-color: var(--coral); transform: translateY(-1px); }
@@ -780,13 +827,16 @@ table.uji-air-table {
   .dist-name { width: 96px; font-size: 12px; }
   .entry-row .text-button { margin-left: 0; }
   .filter-grid.cols-2, .filter-grid.cols-3, .filter-grid.cols-4 { grid-template-columns: 1fr; }
+  /* Panel filter ringkas tetap 2 kolom di tablet supaya tidak memanjang. */
+  .filter-grid--compact.cols-3, .filter-grid--compact.cols-4 { grid-template-columns: repeat(2, 1fr); }
   .modal-overlay { padding: 16px; }
   .modal-overlay .modal-content.auth-card { width: 100% !important; max-width: 400px !important; margin: 40px auto !important; }
 }
 
-/* HP layar kecil: rapatkan topbar, kartu, dan konten */
 @media (max-width: 640px) {
   .topbar { padding: 0 12px; }
+  .filter-grid--compact.cols-2, .filter-grid--compact.cols-3, .filter-grid--compact.cols-4 { grid-template-columns: 1fr; }
+  .form-grid.form-grid--3 { grid-template-columns: 1fr; }
   .brand strong { font-size: 12px; letter-spacing: 0.5px; }
   .avatar { width: 34px; height: 34px; font-size: 12px; }
   .logout { padding: 8px 10px; font-size: 12px; }

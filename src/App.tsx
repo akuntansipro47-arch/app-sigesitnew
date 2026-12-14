@@ -771,11 +771,14 @@ function App() {
   const [pkmInfo, setPkmInfo] = useState<PKMInfo | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
-  const [profileLoaded, setProfileLoaded] = useState(!supabaseConfigured)
   const [authReady, setAuthReady] = useState(!supabaseConfigured)
   const [showChangePassword, setShowChangePassword] = useState(false)
   const [changePasswordError, setChangePasswordError] = useState('')
   const [changePasswordSubmitting, setChangePasswordSubmitting] = useState(false)
+  // Modal "buat kata sandi baru" setelah user membuka tautan Lupa password.
+  const [showRecoveryPassword, setShowRecoveryPassword] = useState(false)
+  const [recoveryError, setRecoveryError] = useState('')
+  const [recoverySubmitting, setRecoverySubmitting] = useState(false)
 
   const reloadWaterTests = useCallback(async () => {
     if (!supabaseConfigured || !supabase || !profile) return
@@ -895,22 +898,88 @@ function App() {
     }
   }
 
+  // Kata sandi baru dari tautan pemulihan (Lupa password). Tidak perlu
+  // memasukkan kata sandi lama karena sesi recovery sudah terotentikasi.
+  async function handleSetNewPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !session) return
+
+    const data = new FormData(event.currentTarget)
+    const newPassword = String(data.get('newPassword') ?? '')
+    const confirmPassword = String(data.get('confirmPassword') ?? '')
+
+    setRecoveryError('')
+
+    if (newPassword !== confirmPassword) {
+      setRecoveryError('Kata sandi baru tidak cocok dengan konfirmasi.')
+      return
+    }
+
+    if (newPassword.length < 8) {
+      setRecoveryError('Kata sandi baru minimal 8 karakter.')
+      return
+    }
+
+    setRecoverySubmitting(true)
+
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
+
+      if (updateError) {
+        setRecoveryError('Gagal memperbarui kata sandi: ' + updateError.message)
+        return
+      }
+
+      // Tandai kata sandi sudah permanen supaya tidak dipaksa ganti lagi.
+      // Catatan keamanan: jangan pernah menyimpan plaintext password di database.
+      const { error: profileError } = await supabase.from('profiles').update({
+        is_temp_password: false,
+      }).eq('id', session.user.id)
+
+      if (profileError) {
+        console.warn('Gagal memperbarui status kata sandi:', profileError.message)
+      }
+
+      setProfile(current => current ? { ...current, isTempPassword: false } : current)
+      setShowRecoveryPassword(false)
+      alert('Kata sandi berhasil diubah! Gunakan kata sandi baru untuk login berikutnya.')
+    } catch (err) {
+      setRecoveryError('Terjadi kesalahan: ' + (err instanceof Error ? err.message : 'Unknown error'))
+    } finally {
+      setRecoverySubmitting(false)
+    }
+  }
+
   useEffect(() => {
     if (!supabaseConfigured || !supabase) return
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session)
       setAuthReady(true)
     })
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession)
       setAuthReady(true)
+      // Tautan "Lupa password?" diterima — minta user membuat kata sandi baru.
+      if (event === 'PASSWORD_RECOVERY') {
+        setShowRecoveryPassword(true)
+        setRecoveryError('')
+        // Bersihkan parameter tautan dari URL supaya refresh tidak memicu ulang.
+        try {
+          const url = new URL(window.location.href)
+          url.searchParams.delete('code')
+          url.searchParams.delete('type')
+          url.searchParams.delete('error')
+          url.hash = ''
+          window.history.replaceState(null, '', url.pathname + url.search)
+        } catch { /* abaikan */ }
+      }
     })
     return () => listener.subscription.unsubscribe()
   }, [])
 
   useEffect(() => {
     async function loadProfile() {
-      if (!supabase || !session) { setProfile(null); setProfileLoaded(true); profileSessionRef.current = null; return }
+      if (!supabase || !session) { setProfile(null); profileSessionRef.current = null; return }
       // Retry profile loading with delay if initial load fails
       for (let i = 0; i < 3; i++) {
         const { data, error } = await supabase.from('profiles').select('*').eq('id', session.user.id).single()
@@ -918,7 +987,6 @@ function App() {
         if (!error && data) {
           const profileData = mapProfileRow(data as ProfileRow)
           setProfile(profileData)
-          setProfileLoaded(true)
           // Tampilkan modal ganti password hanya saat sesi user baru terbentuk
           // (login). Pembacaan ulang dalam sesi yang sama tidak boleh
           // memunculkan ulang modal dari data basi.
@@ -948,29 +1016,9 @@ function App() {
   }, [session])
 
   // ==================== Auto-update (PWA) ====================
-  // Setiap build baru, server menayangkan sw.js baru. Workbox memakai
-  // skipWaiting + clientsClaim, jadi SW baru langsung aktif dan mengambil
-  // alih halaman. Begitu 'controllerchange' terjadi, halaman di-reload
-  // sekali — user langsung mendapat versi terbaru tanpa refresh manual,
-  // pada login pertama setelah perubahan ter-deploy.
-  // Penjaga: simpan versi build yang terakhir di-reload. Reload hanya
-  // terjadi bila versi yang sedang berjalan berbeda, sehingga update
-  // berikutnya tetap terdeteksi dan tidak terjadi reload berulang.
-  useEffect(() => {
-    if (!profileLoaded || !('serviceWorker' in navigator) || !import.meta.env.PROD) return
-    const RELOADED_KEY = 'sigesit-pwa-reloaded-version'
-    const onControllerChange = () => {
-      if (sessionStorage.getItem(RELOADED_KEY) === __APP_VERSION__) return
-      sessionStorage.setItem(RELOADED_KEY, __APP_VERSION__)
-      window.location.reload()
-    }
-    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange)
-    // Paksa pemeriksaan update saat aplikasi dibuka (login pertama setelah deploy)
-    navigator.serviceWorker.ready
-      .then((registration) => registration.update().catch(() => {}))
-      .catch(() => {})
-    return () => navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange)
-  }, [profileLoaded])
+  // Logika pindah ke src/lib/pwa.ts dan dipanggil dari main.tsx, sehingga
+  // pengecekan update tetap berjalan di halaman login (tidak bergantung pada
+  // selesainya pemuatan profil setelah login).
 
   const reloadRegions = useCallback(async () => {
     async function loadRegions() {
@@ -1119,13 +1167,13 @@ function App() {
       if (supabaseConfigured && supabase) {
         try {
           console.log('Loading PKM info from database...')
-          const { data, error } = await supabase.from('pkm_info').select('*').single()
+          // maybeSingle(): tabel bisa masih kosong. single() dianggap error (406)
+          // oleh PostgREST saat 0 baris, sehingga console penuh error palsu.
+          const { data, error } = await supabase.from('pkm_info').select('*').limit(1).maybeSingle()
           console.log('Load PKM info result:', { data, error: error?.message })
           
           if (error) {
             console.error('Error loading PKM info:', error)
-            // This is expected if no PKM info exists yet
-            console.log('No PKM info found, will use defaults')
           } else if (data) {
             setPkmInfo(mapPKMInfoRow(data as PKMInfoRow))
             console.log('PKM info loaded successfully')
@@ -1202,7 +1250,7 @@ function App() {
 
   return <main className="app-shell">
     {/* Change Password Modal for Temporary Password */}
-    {showChangePassword && (
+    {showChangePassword && !showRecoveryPassword && (
       <div className="modal-overlay">
         <div className="modal-content auth-card" style={{ maxWidth: '400px', margin: '100px auto' }}>
           <h2>Ubah Kata Sandi</h2>
@@ -1223,6 +1271,29 @@ function App() {
             </label>
             <button className="primary" disabled={changePasswordSubmitting} type="submit" style={{ width: '100%', marginTop: '16px' }}>
               {changePasswordSubmitting ? 'Memproses…' : 'Ubah Kata Sandi'}
+            </button>
+          </form>
+        </div>
+      </div>
+    )}
+    {/* Modal buat kata sandi baru setelah membuka tautan Lupa password */}
+    {showRecoveryPassword && session && (
+      <div className="modal-overlay">
+        <div className="modal-content auth-card" style={{ maxWidth: '400px', margin: '100px auto' }}>
+          <h2>Buat Kata Sandi Baru</h2>
+          <p>Tautan pemulihan diterima. Tentukan kata sandi baru untuk akun Anda.</p>
+          {recoveryError && <div className="auth-error">{recoveryError}</div>}
+          <form onSubmit={handleSetNewPassword}>
+            <label>
+              Kata sandi baru
+              <input name="newPassword" required type="password" minLength={8} autoComplete="new-password" />
+            </label>
+            <label>
+              Konfirmasi kata sandi baru
+              <input name="confirmPassword" required type="password" minLength={8} autoComplete="new-password" />
+            </label>
+            <button className="primary" disabled={recoverySubmitting} type="submit" style={{ width: '100%', marginTop: '16px' }}>
+              {recoverySubmitting ? 'Memproses…' : 'Simpan Kata Sandi Baru'}
             </button>
           </form>
         </div>
@@ -2161,6 +2232,9 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
   // --- Sapaan & info umum ---
   const pkmName = pkmInfo?.namaPkm || 'PKM Padasuka'
   const firstName = (profile?.fullName || 'Syifa').split(' ')[0]
+  // Kader: sertakan nama posyandu yang diambil dari username akun
+  // (mis. Melati1P@sigesit.local -> Posyandu Melati1P).
+  const posyanduName = profileRole === 'kader' ? (profile?.username?.trim() || '') : ''
 
   // Daftar modul pada tagline mengikuti akses pengguna.
   // Akses kader: "Entry Data, Jentik dan DBD" — tanpa Uji Air, Uji Udara, dan Pangan.
@@ -2186,7 +2260,7 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
     <div className="page-heading dashboard-heading">
       <div>
         <p className="eyebrow">DASHBOARD INFORMASI</p>
-        <h1>{greeting}, {firstName}.</h1>
+        <h1>{greeting}, {firstName}{posyanduName ? ` Posyandu ${posyanduName}` : ''}.</h1>
         <p>Ringkasan real-time wilayah kerja {pkmName} — periode {periodLabel}. {taglineList} dalam satu layar.</p>
       </div>
       <div className="dash-toolbar">
@@ -2671,6 +2745,11 @@ async function deleteEntriesById(ids: string[]): Promise<string[]> {
 }
 
 function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null; kelurahan: Region[]; rw: Region[]; rt: Region[] }) {
+  // Kader: label modul menyertakan nama posyandu dari username akun
+  // (mis. Melati1P@sigesit.local -> "Data Entry - Posyandu Melati1P").
+  const entryEyebrow = profile?.role === 'kader' && profile.username?.trim()
+    ? `Data Entry - Posyandu ${profile.username.trim()}`
+    : 'Entry Data'
   const [entries, setEntries] = useState<Entry[]>([])
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
@@ -2699,6 +2778,15 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
   // Pengaman hapus massal: panel konfirmasi dengan ketik teks "HAPUS".
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
   const [bulkConfirmText, setBulkConfirmText] = useState('')
+  // Notifikasi di halaman daftar (mis. aturan pemilihan untuk Duplicate).
+  // Dipisah dari `error` karena `error` menutupi seluruh halaman daftar.
+  const [notice, setNotice] = useState<{ kind: 'info' | 'warn'; text: string } | null>(null)
+  // Mode Duplicate: form dibuka berisi salinan data sumber tetapi disimpan
+  // sebagai record BARU (editing tetap null → cabang INSERT di submit).
+  const [duplicating, setDuplicating] = useState(false)
+  const [duplicateSourceNumber, setDuplicateSourceNumber] = useState<number | null>(null)
+  const [focusEntryDate, setFocusEntryDate] = useState(false)
+  const entryDateRef = useRef<HTMLInputElement>(null)
 
   // Filter regions based on user profile.
   // Kader terkunci pada wilayahnya; super_admin/admin bebas memilih wilayah apapun.
@@ -3075,7 +3163,26 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
     setSelectedEntryIds([])
     setBulkConfirmOpen(false)
     setBulkConfirmText('')
+    setNotice(null)
   }, [searchKeyword, filterStart, filterEnd, filterKelurahanId, filterRwId, filterRtId])
+
+  // Saat mode Duplicate dibuka, pindahkan kursor ke Tanggal Entry setelah form
+  // selesai dirender, supaya user langsung memeriksa tanggal (lihat CSS highlight).
+  useEffect(() => {
+    if (!formOpen || !focusEntryDate) return
+    const timer = window.setTimeout(() => {
+      entryDateRef.current?.focus()
+      entryDateRef.current?.scrollIntoView({ block: 'center' })
+    }, 80)
+    return () => window.clearTimeout(timer)
+  }, [formOpen, focusEntryDate])
+
+  // Bersihkan penanda Duplicate saat form ditutup (baik setelah simpan atau batal).
+  useEffect(() => {
+    if (formOpen) return
+    setFocusEntryDate(false)
+    setDuplicateSourceNumber(null)
+  }, [formOpen])
   const totalPages = Math.max(1, Math.ceil(filteredEntries.length / ENTRY_PAGE_SIZE))
   const safePage = Math.min(tablePage, totalPages)
   const pageStartIndex = (safePage - 1) * ENTRY_PAGE_SIZE
@@ -3086,10 +3193,12 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
   const selectedSet = new Set(selectedEntryIds)
 
   function toggleSelectEntry(entryId: string) {
+    setNotice(null)
     setSelectedEntryIds((prev) => prev.includes(entryId) ? prev.filter((id) => id !== entryId) : [...prev, entryId])
   }
 
   function toggleSelectPage() {
+    setNotice(null)
     const pageIds = pageEntries.map((entry) => entry.id)
     setSelectedEntryIds((prev) => pageAllSelected
       ? prev.filter((id) => !pageIds.includes(id))
@@ -3120,6 +3229,98 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
     setSelectedEntryIds([])
     if (failures.length > 0) window.alert(`Sebagian gagal menghapus: ${failures.join('; ')}`)
     void loadEntries()
+  }
+
+  // Duplicate: salin isi 1 entry terpilih ke form baru. Form dibuka dengan
+  // `editing = null` sehingga tombol Simpan menjalankan INSERT (record baru,
+  // primary key baru) dan tidak menyentuh data sumber.
+  async function duplicateSelectedEntry() {
+    if (duplicating) return
+    if (selectedEntryIds.length === 0) {
+      setNotice({ kind: 'warn', text: 'Belum ada data dipilih. Centang tepat 1 baris pada tabel, lalu klik Duplicate.' })
+      return
+    }
+    if (selectedEntryIds.length > 1) {
+      setNotice({
+        kind: 'warn',
+        text: `Duplicate hanya dapat dilakukan untuk 1 data dalam satu proses. Saat ini terpilih ${selectedEntryIds.length} baris — lepas centang sampai tersisa 1.`,
+      })
+      return
+    }
+    const source = entries.find((entry) => entry.id === selectedEntryIds[0])
+    if (!source) {
+      setNotice({ kind: 'warn', text: 'Data terpilih tidak ditemukan di daftar. Muat ulang daftar, lalu pilih kembali.' })
+      return
+    }
+    if (!supabase) {
+      setNotice({ kind: 'warn', text: 'Koneksi Supabase belum tersedia.' })
+      return
+    }
+
+    setDuplicating(true)
+    try {
+      // Muat detail KK + jawaban kuesioner dari server (sama seperti Edit).
+      const { data: fcs, error: fcErr } = await supabase
+        .from('family_cards').select('*').eq('entry_id', source.id).order('kk_sequence')
+      if (fcErr) throw fcErr
+      const rawCards = (fcs ?? []) as any[]
+
+      const cards: FamilyCard[] = rawCards.map((fc) => ({
+        id: '',
+        entryId: '',
+        kkSequence: fc.kk_sequence,
+        kkNumber: fc.kk_number,
+        nikKepalaKeluarga: fc.nik_kepala_keluarga || '',
+        kepalaKeluarga: fc.kepala_keluarga || '',
+        address: fc.address,
+        totalJiwa: fc.total_jiwa,
+        jiwaMenetap: fc.jiwa_menetap,
+        jambanCount: fc.jamban_count,
+      }))
+
+      let responses: QuestionnaireResponse[] = []
+      if (rawCards.length > 0) {
+        const { data: qrs, error: qrErr } = await supabase
+          .from('questionnaire_responses').select('*').in('family_card_id', rawCards.map((c) => c.id))
+        if (qrErr) throw qrErr
+        // id dikosongkan (→ INSERT saat simpan) dan familyCardId dipetakan ke
+        // id sementara `temp-<index>` sesuai indeks kartu di state.
+        responses = ((qrs ?? []) as any[]).map((qr) => {
+          const cardIndex = rawCards.findIndex((c) => c.id === qr.family_card_id)
+          return {
+            id: '',
+            familyCardId: `temp-${cardIndex < 0 ? 0 : cardIndex}`,
+            pillar: qr.pillar,
+            questionCode: qr.question_code,
+            answer: qr.answer,
+          }
+        })
+      }
+
+      const lockWilayah = profile?.role === 'kader'
+      setEditing(null)
+      setError('')
+      setSelectedKelurahanId(source.kelurahanId || (lockWilayah ? profile?.kelurahanId || '' : ''))
+      setSelectedRwId(source.rwId || (lockWilayah ? profile?.rwId || '' : ''))
+      setSelectedRtId(source.rtId || (lockWilayah ? kaderDefaultRtId : ''))
+      setCurrentKkIndex(0)
+      setFamilyCards(cards)
+      setQuestionnaireResponses(normalizeSingleChoiceResponses(responses))
+      setDuplicateSourceNumber(source.entryNumber)
+      setFocusEntryDate(true)
+      setFormOpen(true)
+      setSelectedEntryIds([])
+      setNotice(null)
+      void getNextEntryNumber()
+    } catch (err) {
+      console.error('Duplicate gagal memuat detail entry:', err)
+      setNotice({
+        kind: 'warn',
+        text: `Gagal menyalin data entry: ${err instanceof Error ? err.message : 'koneksi bermasalah'}. Coba lagi.`,
+      })
+    } finally {
+      setDuplicating(false)
+    }
   }
 
   function exportExcel() {
@@ -3636,7 +3837,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
   if (error && !formOpen) return <section className="master-page">
     <div className="page-heading">
       <div>
-        <p className="eyebrow">ENTRY DATA</p>
+        <p className="eyebrow">{entryEyebrow}</p>
         <h1>Data Rumah & Keluarga</h1>
         <p>Kelola data entry kader/relawan dengan auto-filter wilayah.</p>
       </div>
@@ -3647,9 +3848,10 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
   </section>
 
   return <section className="master-page">
+    {!formOpen && (
     <div className="page-heading">
       <div>
-        <p className="eyebrow">ENTRY DATA</p>
+        <p className="eyebrow">{entryEyebrow}</p>
         <h1>Data Rumah & Keluarga</h1>
         <p>Kelola data entry kader/relawan dengan auto-filter wilayah.</p>
       </div>
@@ -3661,6 +3863,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
         <input ref={importInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleImportFile} style={{ display: 'none' }} />
       </div>
     </div>
+    )}
 
     {!formOpen && importErrors.length > 0 && (
       <div className="form-section" style={{ borderColor: '#fecaca' }}>
@@ -3696,21 +3899,40 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
       </div>
     )}
 
-    {formOpen && <form className="entry-form" onSubmit={submit}>
+    {formOpen && <form className="entry-form compact-form" onSubmit={submit}>
       <div className="page-heading">
         <div>
-          <p className="eyebrow">ENTRY DATA</p>
-          <h1>{editing ? 'Edit' : 'Tambah'} Entry</h1>
+          <p className="eyebrow">{entryEyebrow}</p>
+          <h1>{editing ? 'Edit' : duplicateSourceNumber !== null ? 'Duplicate' : 'Tambah'} Entry</h1>
           <p>Lengkapi data entry dengan kartu keluarga dan questionnaire.</p>
         </div>
+        <button className="secondary" onClick={() => setFormOpen(false)} type="button">← Kembali ke daftar</button>
       </div>
       {error && <div className="error-message">{error}</div>}
+      {duplicateSourceNumber !== null && (
+        <div className="duplicate-banner" role="status">
+          <strong>Salinan dari entry #{duplicateSourceNumber}.</strong>{' '}
+          Seluruh KK dan jawaban kuesioner disalin sebagai <strong>entry baru</strong> (data sumber tidak diubah).
+          Periksa <strong>Tanggal Entry</strong> di bawah — sudah terisi tanggal hari ini.
+        </div>
+      )}
 
       <section className="form-section">
         <h2>Informasi Entry</h2>
-        <div className="form-grid">
+        <div className="form-grid form-grid--3">
           <label>No. Urut Entry<input name="entryNumber" value={editing?.entryNumber || nextEntryNumber} disabled /></label>
-          <label>Tanggal Entry<input name="entryDate" type="date" defaultValue={editing?.entryDate || new Date().toISOString().split('T')[0]} required /></label>
+          <label className={focusEntryDate ? 'is-duplicate-field' : ''}>
+            Tanggal Entry
+            <input
+              ref={entryDateRef}
+              name="entryDate"
+              type="date"
+              defaultValue={editing?.entryDate || new Date().toISOString().split('T')[0]}
+              required
+              className={focusEntryDate ? 'duplicate-date-input' : undefined}
+            />
+            {focusEntryDate && <small className="duplicate-hint">Tanggal hari ini — periksa/ubah dulu sebelum menyimpan.</small>}
+          </label>
           <label>Nama Petugas<input value={profile?.fullName || ''} disabled /></label>
           <label>Kelurahan
             <select value={selectedKelurahanId} onChange={(e) => setSelectedKelurahanId(e.target.value)} required>
@@ -3742,8 +3964,8 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
         {familyCards.length === 0 && <div className="empty-state"><span>♙</span><h2>Belum ada kartu keluarga</h2><p>Klik tombol di atas untuk menambahkan kartu keluarga.</p></div>}
 
         {familyCards.map((fc, index) => (
-          <div key={index} className="kk-card" style={{ border: currentKkIndex === index ? '2px solid #007bff' : '1px solid #ddd', padding: '16px', marginBottom: '16px', borderRadius: '8px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+          <div key={index} className="kk-card" style={{ border: currentKkIndex === index ? '2px solid #007bff' : '1px solid #ddd', padding: '12px', marginBottom: '10px', borderRadius: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
               <strong>{index === 0 ? '🏠 Kepala Keluarga Utama' : `KK #${fc.kkSequence}`}</strong>
               <button className="text-button" onClick={() => removeFamilyCard(index)} type="button">Hapus</button>
             </div>
@@ -3790,15 +4012,15 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
             </button>
 
             {currentKkIndex === index && (
-              <div style={{ marginTop: '16px' }}>
+              <div style={{ marginTop: '12px' }}>
                 {Object.entries(questionnaireData).map(([pillar, questions]) => (
-                  <div key={pillar} style={{ marginBottom: '24px' }}>
-                    <h3 style={{ marginBottom: '12px', textTransform: 'capitalize' }}>{pillar === 'fasilitas_jamban' ? 'Fasilitas Jamban' : pillar.replace('_', ' ')}</h3>
+                  <div key={pillar} style={{ marginBottom: '14px' }}>
+                    <h3 style={{ marginBottom: '8px', textTransform: 'capitalize' }}>{pillar === 'fasilitas_jamban' ? 'Fasilitas Jamban' : pillar.replace('_', ' ')}</h3>
                     {questions.map(q => {
                       const tempFamilyCardId = fc.id || `temp-${index}`
                       const isSingleChoice = isSingleChoiceQuestionnaire(pillar)
                       return (
-                        <div key={q.code} style={{ marginBottom: '8px' }}>
+                        <div key={q.code} style={{ marginBottom: '6px' }}>
                           <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <input
                               type={isSingleChoice ? 'radio' : 'checkbox'}
@@ -3854,9 +4076,9 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
 
     {!formOpen && entries.length > 0 && (
       <>
-        {/* Filter Pencarian & Rentang Tanggal */}
-        <div className="form-section" style={{ padding: '16px', marginBottom: '20px' }}>
-          <div className="filter-grid cols-4" style={{ gap: '16px', margin: 0 }}>
+        {/* Filter Pencarian & Rentang Tanggal (versi ringkas) */}
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-4 filter-grid--compact">
             <label>Pencarian
               <input 
                 type="text" 
@@ -3900,9 +4122,13 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
             <label>Tanggal Akhir
               <input type="date" value={filterEnd} onChange={(e) => setFilterEnd(e.target.value)} min={filterStart || undefined} />
             </label>
-            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+            <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>
+                Menampilkan {pageEntries.length > 0 ? `${pageStartIndex + 1}–${pageStartIndex + pageEntries.length} ` : ''}dari {filteredEntries.length} data hasil filter{filteredEntries.length !== entries.length ? ` (total ${entries.length} data)` : ''}{totalPages > 1 ? ` · Halaman ${safePage} dari ${totalPages}` : ''}
+              </span>
               <button 
                 className="secondary" 
+                type="button"
                 onClick={() => {
                   setSearchKeyword('')
                   setFilterKelurahanId('')
@@ -3911,28 +4137,45 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
                   setFilterStart(defaultFilterStart())
                   setFilterEnd(defaultFilterEnd())
                 }}
-                style={{ width: '100%' }}
               >
                 Reset Filter
               </button>
             </div>
-            <div style={{ gridColumn: '1 / -1', color: 'var(--muted)', fontSize: '13px' }}>
-              Menampilkan {pageEntries.length > 0 ? `${pageStartIndex + 1}–${pageStartIndex + pageEntries.length} ` : ''}dari {filteredEntries.length} data hasil filter{filteredEntries.length !== entries.length ? ` (total ${entries.length} data)` : ''}{totalPages > 1 ? ` · Halaman ${safePage} dari ${totalPages}` : ''}
-            </div>
             {totalPages > 1 && (
-              <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <div className="filter-pager" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
                 <button className="secondary" type="button" disabled={safePage <= 1} onClick={() => setTablePage(safePage - 1)}>← Sebelumnya</button>
-                <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Halaman {safePage} dari {totalPages} (per halaman {ENTRY_PAGE_SIZE} baris)</span>
+                <span style={{ color: 'var(--muted)' }}>Halaman {safePage} dari {totalPages} (per halaman {ENTRY_PAGE_SIZE} baris)</span>
                 <button className="secondary" type="button" disabled={safePage >= totalPages} onClick={() => setTablePage(safePage + 1)}>Berikutnya →</button>
               </div>
             )}
-            {canBulkDelete && (
-              <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', background: selectedEntryIds.length > 0 ? '#fef2f2' : 'transparent', border: selectedEntryIds.length > 0 ? '1px solid #fecaca' : '1px dashed var(--line)', borderRadius: '8px', padding: '10px 14px' }}>
-                <span style={{ fontSize: '13px', fontWeight: 600, color: selectedEntryIds.length > 0 ? '#b91c1c' : 'var(--muted)' }}>
-                  Mode hapus massal (Super Admin): {selectedEntryIds.length > 0 ? `${selectedEntryIds.length} baris dipilih` : 'centang baris yang akan dihapus'}
-                </span>
-                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                  <button className="secondary" type="button" disabled={bulkDeleting || selectedEntryIds.length === 0} onClick={() => { setSelectedEntryIds([]); setBulkConfirmOpen(false); setBulkConfirmText('') }}>Bersihkan Pilihan</button>
+            {notice && (
+              <div
+                className={notice.kind === 'warn' ? 'notice notice-warn' : 'notice notice-info'}
+                style={{ gridColumn: '1 / -1' }}
+                role="status"
+              >
+                {notice.text}
+              </div>
+            )}
+            <div className="filter-bulk--compact" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', background: selectedEntryIds.length > 0 ? '#eff6ff' : 'transparent', border: selectedEntryIds.length > 0 ? '1px solid #bfdbfe' : '1px dashed var(--line)' }}>
+              <span style={{ fontWeight: 600, color: selectedEntryIds.length > 0 ? '#1d4ed8' : 'var(--muted)' }}>
+                {selectedEntryIds.length === 0
+                  ? `Centang 1 baris untuk Duplicate${canBulkDelete ? ' (beberapa baris untuk hapus massal)' : ''}`
+                  : selectedEntryIds.length === 1
+                    ? '1 baris dipilih — siap Duplicate'
+                    : `${selectedEntryIds.length} baris dipilih (Duplicate butuh tepat 1)`}
+              </span>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button className="secondary" type="button" disabled={bulkDeleting || selectedEntryIds.length === 0} onClick={() => { setSelectedEntryIds([]); setBulkConfirmOpen(false); setBulkConfirmText(''); setNotice(null) }}>Bersihkan Pilihan</button>
+                <button
+                  className="primary"
+                  type="button"
+                  disabled={duplicating}
+                  onClick={() => void duplicateSelectedEntry()}
+                >
+                  {duplicating ? 'Membuka form…' : `Duplicate (${selectedEntryIds.length})`}
+                </button>
+                {canBulkDelete && (
                   <button
                     className="secondary"
                     type="button"
@@ -3942,9 +4185,9 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
                   >
                     {bulkDeleting ? 'Menghapus…' : `Hapus Terpilih (${selectedEntryIds.length})`}
                   </button>
-                </div>
+                )}
               </div>
-            )}
+            </div>
             {canBulkDelete && bulkConfirmOpen && selectedEntryIds.length > 0 && (
               <div style={{ gridColumn: '1 / -1', border: '2px solid #dc2626', background: '#fff', borderRadius: '8px', padding: '14px', display: 'grid', gap: '10px' }}>
                 <strong style={{ color: '#b91c1c' }}>Konfirmasi hapus {selectedEntryIds.length} entry</strong>
@@ -3980,16 +4223,14 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
           <table className="data-table entry-results-table">
             <thead>
               <tr>
-                {canBulkDelete && (
-                  <th style={{ width: '40px' }}>
-                    <input
-                      type="checkbox"
-                      checked={pageAllSelected}
-                      onChange={() => toggleSelectPage()}
-                      aria-label="Pilih semua baris di halaman ini"
-                    />
-                  </th>
-                )}
+                <th style={{ width: '40px' }}>
+                  <input
+                    type="checkbox"
+                    checked={pageAllSelected}
+                    onChange={() => toggleSelectPage()}
+                    aria-label="Pilih semua baris di halaman ini"
+                  />
+                </th>
                 <th style={{ width: '50px' }}>No</th>
                 <th>Nomor Entry</th>
                 <th>Tanggal</th>
@@ -4006,7 +4247,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
             </thead>
             <tbody>
               {filteredEntries.length === 0 && (
-                <tr><td colSpan={canBulkDelete ? 13 : 12} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data pada rentang tanggal / pencarian ini.</td></tr>
+                <tr><td colSpan={13} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data pada rentang tanggal / pencarian ini.</td></tr>
               )}
               {pageEntries.map((entry, index) => {
                 const kelName = kelurahan.find(k => k.id === entry.kelurahanId)?.name || '-'
@@ -4024,17 +4265,15 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
                 return (
                   <Fragment key={entry.id}>
                   <tr>
-                    {canBulkDelete && (
-                      <td style={{ textAlign: 'center', borderLeft: updateBorderLeft }}>
-                        <input
-                          type="checkbox"
-                          checked={selectedSet.has(entry.id)}
-                          onChange={() => toggleSelectEntry(entry.id)}
-                          aria-label={`Pilih entry ${entry.entryNumber}`}
-                        />
-                      </td>
-                    )}
-                    <td style={{ textAlign: 'center', fontWeight: 600, borderLeft: canBulkDelete ? undefined : updateBorderLeft }}>{pageStartIndex + index + 1}</td>
+                    <td style={{ textAlign: 'center', borderLeft: updateBorderLeft }}>
+                      <input
+                        type="checkbox"
+                        checked={selectedSet.has(entry.id)}
+                        onChange={() => toggleSelectEntry(entry.id)}
+                        aria-label={`Pilih entry ${entry.entryNumber}`}
+                      />
+                    </td>
+                    <td style={{ textAlign: 'center', fontWeight: 600 }}>{pageStartIndex + index + 1}</td>
                     <td style={{ textAlign: 'center', fontWeight: 600 }}>{entry.entryNumber || '-'}</td>
                     <td>{entry.entryDate}</td>
                     <td style={{ fontWeight: 500 }}>{officerName(entry.officerId)}</td>
@@ -4083,7 +4322,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
                   </tr>
                   {isExpanded && extraKkCount > 0 && (
                     <tr className="sub-kk-row">
-                      <td colSpan={canBulkDelete ? 13 : 12}>
+                      <td colSpan={13}>
                         <div className="sub-kk-list">
                           {entry.familyCards.map((fc, fcIndex) => (
                             <div className="sub-kk-item" key={fc.id || `${entry.id}-kk-${fcIndex}`}>
@@ -4201,19 +4440,17 @@ function ProfilePage() {
     setLoading(true)
     try {
       console.log('Loading PKM info from database...')
-      const { data, error: loadError } = await supabase.from('pkm_info').select('*').single()
+      const { data, error: loadError } = await supabase.from('pkm_info').select('*').limit(1).maybeSingle()
       console.log('Load PKM info result:', { data, error: loadError?.message })
       
       if (loadError) {
         console.error('Error loading PKM info:', loadError)
-        // This is expected if no PKM info exists yet
-        console.log('No PKM info found, using defaults')
         setLoading(false)
         return
       }
       
       if (!data) {
-        console.log('No PKM info data found')
+        console.log('Data PKM belum ada, memakai nilai default')
         setLoading(false)
         return
       }
@@ -5349,9 +5586,17 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
 
     {!formOpen && tests.length > 0 && (
       <>
-        {/* Filter Lokasi, Tanggal & Pencarian */}
-        <div className="form-section" style={{ padding: '16px', marginBottom: '20px' }}>
-          <div className="filter-grid cols-3" style={{ gap: '16px', margin: 0 }}>
+        {/* Filter Lokasi, Tanggal & Pencarian (versi ringkas, sama dengan Entry Data) */}
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-4 filter-grid--compact">
+            <label>Pencarian
+              <input 
+                type="text" 
+                value={searchQuery} 
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari lokasi, kelurahan, atau tanggal..." 
+              />
+            </label>
             <label>Filter Kelurahan
               <select 
                 value={filterKelurahanId} 
@@ -5378,25 +5623,17 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
                 min={filterStart || undefined}
               />
             </label>
-            <label className="span-all">Pencarian
-              <input 
-                type="text" 
-                value={searchQuery} 
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari lokasi, kelurahan, atau tanggal..." 
-              />
-            </label>
-            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+            <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>
+                Menampilkan {filteredTests.length} dari {tests.length} data
+              </span>
               <button 
                 className="secondary" 
+                type="button"
                 onClick={() => { setFilterKelurahanId(''); setFilterStart(defaultFilterStart()); setFilterEnd(defaultFilterEnd()); setSearchQuery('') }}
-                style={{ width: '100%' }}
               >
                 Reset Filter
               </button>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-              <span style={{ color: 'var(--muted)', fontSize: '13px' }}>Menampilkan {filteredTests.length} dari {tests.length} data</span>
             </div>
           </div>
         </div>
@@ -5551,6 +5788,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
       'PM 10 1/2/3',
       'Kebisingan 1/2/3',
       'Pencahayaan 1/2/3',
+      'Catatan',
     ]
     const rows = filteredTests.map((test, index) => {
       const info = getLocationInfo(test.locationId)
@@ -5566,6 +5804,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
         `${test.pm10_1 || 0}/${test.pm10_2 || 0}/${test.pm10_3 || 0}`,
         `${test.noise1 || 0}/${test.noise2 || 0}/${test.noise3 || 0}`,
         `${test.lighting1 || 0}/${test.lighting2 || 0}/${test.lighting3 || 0}`,
+        test.notes || '',
       ]
     })
     const today = new Date().toISOString().slice(0, 10)
@@ -5921,9 +6160,17 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
 
     {!formOpen && tests.length > 0 && (
       <>
-        {/* Filter Lokasi, Tanggal & Pencarian */}
-        <div className="form-section" style={{ padding: '16px', marginBottom: '20px' }}>
-          <div className="filter-grid cols-3" style={{ gap: '16px', margin: 0 }}>
+        {/* Filter Lokasi, Tanggal & Pencarian (versi ringkas, sama dengan Entry Data) */}
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-4 filter-grid--compact">
+            <label>Pencarian
+              <input 
+                type="text" 
+                value={searchQuery} 
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari lokasi, kelurahan, atau tanggal..." 
+              />
+            </label>
             <label>Filter Kelurahan
               <select 
                 value={filterKelurahanId} 
@@ -5948,25 +6195,17 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
                 min={filterStart || undefined}
               />
             </label>
-            <label className="span-all">Pencarian
-              <input 
-                type="text" 
-                value={searchQuery} 
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari lokasi, kelurahan, atau tanggal..." 
-              />
-            </label>
-            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+            <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>
+                Menampilkan {filteredTests.length} dari {tests.length} data
+              </span>
               <button 
                 className="secondary" 
+                type="button"
                 onClick={() => { setFilterKelurahanId(''); setFilterStart(defaultFilterStart()); setFilterEnd(defaultFilterEnd()); setSearchQuery('') }}
-                style={{ width: '100%' }}
               >
                 Reset Filter
               </button>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-              <span style={{ color: 'var(--muted)', fontSize: '13px' }}>Menampilkan {filteredTests.length} dari {tests.length} data</span>
             </div>
           </div>
         </div>
@@ -5984,12 +6223,13 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
               <th>PM 10 1/2/3</th>
               <th>Kebisingan 1/2/3</th>
               <th>Pencahayaan 1/2/3</th>
+              <th>Catatan</th>
               <th>Aksi</th>
             </tr>
           </thead>
           <tbody>
             {filteredTests.length === 0 && (
-              <tr><td colSpan={11} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data pada periode/filter yang dipilih. Ubah filter tanggal atau klik Reset Filter.</td></tr>
+              <tr><td colSpan={12} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data pada periode/filter yang dipilih. Ubah filter tanggal atau klik Reset Filter.</td></tr>
             )}
             {filteredTests.map((test, index) => {
               const locationInfo = getLocationInfo(test.locationId)
@@ -6005,6 +6245,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
                 <td className={hasEmptyUjiUdaraValues([test.pm10_1, test.pm10_2, test.pm10_3]) ? 'uji-udara-empty-cell' : undefined}>{formatUjiUdaraValues([test.pm10_1, test.pm10_2, test.pm10_3])}</td>
                 <td className={hasEmptyUjiUdaraValues([test.noise1, test.noise2, test.noise3]) ? 'uji-udara-empty-cell' : undefined}>{formatUjiUdaraValues([test.noise1, test.noise2, test.noise3])}</td>
                 <td className={hasEmptyUjiUdaraValues([test.lighting1, test.lighting2, test.lighting3]) ? 'uji-udara-empty-cell' : undefined}>{formatUjiUdaraValues([test.lighting1, test.lighting2, test.lighting3])}</td>
+                <td className={isEmptyUjiAirValue(test.notes) ? 'uji-empty-cell' : undefined}>{formatWaterValue(test.notes)}</td>
                 <td>
                   <div className="entry-actions">
                     <button className="text-button btn-edit" onClick={() => openForm(test)} type="button">Edit</button>
@@ -6021,26 +6262,139 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
   </section>
 }
 
+// Username tanpa "@" dipetakan ke domain internal, sama seperti saat login.
+function toAuthEmail(identifier: string): string {
+  return identifier.includes('@')
+    ? identifier
+    : `${identifier.replace(/^@/, '')}@sigesit.local`
+}
+
+// Baca parameter error dari hash tautan pemulihan (mis. alamat tujuan
+// ditolak server), lalu bersihkan URL-nya. Dipanggil sekali saat mount.
+function readRecoveryLinkError(): string {
+  if (window.location.hash.length < 2) return ''
+  const params = new URLSearchParams(window.location.hash.slice(1))
+  const code = params.get('error_code') || params.get('error')
+  if (!code) return ''
+  try {
+    const url = new URL(window.location.href)
+    url.hash = ''
+    window.history.replaceState(null, '', url.pathname + url.search)
+  } catch { /* abaikan */ }
+  return 'Tautan pemulihan tidak dapat digunakan. Minta tautan baru atau hubungi admin.'
+}
+
+// Gangguan jaringan/server sesaat (bukan salah kata sandi). Fetch yang terputus
+// dilaporkan auth-js sebagai AuthRetryableFetchError dengan status 0.
+function isTransientAuthError(error: { name?: string; status?: number } | null | undefined): boolean {
+  if (!error) return false
+  const status = error.status ?? 0
+  return error.name === 'AuthRetryableFetchError' || status === 0 || status >= 500
+}
+
+// Pesan yang ditampilkan mengikuti penyebab sebenarnya, supaya pengguna tidak
+// disalahkan ("kata sandi salah") ketika masalahnya ada di jaringan/versi app.
+function describeSignInError(error: { status?: number; code?: string; message?: string }): string {
+  if (isTransientAuthError(error)) {
+    return 'Tidak dapat terhubung ke server. Periksa koneksi internet, lalu tekan Masuk lagi.'
+  }
+  if (error.status === 429) {
+    return 'Terlalu banyak percobaan masuk. Tunggu beberapa menit, lalu coba lagi.'
+  }
+  if (error.code === 'email_not_confirmed') {
+    return 'Email belum diverifikasi. Hubungi admin untuk mengaktifkan akun.'
+  }
+  if (error.status === 400 || error.status === 401) {
+    return 'Email/username atau kata sandi salah. Periksa Caps Lock dan isian otomatis (autofill) yang mungkin masih memakai kata sandi lama.'
+  }
+  return `Gagal masuk (${error.message || 'kesalahan tidak dikenal'}). Coba lagi atau hubungi admin.`
+}
+
 function LoginPage() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  const [resetSending, setResetSending] = useState(false)
+  const [resetInfo, setResetInfo] = useState('')
+  const [linkError, setLinkError] = useState(readRecoveryLinkError)
+  const emailRef = useRef<HTMLInputElement>(null)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
+    setLinkError('')
     if (!supabase) { setError('Supabase belum dikonfigurasi.'); return }
     const data = new FormData(event.currentTarget)
     const identifier = String(data.get('email') ?? '').trim()
     // Akun dibuat sebagai <username>@sigesit.local; Supabase Auth hanya menerima email.
-    const email = identifier.includes('@')
-      ? identifier
-      : `${identifier.replace(/^@/, '')}@sigesit.local`
+    const email = toAuthEmail(identifier)
     const password = String(data.get('password') ?? '')
     setSubmitting(true)
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
-    setSubmitting(false)
-    if (signInError) setError('Email/username atau kata sandi salah.')
+    try {
+      let result = await supabase.auth.signInWithPassword({ email, password })
+      // Koneksi yang putus tepat saat login (mis. jaringan seluler berganti atau
+      // shell PWA lama aktif) membuat percobaan pertama gagal walau kredensial
+      // benar. Ulangi sekali secara otomatis sebelum menampilkan error.
+      if (result.error && isTransientAuthError(result.error)) {
+        console.warn('Login gagal karena gangguan sementara, mencoba sekali lagi:', {
+          name: result.error.name,
+          status: result.error.status,
+          message: result.error.message,
+        })
+        await new Promise((resolve) => setTimeout(resolve, 800))
+        result = await supabase.auth.signInWithPassword({ email, password })
+      }
+      if (result.error) {
+        console.error('Login gagal:', {
+          name: result.error.name,
+          status: result.error.status,
+          code: result.error.code,
+          message: result.error.message,
+          identifier,
+          buildVersion: __APP_VERSION__,
+          online: navigator.onLine,
+        })
+        setError(describeSignInError(result.error))
+      }
+    } catch (err) {
+      console.error('Login gagal (exception):', err)
+      setError('Terjadi kesalahan saat menghubungi server. Periksa koneksi, lalu coba lagi.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // Kirim tautan pemulihan ke email yang sedang diisi di form login.
+  async function submitRecovery() {
+    setError('')
+    setLinkError('')
+    setResetInfo('')
+    if (!supabase) { setError('Supabase belum dikonfigurasi.'); return }
+    if (isDemoSessionActive()) { setError('Mode demo aktif — fitur lupa password hanya berlaku untuk akun asli.'); return }
+    const identifier = (emailRef.current?.value ?? '').trim()
+    if (!identifier) {
+      setError('Isi email atau username dulu, lalu tekan "Lupa password?".')
+      emailRef.current?.focus()
+      return
+    }
+    const email = toAuthEmail(identifier)
+    setResetSending(true)
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin,
+      })
+      if (resetError) {
+        console.error('resetPasswordForEmail gagal:', resetError)
+        setError('Gagal mengirim email pemulihan. Coba lagi nanti atau hubungi admin.')
+        return
+      }
+      setResetInfo(`Tautan pemulihan sudah dikirim ke ${email}. Periksa inbox dan folder spam — tautan berlaku terbatas.`)
+    } catch (err) {
+      console.error('resetPasswordForEmail gagal:', err)
+      setError('Gagal mengirim email pemulihan. Coba lagi nanti atau hubungi admin.')
+    } finally {
+      setResetSending(false)
+    }
   }
 
   return <main className="auth-shell" style={{
@@ -6064,8 +6418,9 @@ function LoginPage() {
       <img className="brand-logo large" src="/Aset/logo-sigesit-mark.png" alt="Logo SIGESIT Sadakeling" />
       <h1>SIGESIT<span className="brand-sub">SADAKELING</span></h1>
       <p>Masuk untuk mengelola pendataan SIGESIT SADAKELING - KOTA CIMAHI.</p>
-      {error && <div className="auth-error">{error}</div>}
-      <label>Email / Username<input autoComplete="username" name="email" placeholder="email atau username" required type="text" /></label>
+      {(error || linkError) && <div className="auth-error">{error || linkError}</div>}
+      {resetInfo && <div className="auth-info">{resetInfo}</div>}
+      <label>Email / Username<input ref={emailRef} autoComplete="username" name="email" placeholder="email atau username" required type="text" /></label>
       <label>
         Kata sandi
         <div style={{ position: 'relative' }}>
@@ -6103,6 +6458,9 @@ function LoginPage() {
         </div>
       </label>
       <button className="primary" disabled={submitting} type="submit">{submitting ? 'Memproses…' : 'Masuk'}</button>
+      <button className="auth-forgot" disabled={resetSending} onClick={submitRecovery} type="button">
+        {resetSending ? 'Mengirim tautan…' : 'Lupa password?'}
+      </button>
       <p className="auth-copy">Copyright : Januari 2026</p>
     </form>
   </main>
@@ -6907,8 +7265,12 @@ function PanganPage({ profile, kelurahan, rw, rt, foodInspections, setFoodInspec
 
     {!formOpen && inspections.length > 0 && (
       <>
-        <div className="form-section" style={{ padding: '16px', marginBottom: '20px' }}>
-          <div className="filter-grid cols-3" style={{ gap: '16px', margin: 0 }}>
+        {/* Filter ringkas, sama dengan modul Uji Air & Uji Udara */}
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-4 filter-grid--compact">
+            <label>Pencarian
+              <input type="text" value={searchKeyword} onChange={(e) => setSearchKeyword(e.target.value)} placeholder="Nama sampel / penanggung jawab..." />
+            </label>
             <label>Filter Kelurahan
               <select value={filterKelurahanId} onChange={(e) => { setFilterKelurahanId(e.target.value) }}>
                 <option value="">Semua Kelurahan</option>
@@ -6921,14 +7283,11 @@ function PanganPage({ profile, kelurahan, rw, rt, foodInspections, setFoodInspec
             <label>Tanggal Akhir
               <input type="date" value={filterEnd} onChange={(e) => setFilterEnd(e.target.value)} min={filterStart || undefined} />
             </label>
-            <label className="span-all">Pencarian
-              <input type="text" value={searchKeyword} onChange={(e) => setSearchKeyword(e.target.value)} placeholder="Nama sampel / penanggung jawab..." />
-            </label>
-            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-              <button className="secondary" onClick={() => { setFilterKelurahanId(''); setFilterStart(defaultFilterStart()); setFilterEnd(defaultFilterEnd()); setSearchKeyword('') }} style={{ width: '100%' }}>Reset Filter</button>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-              <span style={{ color: 'var(--muted)', fontSize: '13px' }}>Menampilkan {filtered.length} dari {inspections.length} data</span>
+            <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>
+                Menampilkan {filtered.length} dari {inspections.length} data
+              </span>
+              <button className="secondary" type="button" onClick={() => { setFilterKelurahanId(''); setFilterStart(defaultFilterStart()); setFilterEnd(defaultFilterEnd()); setSearchKeyword('') }}>Reset Filter</button>
             </div>
           </div>
         </div>

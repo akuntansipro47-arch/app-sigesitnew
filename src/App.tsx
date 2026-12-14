@@ -3127,8 +3127,11 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
     if (filterKelurahanId && entry.kelurahanId !== filterKelurahanId) return false
     if (filterRwId && entry.rwId !== filterRwId) return false
     if (filterRtId && entry.rtId !== filterRtId) return false
-    if (!inISODateRange(entry.entryDate, filterStart, filterEnd)) return false
-    if (!searchKeyword.trim()) return true
+    // Pencarian bebas: saat kata kunci diisi, rentang tanggal DIABAIKAN agar
+    // user tidak perlu mengubah Tanggal Awal/Akhir dulu hanya untuk menemukan data.
+    const hasKeyword = searchKeyword.trim().length > 0
+    if (!hasKeyword && !inISODateRange(entry.entryDate, filterStart, filterEnd)) return false
+    if (!hasKeyword) return true
     const kw = searchKeyword.toLowerCase()
     const kelName = kelurahan.find(k => k.id === entry.kelurahanId)?.name || ''
     const rwName = entry.rwId ? rw.find(r => r.id === entry.rwId)?.name || '' : ''
@@ -4125,6 +4128,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
             <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
               <span className="filter-meta" style={{ color: 'var(--muted)' }}>
                 Menampilkan {pageEntries.length > 0 ? `${pageStartIndex + 1}–${pageStartIndex + pageEntries.length} ` : ''}dari {filteredEntries.length} data hasil filter{filteredEntries.length !== entries.length ? ` (total ${entries.length} data)` : ''}{totalPages > 1 ? ` · Halaman ${safePage} dari ${totalPages}` : ''}
+                {searchKeyword.trim() && <span style={{ color: '#b45309', fontWeight: 700 }}> · pencarian mengabaikan rentang tanggal</span>}
               </span>
               <button 
                 className="secondary" 
@@ -4247,7 +4251,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
             </thead>
             <tbody>
               {filteredEntries.length === 0 && (
-                <tr><td colSpan={13} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data pada rentang tanggal / pencarian ini.</td></tr>
+                <tr><td colSpan={13} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data yang cocok dengan pencarian/filter yang aktif. Ubah kata kunci atau rentang tanggal, atau klik Reset Filter.</td></tr>
               )}
               {pageEntries.map((entry, index) => {
                 const kelName = kelurahan.find(k => k.id === entry.kelurahanId)?.name || '-'
@@ -5089,8 +5093,10 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
       const location = locations.find(loc => loc.id === test.locationId)
       if (location?.kelurahanId !== filterKelurahanId) return false
     }
-    if (!inISODateRange(test.testDate, filterStart, filterEnd)) return false
-    if (searchQuery.trim()) {
+    // Pencarian bebas: saat kata kunci diisi, rentang tanggal DIABAIKAN.
+    const hasKeyword = searchQuery.trim().length > 0
+    if (!hasKeyword && !inISODateRange(test.testDate, filterStart, filterEnd)) return false
+    if (hasKeyword) {
       const query = searchQuery.toLowerCase()
       const info = getLocationInfo(test.locationId)
       if (!info.name.toLowerCase().includes(query) && !info.kelurahanName.toLowerCase().includes(query) && !test.testDate.toLowerCase().includes(query)) return false
@@ -5626,6 +5632,7 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
             <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
               <span className="filter-meta" style={{ color: 'var(--muted)' }}>
                 Menampilkan {filteredTests.length} dari {tests.length} data
+                {searchQuery.trim() && <span style={{ color: '#b45309', fontWeight: 700 }}> · pencarian mengabaikan rentang tanggal</span>}
               </span>
               <button 
                 className="secondary" 
@@ -5667,7 +5674,7 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
           </thead>
           <tbody>
             {filteredTests.length === 0 && (
-              <tr><td colSpan={23} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data pada periode/filter yang dipilih. Ubah filter tanggal atau klik Reset Filter.</td></tr>
+              <tr><td colSpan={23} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data yang cocok dengan pencarian/filter yang aktif. Ubah kata kunci atau tanggal, atau klik Reset Filter.</td></tr>
             )}
             {filteredTests.map((test, index) => {
               const locationInfo = getLocationInfo(test.locationId)
@@ -5738,8 +5745,10 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
       const location = locations.find(loc => loc.id === test.locationId)
       if (location?.kelurahanId !== filterKelurahanId) return false
     }
-    if (!inISODateRange(test.testDate, filterStart, filterEnd)) return false
-    if (searchQuery.trim()) {
+    // Pencarian bebas: saat kata kunci diisi, rentang tanggal DIABAIKAN.
+    const hasKeyword = searchQuery.trim().length > 0
+    if (!hasKeyword && !inISODateRange(test.testDate, filterStart, filterEnd)) return false
+    if (hasKeyword) {
       const query = searchQuery.toLowerCase()
       const info = getLocationInfo(test.locationId)
       if (!info.name.toLowerCase().includes(query) && !info.kelurahanName.toLowerCase().includes(query) && !test.testDate.toLowerCase().includes(query)) return false
@@ -6198,6 +6207,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
             <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
               <span className="filter-meta" style={{ color: 'var(--muted)' }}>
                 Menampilkan {filteredTests.length} dari {tests.length} data
+                {searchQuery.trim() && <span style={{ color: '#b45309', fontWeight: 700 }}> · pencarian mengabaikan rentang tanggal</span>}
               </span>
               <button 
                 className="secondary" 
@@ -6229,7 +6239,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
           </thead>
           <tbody>
             {filteredTests.length === 0 && (
-              <tr><td colSpan={12} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data pada periode/filter yang dipilih. Ubah filter tanggal atau klik Reset Filter.</td></tr>
+              <tr><td colSpan={12} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data yang cocok dengan pencarian/filter yang aktif. Ubah kata kunci atau tanggal, atau klik Reset Filter.</td></tr>
             )}
             {filteredTests.map((test, index) => {
               const locationInfo = getLocationInfo(test.locationId)
@@ -7130,8 +7140,10 @@ function PanganPage({ profile, kelurahan, rw, rt, foodInspections, setFoodInspec
 
   const filtered = inspections.filter((item) => {
     if (filterKelurahanId && item.kelurahanId !== filterKelurahanId) return false
-    if (!inISODateRange(item.entryDate, filterStart, filterEnd)) return false
-    if (searchKeyword) {
+    // Pencarian bebas: saat kata kunci diisi, rentang tanggal DIABAIKAN.
+    const hasKeyword = searchKeyword.trim().length > 0
+    if (!hasKeyword && !inISODateRange(item.entryDate, filterStart, filterEnd)) return false
+    if (hasKeyword) {
       const kw = searchKeyword.toLowerCase()
       const tppName = item.jenisTppId ? groupTppList.find((g) => g.id === item.jenisTppId)?.name : undefined
       const inHeader = (item.penanggungJawab || '').toLowerCase().includes(kw)
@@ -7286,6 +7298,7 @@ function PanganPage({ profile, kelurahan, rw, rt, foodInspections, setFoodInspec
             <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
               <span className="filter-meta" style={{ color: 'var(--muted)' }}>
                 Menampilkan {filtered.length} dari {inspections.length} data
+                {searchKeyword.trim() && <span style={{ color: '#b45309', fontWeight: 700 }}> · pencarian mengabaikan rentang tanggal</span>}
               </span>
               <button className="secondary" type="button" onClick={() => { setFilterKelurahanId(''); setFilterStart(defaultFilterStart()); setFilterEnd(defaultFilterEnd()); setSearchKeyword('') }}>Reset Filter</button>
             </div>
@@ -7300,7 +7313,7 @@ function PanganPage({ profile, kelurahan, rw, rt, foodInspections, setFoodInspec
             </thead>
             <tbody>
               {filtered.length === 0 && (
-                <tr><td colSpan={9} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data pada periode/filter yang dipilih. Ubah filter tanggal atau klik Reset Filter.</td></tr>
+                <tr><td colSpan={9} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data yang cocok dengan pencarian/filter yang aktif. Ubah kata kunci atau tanggal, atau klik Reset Filter.</td></tr>
               )}
               {filtered.map((item, idx) => {
                 const kelName = item.kelurahanId ? kelurahan.find((k) => k.id === item.kelurahanId)?.name : undefined

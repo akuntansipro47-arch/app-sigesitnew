@@ -1,17 +1,14 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { TranslationProvider } from './i18n/context'
+import { initPwaAutoUpdate, ensureFreshBuild } from './lib/pwa'
 import './index.css'
 import App from './App.tsx'
 
-// Daftarkan service worker (precache + auto-update) — hanya di build produksi.
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {
-      console.warn('Gagal mendaftarkan service worker:', err)
-    })
-  })
-}
+// Pastikan bundle yang berjalan adalah build terbaru, lalu daftarkan service
+// worker + cek versi baru sejak halaman dibuka (termasuk halaman login), supaya
+// user tidak tertahan di bundle lama dari cache PWA.
+void ensureFreshBuild().then(() => initPwaAutoUpdate())
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

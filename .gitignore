@@ -9,6 +9,7 @@ coverage/
 # Production
 build/
 dist/
+dist-upload/
 
 # Misc
 .DS_Store

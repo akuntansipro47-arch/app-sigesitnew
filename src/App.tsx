@@ -7,6 +7,7 @@ import { DEMO_ABJ_SHEET_CSV, DEMO_DBD_SHEET_CSV } from './lib/demo/demoSeed'
 import { exportToExcel } from './utils/exportExcel'
 import { loadSettings, saveSettings, DEFAULT_SETTINGS, themes, getThemeById, type AppSettings, type ThemeId, type Language } from './utils/settings'
 import { canAccessModule, getDefaultModuleAccess, MODULES, ROLE_LABELS } from './lib/auth'
+import { markAllChangelogSeen, readSeenChangelogId, unseenChangelogEntries, type ChangelogEntry } from './lib/changelog'
 
 type View = 'beranda' | 'entry' | 'wilayah' | 'pengguna' | 'profile' | 'lokasi' | 'pangan' | 'uji_air' | 'uji_udara' | 'group_tpp' | 'laporan' | 'laporan_dbd' | 'settings'
 type RegionLevel = 'kelurahan' | 'rw' | 'rt'
@@ -773,6 +774,8 @@ function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [authReady, setAuthReady] = useState(!supabaseConfigured)
   const [showChangePassword, setShowChangePassword] = useState(false)
+  // Pop up "Pembaruan Sistem": entri changelog yang belum dilihat pengguna.
+  const [updateNotes, setUpdateNotes] = useState<ChangelogEntry[]>([])
   const [changePasswordError, setChangePasswordError] = useState('')
   const [changePasswordSubmitting, setChangePasswordSubmitting] = useState(false)
   // Modal "buat kata sandi baru" setelah user membuka tautan Lupa password.
@@ -1014,6 +1017,21 @@ function App() {
     }
     void loadProfile()
   }, [session])
+
+  // ==================== Pop up "Pembaruan Sistem" ====================
+  // Muncul setelah login bila ada entri changelog yang belum pernah dilihat
+  // pengguna (lihat src/lib/changelog.ts). Penanda "sudah dilihat" baru ditulis
+  // saat tombol "Mengerti" ditekan, sehingga pop up tidak muncul dua kali.
+  useEffect(() => {
+    if (!profile) return
+    const unseen = unseenChangelogEntries(readSeenChangelogId())
+    if (unseen.length > 0) setUpdateNotes(unseen)
+  }, [profile])
+
+  function dismissUpdateNotes() {
+    markAllChangelogSeen()
+    setUpdateNotes([])
+  }
 
   // ==================== Auto-update (PWA) ====================
   // Logika pindah ke src/lib/pwa.ts dan dipanggil dari main.tsx, sehingga
@@ -1296,6 +1314,34 @@ function App() {
               {recoverySubmitting ? 'Memproses…' : 'Simpan Kata Sandi Baru'}
             </button>
           </form>
+        </div>
+      </div>
+    )}
+    {/* Pop up "Pembaruan Sistem" — hanya muncul bila ada changelog yang belum dilihat */}
+    {updateNotes.length > 0 && !showChangePassword && !showRecoveryPassword && (
+      <div className="modal-overlay">
+        <div className="modal-content update-notes" role="dialog" aria-modal="true" aria-labelledby="update-notes-title">
+          <div className="update-notes-head">
+            <span className="update-notes-badge">BARU</span>
+            <h2 id="update-notes-title">Pembaruan Sistem</h2>
+          </div>
+          <p className="update-notes-sub">Ada perubahan / perbaikan terbaru. Baca ringkasannya, lalu tekan Mengerti.</p>
+          <div className="update-notes-list">
+            {updateNotes.map((entry) => (
+              <article key={entry.id}>
+                <header>
+                  <strong>{entry.title}</strong>
+                  <time dateTime={entry.date}>
+                    {new Date(`${entry.date}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  </time>
+                </header>
+                <ul>
+                  {entry.items.map((item, index) => <li key={index}>{item}</li>)}
+                </ul>
+              </article>
+            ))}
+          </div>
+          <button className="primary" onClick={dismissUpdateNotes} type="button">Mengerti</button>
         </div>
       </div>
     )}

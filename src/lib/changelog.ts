@@ -1,0 +1,103 @@
+/**
+ * Catatan perubahan (changelog) yang ditampilkan sebagai POP UP ke pengguna.
+ *
+ * CARA PAKAI — TAMBAHKAN ENTRI DI SINI SETIAP ADA PERUBAHAN/PERBAIKAN:
+ *   1. Sisipkan objek baru di POSISI PALING ATAS (urut terbaru → terlama).
+ *   2. `id` unik dan stabil (jangan pernah diubah lagi), `date` format YYYY-MM-DD.
+ *   3. `title` singkat, `items` maksimal 4-5 butir, bahasa Indonesia sederhana.
+ *   4. Build + deploy — pengguna yang membuka aplikasi akan melihat pop up
+ *      "Pembaruan Sistem" berisi entri yang belum pernah mereka lihat.
+ *
+ * Penanda "sudah dilihat" disimpan per perangkat di localStorage
+ * (`sigesit.changelog.seen`) dan hanya ditandai saat user menekan "Mengerti".
+ */
+
+export type ChangelogEntry = {
+  /** Unik & stabil — dipakai sebagai penanda "sudah dilihat". */
+  id: string
+  /** Tanggal rilis, format YYYY-MM-DD. */
+  date: string
+  title: string
+  items: string[]
+}
+
+/** Urut: terbaru di atas. */
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: '2026-12-15-pencarian-bebas',
+    date: '2026-12-15',
+    title: 'Pencarian bebas tanpa ubah filter tanggal',
+    items: [
+      'Ketik kata kunci, hasil langsung dicari di seluruh data — tidak perlu mengubah Tanggal Awal/Akhir dulu.',
+      'Berlaku di Entry Data, Uji Air, Uji Udara, dan Hasil Pangan.',
+      'Filter Kelurahan/RW/RT tetap berlaku; muncul penanda "pencarian mengabaikan rentang tanggal".',
+      'Kolom pencarian dikosongkan → filter tanggal kembali berlaku.',
+    ],
+  },
+  {
+    id: '2026-12-14-kolom-catatan-udara',
+    date: '2026-12-14',
+    title: 'Kolom Catatan di Uji Udara',
+    items: [
+      'Kolom Catatan kini tampil di tabel data Uji Udara (sebelumnya hanya tersimpan, tidak tampil).',
+      'Ekspor Excel Uji Udara ikut menyertakan Catatan.',
+      'Filter Uji Air, Uji Udara, dan Hasil Pangan dirapikan agar seragam dengan Entry Data.',
+    ],
+  },
+  {
+    id: '2026-12-11-duplicate-entry',
+    date: '2026-12-11',
+    title: 'Fitur Duplicate Data',
+    items: [
+      'Centang tepat 1 baris lalu klik Duplicate — seluruh isi entry (Kartu Keluarga + kuesioner) tersalin ke form baru.',
+      'Tanggal Entry otomatis hari ini, disorot oranye, dan kursor langsung fokus ke sana.',
+      'Data sumber tidak berubah; tombol Simpan selalu membuat record baru dengan nomor urut baru.',
+      'Ada pemberitahuan bila tidak ada atau lebih dari 1 baris dipilih.',
+    ],
+  },
+  {
+    id: '2026-12-11-login-dan-pwa',
+    date: '2026-12-11',
+    title: 'Perbaikan login & pembaruan aplikasi otomatis',
+    items: [
+      'Login yang gagal karena gangguan jaringan otomatis dicoba ulang sekali, dengan pesan yang benar (bukan langsung menyalahkan kata sandi).',
+      'Aplikasi otomatis memuat versi terbaru saat dibuka — tidak lagi tertahan di versi lama dari cache PWA.',
+      'Form Entry Data dibuat lebih ringkas (field & tombol lebih kecil).',
+      'Error 406 pada info PKM di console sudah tidak muncul lagi.',
+    ],
+  },
+]
+
+const SEEN_KEY = 'sigesit.changelog.seen'
+
+/** Entri yang belum dilihat pengguna (berdasarkan urutan CHANGELOG). */
+export function unseenChangelogEntries(seenId: string | null): ChangelogEntry[] {
+  if (seenId) {
+    const index = CHANGELOG.findIndex((entry) => entry.id === seenId)
+    // Penanda tidak ditemukan (entri lama terhapus) → anggap semua sudah dilihat
+    // agar pengguna tidak kena pop up daftar panjang tanpa jalan keluar.
+    if (index < 0) return []
+    return CHANGELOG.slice(0, index)
+  }
+  // Belum pernah melihat apa pun (pengguna lama saat fitur ini diluncurkan):
+  // tampilkan perubahan 10 hari terakhir saja supaya tidak langsung spam.
+  const cutoff = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  return CHANGELOG.filter((entry) => entry.date >= cutoff).slice(0, 5)
+}
+
+export function readSeenChangelogId(): string | null {
+  try {
+    return window.localStorage.getItem(SEEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** Tandai semua entri sebagai sudah dilihat (dipanggil saat tombol "Mengerti"). */
+export function markAllChangelogSeen(): void {
+  try {
+    window.localStorage.setItem(SEEN_KEY, CHANGELOG[0]?.id ?? '')
+  } catch {
+    /* localStorage tidak tersedia: pop up akan muncul lagi di kunjungan berikutnya */
+  }
+}

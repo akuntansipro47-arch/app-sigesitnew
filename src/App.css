@@ -525,6 +525,60 @@
   position: relative;
   z-index: 1001;
 }
+
+/* Pop up "Pembaruan Sistem" (changelog) */
+.update-notes {
+  width: 94%;
+  max-width: 540px;
+  margin: 60px auto 40px;
+  padding: 20px 22px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.28);
+  display: grid;
+  gap: 12px;
+  max-height: 84vh;
+  overflow-y: auto;
+}
+.update-notes-head { display: flex; align-items: center; gap: 10px; }
+.update-notes-head h2 { margin: 0; color: var(--forest); font: 23px 'DM Serif Display', serif; font-weight: 600; }
+.update-notes-badge {
+  background: var(--gradient, linear-gradient(135deg, #0f766e 0%, #14b8a6 100%));
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  padding: 5px 10px;
+  border-radius: 999px;
+}
+.update-notes-sub { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.update-notes-list { display: grid; gap: 10px; }
+.update-notes-list article {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--teal);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.update-notes-list article header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.update-notes-list article strong { color: var(--forest); font-size: 14px; }
+.update-notes-list time { color: var(--muted); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.update-notes-list ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--ink); font-size: 13px; line-height: 1.55; }
+.update-notes-list li::marker { color: var(--teal); }
+.update-notes > .primary { width: 100%; }
+@media (max-width: 640px) {
+  .update-notes { margin: 24px auto; padding: 16px; }
+  .update-notes-head h2 { font-size: 19px; }
+}
+
 .data-table { min-width: 600px; }
 .data-table.pangan-table { min-width: 1200px; }
 .data-table.uji-air-table { min-width: 1400px; }

@@ -7741,6 +7741,11 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const posyanduOptions = posyanduList.filter((item) => !formData.wilayah || item.wilayah === formData.wilayah)
   const posyanduName = (id: string) => posyanduList.find((item) => item.id === id)?.name || '-'
   const kelName = (id: string) => kelurahan.find((item) => item.id === id)?.name || '-'
+  // Kelurahan di master wilayah = wilayah posyandu (Padasuka / Setiamanah).
+  const wilayahFromKelurahan = (kelId: string): string => {
+    const name = kelurahan.find((item) => item.id === kelId)?.name ?? ''
+    return POSYANDU_WILAYAH.find((w) => w.toLowerCase() === name.toLowerCase()) ?? ''
+  }
 
   async function loadAll() {
     if (!supabase) { setLoading(false); return }
@@ -7807,7 +7812,9 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       rw_id: item.rw_id ?? '',
       rt_id: item.rt_id ?? '',
       posyandu_id: item.posyandu_id ?? prev.posyandu_id,
-      wilayah: posyanduList.find((p) => p.id === (item.posyandu_id ?? ''))?.wilayah ?? prev.wilayah,
+      wilayah: posyanduList.find((p) => p.id === (item.posyandu_id ?? ''))?.wilayah
+        || wilayahFromKelurahan(item.kelurahan_id ?? '')
+        || prev.wilayah,
     }))
     setNikInfo(`Memakai peserta terdaftar: ${item.full_name} (${item.nik}).`)
     setParticipantQuery('')
@@ -7866,7 +7873,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
 
   function validateForm(): string {
     if (!String(formData.exam_date ?? '').trim()) return 'Tanggal pemeriksaan wajib diisi.'
-    if (!String(formData.wilayah ?? '').trim()) return 'Wilayah posyandu wajib dipilih.'
+    if (!String(formData.kelurahan_id ?? '').trim()) return 'Wilayah Posyandu/Kelurahan wajib dipilih.'
+    if (!String(formData.wilayah ?? '').trim()) return 'Kelurahan tersebut belum terdaftar sebagai wilayah posyandu (Padasuka/Setiamanah). Pilih kelurahan lain atau daftarkan dulu lewat tab Master Posyandu.'
     if (!String(formData.posyandu_id ?? '').trim()) return 'Nama posyandu wajib dipilih.'
     if (!String(formData.full_name ?? '').trim()) return 'Nama lengkap wajib diisi.'
     const nik = String(formData.nik ?? '').trim()
@@ -8153,10 +8161,27 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
           <h2>1. Data Identitas dan Lokasi</h2>
           <div className="form-grid">
             {textField('exam_date', 'Tanggal Pemeriksaan', { type: 'date', required: true })}
-            {selectField('wilayah', 'Wilayah Posyandu', POSYANDU_WILAYAH, '— pilih wilayah —')}
+            <label>Wilayah Posyandu/Kelurahan
+              <select
+                value={formData.kelurahan_id ?? ''}
+                onChange={(e) => {
+                  const id = e.target.value
+                  set('kelurahan_id', id)
+                  // Wilayah posyandu diturunkan dari kelurahan yang dipilih.
+                  set('wilayah', wilayahFromKelurahan(id))
+                  set('rw_id', '')
+                  set('rt_id', '')
+                  set('posyandu_id', '')
+                }}
+                required
+              >
+                <option value="">Pilih kelurahan</option>
+                {kelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
             <label>Nama Posyandu
               <select value={formData.posyandu_id ?? ''} onChange={(e) => set('posyandu_id', e.target.value)} disabled={!formData.wilayah} required>
-                <option value="">{formData.wilayah ? 'Pilih posyandu' : 'Pilih wilayah dulu'}</option>
+                <option value="">{formData.wilayah ? 'Pilih posyandu' : 'Pilih wilayah/kelurahan dulu'}</option>
                 {posyanduOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
@@ -8165,12 +8190,6 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 Belum ada posyandu untuk wilayah {formData.wilayah}. Tambahkan lewat tab “Master Posyandu”.
               </small>
             )}
-            <label>Kelurahan
-              <select value={formData.kelurahan_id ?? ''} onChange={(e) => { set('kelurahan_id', e.target.value); set('rw_id', ''); set('rt_id', '') }}>
-                <option value="">Pilih kelurahan</option>
-                {kelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </label>
             <label>RW
               <select value={formData.rw_id ?? ''} onChange={(e) => { set('rw_id', e.target.value); set('rt_id', '') }} disabled={!formData.kelurahan_id}>
                 <option value="">{formData.kelurahan_id ? 'Pilih RW' : 'Pilih kelurahan dulu'}</option>

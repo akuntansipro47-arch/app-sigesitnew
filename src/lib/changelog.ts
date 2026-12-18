@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-wilayah-posyandu-kelurahan',
+    date: '2026-12-18',
+    title: 'Field Wilayah & Kelurahan digabung',
+    items: [
+      'Field "Wilayah Posyandu" dan "Kelurahan" digabung menjadi satu: Wilayah Posyandu/Kelurahan.',
+      'Memilih kelurahan otomatis menentukan wilayah posyandu (Padasuka/Setiamanah), lalu daftar posyandu, RW, dan RT menyesuaikan.',
+      'Form jadi lebih ringkas tanpa kehilangan informasi apa pun.',
+    ],
+  },
+  {
     id: '2026-12-18-urut-nama-posyandu',
     date: '2026-12-18',
     title: 'Urutan nama posyandu kini alami',

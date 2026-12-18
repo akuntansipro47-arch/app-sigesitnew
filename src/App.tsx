@@ -7600,7 +7600,7 @@ function GroupTppPage() {
 // ==================== Modul Pendataan & Pemeriksaan Kesehatan Posyandu ====================
 const POSYANDU_WILAYAH = ['Padasuka', 'Setiamanah']
 
-const POSYANDU_PARTICIPANT_COLUMNS = ['nik', 'full_name', 'address', 'kelurahan_id', 'rw_id', 'rt_id', 'posyandu_id'] as const
+const POSYANDU_PARTICIPANT_COLUMNS = ['nik', 'full_name', 'birth_date', 'address', 'kelurahan_id', 'rw_id', 'rt_id', 'posyandu_id'] as const
 
 const POSYANDU_EXAM_COLUMNS = [
   'participant_id', 'exam_date', 'wilayah', 'posyandu_id', 'kelurahan_id', 'rw_id', 'rt_id', 'address',
@@ -7660,6 +7660,7 @@ function emptyPosyanduForm(): PosyanduForm {
   form.exercise_types = []
   form.nik = ''
   form.full_name = ''
+  form.birth_date = ''
   form.participant_id = ''
   return form
 }
@@ -7670,6 +7671,9 @@ function posyanduNumber(value: unknown): number | null {
   const parsed = Number(raw)
   return Number.isFinite(parsed) ? parsed : null
 }
+
+// Kolom bertipe tanggal: kosong harus null (string kosong ditolak database).
+const POSYANDU_DATE_COLUMNS = ['birth_date'] as const
 
 // Kolom bertipe enum (punya CHECK di database): nilai kosong harus dikirim
 // sebagai null — string kosong akan ditolak oleh constraint-nya.
@@ -7685,6 +7689,9 @@ function pickPosyanduFields(source: PosyanduForm, keys: readonly string[]): Posy
   for (const key of keys) payload[key] = source[key] ?? ''
   for (const key of POSYANDU_NUMERIC_COLUMNS) {
     if (key in payload) payload[key] = posyanduNumber(payload[key])
+  }
+  for (const key of POSYANDU_DATE_COLUMNS) {
+    if (key in payload && !payload[key]) payload[key] = null
   }
   for (const key of POSYANDU_ENUM_COLUMNS) {
     if (key in payload && (payload[key] === '' || payload[key] === undefined)) payload[key] = null
@@ -7807,6 +7814,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       participant_id: item.id,
       nik: item.nik ?? '',
       full_name: item.full_name ?? '',
+      birth_date: item.birth_date ?? '',
       address: item.address ?? '',
       kelurahan_id: item.kelurahan_id ?? '',
       rw_id: item.rw_id ?? '',
@@ -7862,6 +7870,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       participant_id: item.participant_id,
       nik: participant?.nik ?? '',
       full_name: participant?.full_name ?? '',
+      birth_date: participant?.birth_date ?? '',
       physical_activity: savedActivity?.code ?? '',
       physical_activity_status: savedActivity?.status ?? '',
       physical_activity_days: savedActivity?.days ?? '',
@@ -8059,7 +8068,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   function exportExcel() {
     if (filteredExams.length === 0) { window.alert('Tidak ada data pemeriksaan untuk diexport.'); return }
     const header = [
-      'No', 'Tanggal', 'Wilayah', 'Posyandu', 'Kelurahan', 'RW', 'RT', 'Nama', 'NIK', 'Alamat',
+      'No', 'Tanggal', 'Wilayah', 'Posyandu', 'Kelurahan', 'RW', 'RT', 'Nama', 'NIK', 'Tanggal Lahir', 'Alamat',
       'BB (kg)', 'TB (cm)', 'LP (cm)', 'Sistolik', 'Diastolik', 'Gula Darah', 'Kolesterol', 'Asam Urat',
       'Status Kawin', 'Hamil', 'Merokok', 'Riwayat Batuk', 'Olahraga', 'Karies Gigi',
     ]
@@ -8075,6 +8084,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         item.rt_id ? (rt.find((r) => r.id === item.rt_id)?.name ?? '') : '',
         participant?.full_name ?? '',
         participant?.nik ?? '',
+        participant?.birth_date ?? '',
         item.address ?? participant?.address ?? '',
         item.weight_kg ?? '',
         item.height_cm ?? '',
@@ -8214,6 +8224,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 onBlur={(e) => void checkNik(e.target.value)}
               />
             </label>
+            {textField('birth_date', 'Tanggal Lahir', { type: 'date' })}
             {textField('address', 'Alamat Lengkap', { placeholder: 'Alamat rumah peserta' })}
             <div className="wide">
               <span className="field-title">Cari peserta terdaftar (NIK atau nama)</span>

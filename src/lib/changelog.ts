@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-tanggal-lahir-peserta',
+    date: '2026-12-18',
+    title: 'Field Tanggal Lahir pada data peserta',
+    items: [
+      'Bagian "Data Identitas dan Lokasi" kini punya field Tanggal Lahir.',
+      'Tanggal lahir disimpan pada data peserta, jadi otomatis terpakai ulang untuk pemeriksaan berikutnya.',
+      'Tanggal Lahir juga ikut tampil pada hasil Export Excel.',
+    ],
+  },
+  {
     id: '2026-12-18-wilayah-posyandu-kelurahan',
     date: '2026-12-18',
     title: 'Field Wilayah & Kelurahan digabung',

@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-tombol-minimalis',
+    date: '2026-12-18',
+    title: 'Tampilan tombol lebih minimalis',
+    items: [
+      'Semua tombol (Utama, Sekunder, Reset, Edit/Hapus, Keluar, Kembali/Simpan) kini lebih ramping dan seragam.',
+      'Ukuran font 11,5–14 px dan padding jauh lebih kecil, sehingga tabel dan form terlihat lebih ringkas.',
+      'Tombol tetap mudah di-tap di layar HP.',
+    ],
+  },
+  {
     id: '2026-12-18-modul-posyandu',
     date: '2026-12-18',
     title: 'Modul Pemeriksaan Kesehatan Posyandu',

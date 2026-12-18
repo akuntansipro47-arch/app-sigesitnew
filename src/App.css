@@ -955,3 +955,55 @@ table.uji-air-table {
   .form-section { padding: 16px; }
   .page-heading h1 { font-size: 25px; }
 }
+
+/* =====================================================================
+   TOMBOL MINIMALIS — ditaruh paling akhir supaya menimpa ukuran lama
+   (padding/font ikut menyusut di seluruh modul: form, filter, tabel,
+   modal, toolbar, dan halaman login).
+   ===================================================================== */
+.primary,
+button.primary,
+.page-heading .primary,
+.section-head .primary,
+.auth-card .primary,
+.update-notes > .primary,
+.entry-form .page-heading .primary,
+.compact-form .page-heading .primary {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  box-shadow: none;
+}
+.primary:hover {
+  transform: none;
+  box-shadow: 0 1px 4px rgba(15, 118, 110, 0.28);
+}
+.auth-card .primary { padding: 10px; font-size: 14px; }
+.entry-form .page-heading .primary { padding: 7px 12px; font-size: 12px; }
+.compact-form .page-heading .primary { padding: 7px 13px; font-size: 12px; }
+
+.secondary,
+button.secondary,
+.edit-button,
+.delete-button {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.compact-form .form-actions button { padding: 7px 13px; font-size: 12px; }
+
+.filter-grid--compact button,
+.filter-bulk--compact button { padding: 5px 9px; font-size: 11.5px; border-radius: 6px; }
+
+.module-tabs button { padding: 6px 12px; font-size: 12px; }
+.region-tabs button { padding: 7px 11px; font-size: 12px; }
+
+.text-button { padding: 2px 5px; border-radius: 5px; }
+.entry-actions .text-button { padding: 4px 8px; font-size: 11.5px; border-radius: 5px; }
+
+.logout { padding: 6px 11px; font-size: 12px; border-radius: 6px; }
+.auth-forgot { padding: 7px 11px; font-size: 12px; border-radius: 8px; }
+.posyandu-result-list li button { padding: 6px 9px; }

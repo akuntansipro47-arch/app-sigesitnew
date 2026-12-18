@@ -7633,6 +7633,20 @@ const POSYANDU_ACTIVITY_ITEMS = [
 
 const POSYANDU_EXERCISE_TYPES = ['Senam Aerobik', 'Sepak Bola', 'Bersepeda', 'Berenang']
 
+// Navigasi bagian pada form pemeriksaan — dipakai untuk lompat antar-seksi
+// dan menyorot seksi yang sedang terlihat di layar.
+const POSYANDU_FORM_SECTIONS = [
+  { id: 'identitas', number: 1, label: 'Identitas' },
+  { id: 'pemeriksaan', number: 2, label: 'Pemeriksaan' },
+  { id: 'perkawinan', number: 3, label: 'Kawin & Hamil' },
+  { id: 'merokok', number: 4, label: 'Merokok' },
+  { id: 'penyakit', number: 5, label: 'Penyakit' },
+  { id: 'aktivitas', number: 6, label: 'Aktivitas Fisik' },
+  { id: 'jalan-kaki', number: 7, label: 'Jalan Kaki' },
+  { id: 'olahraga', number: 8, label: 'Olahraga' },
+  { id: 'gigi', number: 9, label: 'Gigi' },
+] as const
+
 /**
  * Urutkan nama posyandu secara alami (natural sort), bukan abjad biasa:
  * "Melati 1, Melati 2, Melati 2A, …, Melati 10, Melati 10A" — bukan
@@ -7720,6 +7734,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const [participants, setParticipants] = useState<Record<string, any>[]>([])
 
   const [formData, setFormData] = useState<PosyanduForm>(() => emptyPosyanduForm())
+  const [activeFormSection, setActiveFormSection] = useState<string>(POSYANDU_FORM_SECTIONS[0].id)
   const [nikInfo, setNikInfo] = useState('')
   const [participantQuery, setParticipantQuery] = useState('')
   const [participantResults, setParticipantResults] = useState<Record<string, any>[]>([])
@@ -7744,6 +7759,31 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   }, [participants])
 
   const set = (key: string, value: unknown) => setFormData((prev) => ({ ...prev, [key]: value }))
+
+  function scrollToFormSection(sectionId: string) {
+    const target = document.getElementById(`posyandu-form-${sectionId}`)
+    if (!target) return
+    setActiveFormSection(sectionId)
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.setTimeout(() => {
+      target.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+    }, 450)
+  }
+
+  // Petakan pesan validasi ke seksi terkait agar pengguna langsung diarahkan
+  // ke bagian yang harus diperbaiki.
+  const formSectionForError = (message: string): string => {
+    const text = message.toLowerCase()
+    if (/karies|gigi/.test(text)) return 'gigi'
+    if (/olahraga/.test(text)) return 'olahraga'
+    if (/berjalan kaki/.test(text)) return 'jalan-kaki'
+    if (/aktivitas/.test(text)) return 'aktivitas'
+    if (/batuk|kusta|penyakit kulit|tb baru|kolesterol tinggi/.test(text)) return 'penyakit'
+    if (/rokok|merokok/.test(text)) return 'merokok'
+    if (/hamil|kb\b|perkawinan/.test(text)) return 'perkawinan'
+    if (/gula darah|kolesterol|asam urat|berat badan|tinggi badan|lingkar perut|tekanan darah/.test(text)) return 'pemeriksaan'
+    return 'identitas'
+  }
 
   const posyanduOptions = posyanduList.filter((item) => !formData.wilayah || item.wilayah === formData.wilayah)
   const posyanduName = (id: string) => posyanduList.find((item) => item.id === id)?.name || '-'
@@ -7781,6 +7821,33 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   }
 
   useEffect(() => { void loadAll() }, [])
+
+  // Sorot tombol navigasi sesuai seksi yang sedang terlihat di layar.
+  useEffect(() => {
+    if (!formOpen || typeof IntersectionObserver === 'undefined') return
+    const sections = POSYANDU_FORM_SECTIONS
+      .map((item) => document.getElementById(`posyandu-form-${item.id}`))
+      .filter(Boolean) as HTMLElement[]
+    if (sections.length === 0) return
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) setActiveFormSection(entry.target.id.replace('posyandu-form-', ''))
+      }
+    }, { root: null, rootMargin: '-18% 0px -68% 0px', threshold: 0 })
+    sections.forEach((section) => observer.observe(section))
+    return () => observer.disconnect()
+  }, [formOpen])
+
+  // Geser tombol aktif ke tengah bilah navigasi (tanpa menggeser halaman).
+  useEffect(() => {
+    if (!formOpen) return
+    const button = document.querySelector<HTMLButtonElement>(`[data-posyandu-nav="${activeFormSection}"]`)
+    if (!button) return
+    const rail = button.closest<HTMLElement>('.posyandu-form-nav-links')
+    if (!rail) return
+    const left = button.offsetLeft - (rail.clientWidth - button.clientWidth) / 2
+    rail.scrollTo({ left: Math.max(0, left), behavior: 'smooth' })
+  }, [activeFormSection, formOpen])
 
   // ---------- Pencarian peserta terdaftar (dipakai ulang untuk pemeriksaan) ----------
   useEffect(() => {
@@ -7898,15 +7965,18 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       if (!formData.household_smoker) return 'Pilih "Di rumah ada yang merokok?".'
       if (formData.household_smoker === 'Ya' && !formData.smoking_location) return 'Pilih lokasi merokok di rumah.'
     }
-    // Aktivitas fisik harian: pilih salah satu dari 4 pernyataan, lalu jawab.
-    const chosenActivity = POSYANDU_ACTIVITY_ITEMS.find((item) => item.code === formData.physical_activity)
-    if (!chosenActivity) return 'Pilih salah satu aktivitas fisik harian (Memasak, Mencuci, Mengasuh Anak, atau Mengangkat Beban).'
-    if (!formData.physical_activity_status) return `Pilih Ya/Tidak/Lainnya untuk aktivitas "${chosenActivity.label}".`
-    if (formData.physical_activity_status === 'Ya' && (!formData.physical_activity_days || Number(formData.physical_activity_days) < 1 || Number(formData.physical_activity_days) > 7)) {
-      return 'Jumlah hari aktivitas harus antara 1 sampai 7.'
+    // Aktivitas fisik harian mengikuti pola seksi Olahraga: pertanyaan utama
+    // Ya/Tidak/Lainnya dulu, baru rincian aktivitas bila dijawab "Ya".
+    if (!formData.physical_activity_status) return 'Pilih Ya/Tidak/Lainnya untuk aktivitas sehari-hari.'
+    if (formData.physical_activity_status === 'Ya') {
+      const chosenActivity = POSYANDU_ACTIVITY_ITEMS.find((item) => item.code === formData.physical_activity)
+      if (!chosenActivity) return 'Pilih salah satu aktivitas sehari-hari (Memasak, Mencuci, Mengasuh Anak, atau Mengangkat Beban).'
+      if (!formData.physical_activity_days || Number(formData.physical_activity_days) < 1 || Number(formData.physical_activity_days) > 7) {
+        return 'Jumlah hari aktivitas harus antara 1 sampai 7.'
+      }
     }
     if (formData.physical_activity_status === 'Lainnya' && !String(formData.physical_activity_note ?? '').trim()) {
-      return `Isi keterangan aktivitas "${chosenActivity.label}".`
+      return 'Isi keterangan aktivitas sehari-hari.'
     }
     if (formData.walking === 'Ya' && !String(formData.walking_freq ?? '').trim()) return 'Isi jumlah kali berjalan kaki per minggu.'
     if (formData.walking === 'Lainnya' && !String(formData.walking_note ?? '').trim()) return 'Isi keterangan aktivitas berjalan kaki.'
@@ -7915,6 +7985,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       if (!String(formData.exercise_days ?? '').trim()) return 'Isi jumlah hari olahraga per minggu.'
     }
     if (formData.exercise === 'Lainnya' && !String(formData.exercise_note ?? '').trim()) return 'Isi keterangan aktivitas olahraga.'
+    if (formData.exercise === 'Ya' && (formData.exercise_types as string[]).includes('Lainnya') && !String(formData.exercise_note ?? '').trim()) return 'Isi keterangan olahraga lainnya.'
     for (const group of [
       { key: 'dental_caries', label: 'karies gigi', count: 'caries_count', note: 'caries_note' },
       { key: 'missing_teeth', label: 'gigi hilang/dicabut', count: 'missing_count', note: 'missing_note' },
@@ -7930,7 +8001,11 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     event.preventDefault()
     if (!supabase) return
     const problem = validateForm()
-    if (problem) { setError(problem); return }
+    if (problem) {
+      setError(problem)
+      scrollToFormSection(formSectionForError(problem))
+      return
+    }
     setError('')
     setSubmitting(true)
     try {
@@ -7964,14 +8039,14 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       // 2) Pemeriksaan — record baru (INSERT) atau perbarui yang sedang diedit.
       const examPayload = {
         ...pickPosyanduFields(formData, POSYANDU_EXAM_COLUMNS),
-        // Satu aktivitas harian dipilih dari 4 pernyataan → disimpan sebagai
-        // array berisi satu entri pada kolom jsonb physical_activities.
-        physical_activities: formData.physical_activity
+        // Pola sama seperti seksi Olahraga: jawaban utama disimpan pada
+        // `status`; rincian aktivitas hanya diisi bila status = "Ya".
+        physical_activities: formData.physical_activity_status
           ? [{
-              code: formData.physical_activity,
-              status: formData.physical_activity_status ?? '',
-              days: formData.physical_activity_days ?? '',
-              note: formData.physical_activity_note ?? '',
+              code: formData.physical_activity_status === 'Ya' ? formData.physical_activity : '',
+              status: formData.physical_activity_status,
+              days: formData.physical_activity_status === 'Ya' ? (formData.physical_activity_days ?? '') : '',
+              note: formData.physical_activity_status === 'Lainnya' ? (formData.physical_activity_note ?? '') : '',
             }]
           : [],
         participant_id: participantId,
@@ -8153,8 +8228,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
 
   // ==================== FORM PEMERIKSAAN ====================
   if (formOpen) {
-    return <section className="master-page">
-      <form className="entry-form compact-form" onSubmit={handleSubmit}>
+    return <section className="master-page posyandu-form-page">
+      <form className="entry-form compact-form posyandu-exam-form" onSubmit={handleSubmit}>
         <div className="page-heading">
           <div>
             <p className="eyebrow">POSYANDU</p>
@@ -8166,9 +8241,27 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         {error && <div className="error-message">{error}</div>}
         {nikInfo && <div className="duplicate-banner">{nikInfo}</div>}
 
+        <nav className="posyandu-form-nav" aria-label="Navigasi bagian formulir">
+          <span className="posyandu-form-nav-label">Bagian</span>
+          <div className="posyandu-form-nav-links">
+            {POSYANDU_FORM_SECTIONS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                data-posyandu-nav={item.id}
+                className={activeFormSection === item.id ? 'active' : ''}
+                aria-current={activeFormSection === item.id ? 'true' : undefined}
+                onClick={() => scrollToFormSection(item.id)}
+              >
+                <span>{item.number}</span>{item.label}
+              </button>
+            ))}
+          </div>
+        </nav>
+
         {/*1. Identitas & Lokasi */}
-        <section className="form-section">
-          <h2>1. Data Identitas dan Lokasi</h2>
+        <section className="form-section posyandu-form-section" id="posyandu-form-identitas">
+          <h2 tabIndex={-1}>1. Data Identitas dan Lokasi</h2>
           <div className="form-grid">
             {textField('exam_date', 'Tanggal Pemeriksaan', { type: 'date', required: true })}
             <label>Wilayah Posyandu/Kelurahan
@@ -8253,8 +8346,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         </section>
 
         {/*2. Pemeriksaan kesehatan */}
-        <section className="form-section">
-          <h2>2. Pemeriksaan Kesehatan</h2>
+        <section className="form-section posyandu-form-section" id="posyandu-form-pemeriksaan">
+          <h2 tabIndex={-1}>2. Pemeriksaan Kesehatan</h2>
           <div className="form-grid">
             {numberField('weight_kg', 'Berat Badan', 'kg')}
             {numberField('height_cm', 'Tinggi Badan', 'cm')}
@@ -8270,8 +8363,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         </section>
 
         {/*3. Perkawinan & kehamilan */}
-        <section className="form-section">
-          <h2>3. Status Perkawinan dan Kehamilan</h2>
+        <section className="form-section posyandu-form-section" id="posyandu-form-perkawinan">
+          <h2 tabIndex={-1}>3. Status Perkawinan dan Kehamilan</h2>
           <div className="form-grid">
             {selectField('marital_status', 'Status Perkawinan', ['Menikah', 'Belum Menikah', 'Cerai Mati', 'Cerai Hidup'], '— pilih —')}
             {yesNo('is_pregnant', 'Sedang Hamil?')}
@@ -8282,8 +8375,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         </section>
 
         {/*4. Merokok */}
-        <section className="form-section">
-          <h2>4. Riwayat Merokok</h2>
+        <section className="form-section posyandu-form-section" id="posyandu-form-merokok">
+          <h2 tabIndex={-1}>4. Riwayat Merokok</h2>
           <div className="form-grid">
             {selectField('smoking_status', 'Riwayat Merokok', ['Tidak Pernah Merokok', 'Pernah Merokok (15 Tahun Terakhir)', 'Merokok'], '— pilih —')}
             {formData.smoking_status === 'Merokok' && numberField('cigarettes_per_day', 'Berapa batang rokok per hari?', 'batang')}
@@ -8295,8 +8388,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         </section>
 
         {/*5. Riwayat penyakit */}
-        <section className="form-section">
-          <h2>5. Riwayat Penyakit</h2>
+        <section className="form-section posyandu-form-section" id="posyandu-form-penyakit">
+          <h2 tabIndex={-1}>5. Riwayat Penyakit</h2>
           <div className="form-grid">
             {selectField('cough_history', 'Riwayat Batuk', ['Tidak Pernah', 'Kurang dari 1 Minggu', 'Lebih dari 1 Minggu'], '— pilih —')}
             {yesNo('high_cholesterol', 'Riwayat Kolesterol Tinggi?')}
@@ -8309,18 +8402,33 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
           </div>
         </section>
 
-        {/*6. Aktivitas fisik */}
-        <section className="form-section">
-          <h2>6. Aktivitas Fisik Harian</h2>
+        {/*6. Aktivitas fisik — pola sama seperti seksi 8 (Olahraga) */}
+        <section className="form-section posyandu-form-section" id="posyandu-form-aktivitas">
+          <h2 tabIndex={-1}>6. Aktivitas Fisik Harian</h2>
           <div className="form-grid">
-            <label>Aktivitas sehari-hari apa yang dilakukan?
-              <select value={formData.physical_activity ?? ''} onChange={(e) => set('physical_activity', e.target.value)}>
-                <option value="">— pilih —</option>
-                {POSYANDU_ACTIVITY_ITEMS.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
-              </select>
-            </label>
-            {formData.physical_activity && selectField('physical_activity_status', 'Apakah melakukan aktivitas tersebut?', ['Ya', 'Tidak', 'Lainnya'], '— pilih —')}
-            {formData.physical_activity && formData.physical_activity_status === 'Ya' && (
+            {yesNoLain('physical_activity_status', 'Melakukan aktivitas sehari-hari?')}
+            {formData.physical_activity_status === 'Ya' && (
+              <div className="wide">
+                <span className="field-title">Aktivitas sehari-hari (pilih salah satu)</span>
+                <div className="posyandu-checks" role="radiogroup" aria-label="Aktivitas sehari-hari">
+                  {POSYANDU_ACTIVITY_ITEMS.map((item) => {
+                    const checked = formData.physical_activity === item.code
+                    return (
+                      <label key={item.code} className="checkbox-label">
+                        <input
+                          type="radio"
+                          name="posyandu-physical-activity"
+                          checked={checked}
+                          onChange={() => set('physical_activity', item.code)}
+                        />
+                        <span>{item.label}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {formData.physical_activity_status === 'Ya' && (
               <label>Dalam seminggu berapa hari melakukan aktivitas tersebut?
                 <input
                   inputMode="numeric"
@@ -8332,14 +8440,13 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 />
               </label>
             )}
-            {formData.physical_activity && formData.physical_activity_status === 'Lainnya'
-              && textField('physical_activity_note', 'Keterangan', { placeholder: 'Isi keterangan' })}
+            {noteField('physical_activity_note', formData.physical_activity_status === 'Lainnya', 'Keterangan aktivitas sehari-hari')}
           </div>
         </section>
 
         {/*7. Berjalan kaki */}
-        <section className="form-section">
-          <h2>7. Aktivitas Berjalan Kaki</h2>
+        <section className="form-section posyandu-form-section" id="posyandu-form-jalan-kaki">
+          <h2 tabIndex={-1}>7. Aktivitas Berjalan Kaki</h2>
           <div className="form-grid">
             {yesNoLain('walking', 'Suka berjalan kaki ke pasar atau tempat kerja?')}
             {formData.walking === 'Ya' && numberField('walking_freq', 'Dalam seminggu berapa kali?', 'kali')}
@@ -8348,8 +8455,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         </section>
 
         {/*8. Olahraga */}
-        <section className="form-section">
-          <h2>8. Aktivitas Olahraga</h2>
+        <section className="form-section posyandu-form-section" id="posyandu-form-olahraga">
+          <h2 tabIndex={-1}>8. Aktivitas Olahraga</h2>
           <div className="form-grid">
             {yesNoLain('exercise', 'Rutin melakukan olahraga?')}
             {formData.exercise === 'Ya' && (
@@ -8375,13 +8482,17 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
               </div>
             )}
             {formData.exercise === 'Ya' && numberField('exercise_days', 'Dalam seminggu berapa hari berolahraga?', 'hari')}
-            {noteField('exercise_note', formData.exercise === 'Lainnya', 'Keterangan olahraga')}
+            {noteField(
+              'exercise_note',
+              formData.exercise === 'Lainnya' || (formData.exercise_types as string[]).includes('Lainnya'),
+              formData.exercise === 'Ya' ? 'Keterangan olahraga lainnya' : 'Keterangan olahraga',
+            )}
           </div>
         </section>
 
         {/*9. Gigi */}
-        <section className="form-section">
-          <h2>9. Pemeriksaan Kesehatan Gigi</h2>
+        <section className="form-section posyandu-form-section" id="posyandu-form-gigi">
+          <h2 tabIndex={-1}>9. Pemeriksaan Kesehatan Gigi</h2>
           <div className="form-grid">
             {yesNoLain('dental_caries', 'Ada Karies Gigi?')}
             {formData.dental_caries === 'Ya' && numberField('caries_count', 'Jumlah gigi karies', 'gigi')}
@@ -8395,7 +8506,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
           </div>
         </section>
 
-        <div className="form-actions" style={{ marginTop: '16px' }}>
+        <div className="form-actions posyandu-form-actions">
           <button className="secondary" onClick={() => { setFormOpen(false); setError('') }} type="button">Kembali</button>
           <button className="primary" disabled={submitting} type="submit">{submitting ? 'Menyimpan…' : 'Simpan Pemeriksaan'}</button>
         </div>

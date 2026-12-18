@@ -24,6 +24,18 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-navigasi-form-posyandu',
+    date: '2026-12-18',
+    title: 'Navigasi form pemeriksaan lebih enak',
+    items: [
+      'Seksi 6 mengikuti pola seksi Olahraga: tanya "Melakukan aktivitas sehari-hari?" dulu — baru pilihan aktivitas dan jumlah hari bila dijawab Ya.',
+      'Pilhan aktivitas memakai radio (pilih salah satu dari Memasak, Mencuci, Mengasuh Anak, Mengangkat Beban).',
+      'Bilah navigasi bagian 1–9 kini lengket di atas: sekali klik langsung lompat ke bagian yang dituju, dan bagian aktif tersorot otomatis saat halaman digulir.',
+      'Tombol Kembali/Simpan selalu terlihat di bawah layar selama mengisi form panjang.',
+      'Bila validasi gagal, halaman otomatis digulir ke seksi yang harus diperbaiki.',
+    ],
+  },
+  {
     id: '2026-12-18-format-seksi-aktivitas',
     date: '2026-12-18',
     title: 'Format seksi Aktivitas Fisik Harian diseragamkan',

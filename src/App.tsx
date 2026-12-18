@@ -8744,9 +8744,6 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       <>
         <div className="form-section filter-panel--compact">
           <div className="filter-grid cols-4 filter-grid--compact">
-            <label>Pencarian
-              <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Cari nama, NIK, tanggal lahir, posyandu, atau tanggal..." />
-            </label>
             <label>Wilayah Posyandu/Kelurahan
               <select
                 value={filterKelurahanId}
@@ -8783,6 +8780,9 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             </label>
             <label>Tanggal Akhir
               <input type="date" value={filterEnd} onChange={(e) => setFilterEnd(e.target.value)} min={filterStart || undefined} />
+            </label>
+            <label className="posyandu-filter-search">Pencarian
+              <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Cari nama, NIK, tanggal lahir, posyandu, atau tanggal..." />
             </label>
             <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
               <span className="filter-meta" style={{ color: 'var(--muted)' }}>

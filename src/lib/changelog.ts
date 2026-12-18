@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-19-filter-daftar-posyandu-urutan',
+    date: '2026-12-19',
+    title: 'Urutan filter daftar posyandu disesuaikan',
+    items: [
+      'Baris pertama filter daftar kini: Wilayah Posyandu/Kelurahan, RW, RT, dan Nama Posyandu dalam satu baris.',
+      'Kolom Pencarian dipindah setelah Tanggal Akhir (baris kedua) dan melebar mengisi sisa baris.',
+      'Fungsi pencarian bebas tetap sama: mengetik langsung menyaring dan mengabaikan rentang tanggal.',
+    ],
+  },
+  {
     id: '2026-12-19-identitas-posisi-presisi',
     date: '2026-12-19',
     title: 'Tata letak Data Identitas & Lokasi lebih presisi',

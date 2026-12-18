@@ -461,6 +461,11 @@
 .filter-bulk--compact { padding: 7px 10px; border-radius: 6px; gap: 8px; }
 .filter-bulk--compact span { font-size: 12px; }
 .filter-bulk--compact button { padding: 6px 10px; font-size: 12px; border-radius: 6px; }
+/* Pencarian daftar posyandu: setelah Tanggal Akhir, melebar mengisi satu baris. */
+.filter-grid--compact .posyandu-filter-search { grid-column: span 2; }
+@media (max-width: 640px) {
+  .filter-grid--compact .posyandu-filter-search { grid-column: 1 / -1; }
+}
 
 /* Notifikasi aturan pemilihan (Duplicate) di atas tabel. */
 .notice { margin: 0; padding: 8px 10px; border-radius: 6px; font-size: 12.5px; line-height: 1.5; }

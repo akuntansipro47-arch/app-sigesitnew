@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-aktivitas-fisik-pilihan-tunggal',
+    date: '2026-12-18',
+    title: 'Aktivitas Fisik Harian: pilih salah satu',
+    items: [
+      'Bagian 6 kini berupa SATU pilihan aktivitas (Memasak, Mencuci, Mengasuh Anak, Mengangkat Beban), bukan empat kolom terpisah.',
+      'Setelah aktivitas dipilih, muncul pilihan Ya/Tidak/Lainnya — lalu jumlah hari (1–7) atau kolom keterangan sesuai jawaban.',
+      'Perbaikan penyimpanan: field opsional yang kosong dikirim dengan benar, sehingga simpan pemeriksaan tidak lagi gagal.',
+    ],
+  },
+  {
     id: '2026-12-18-tombol-minimalis',
     date: '2026-12-18',
     title: 'Tampilan tombol lebih minimalis',

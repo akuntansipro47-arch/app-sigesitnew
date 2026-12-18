@@ -7639,7 +7639,11 @@ function emptyPosyanduForm(): PosyanduForm {
   const form: PosyanduForm = {}
   for (const column of POSYANDU_EXAM_COLUMNS) form[column] = ''
   form.exam_date = defaultFilterEnd()
-  form.physical_activities = POSYANDU_ACTIVITY_ITEMS.map((item) => ({ code: item.code, status: '', days: '', note: '' }))
+  // Aktivitas fisik harian: hanya SATU aktivitas dipilih dari 4 pernyataan.
+  form.physical_activity = ''
+  form.physical_activity_status = ''
+  form.physical_activity_days = ''
+  form.physical_activity_note = ''
   form.exercise_types = []
   form.nik = ''
   form.full_name = ''
@@ -7654,11 +7658,23 @@ function posyanduNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null
 }
 
+// Kolom bertipe enum (punya CHECK di database): nilai kosong harus dikirim
+// sebagai null — string kosong akan ditolak oleh constraint-nya.
+const POSYANDU_ENUM_COLUMNS = [
+  'blood_sugar_type', 'marital_status', 'is_pregnant', 'pregnancy_plan', 'kb_usage',
+  'smoking_status', 'cigarette_type', 'household_smoker', 'smoking_location',
+  'cough_history', 'high_cholesterol', 'leprosy', 'skin_disease', 'new_tb',
+  'walking', 'exercise', 'dental_caries', 'missing_teeth', 'loose_teeth',
+] as const
+
 function pickPosyanduFields(source: PosyanduForm, keys: readonly string[]): PosyanduForm {
   const payload: PosyanduForm = {}
   for (const key of keys) payload[key] = source[key] ?? ''
   for (const key of POSYANDU_NUMERIC_COLUMNS) {
     if (key in payload) payload[key] = posyanduNumber(payload[key])
+  }
+  for (const key of POSYANDU_ENUM_COLUMNS) {
+    if (key in payload && (payload[key] === '' || payload[key] === undefined)) payload[key] = null
   }
   // JSONB hanya dikirim bila memang termasuk kolom yang diminta (bukan untuk
   // master peserta yang tidak punya kolom tersebut).
@@ -7819,7 +7835,18 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     }
     const participant = participantsById.get(item.participant_id)
     setEditing({ id: item.id, participantId: item.participant_id })
-    setFormData({ ...emptyPosyanduForm(), ...item, participant_id: item.participant_id, nik: participant?.nik ?? '', full_name: participant?.full_name ?? '' })
+    const savedActivity = Array.isArray(item.physical_activities) ? item.physical_activities[0] : null
+    setFormData({
+      ...emptyPosyanduForm(),
+      ...item,
+      participant_id: item.participant_id,
+      nik: participant?.nik ?? '',
+      full_name: participant?.full_name ?? '',
+      physical_activity: savedActivity?.code ?? '',
+      physical_activity_status: savedActivity?.status ?? '',
+      physical_activity_days: savedActivity?.days ?? '',
+      physical_activity_note: savedActivity?.note ?? '',
+    })
     if (participant) setNikInfo(`Memakai peserta terdaftar: ${participant.full_name} (${participant.nik}).`)
     setFormOpen(true)
   }
@@ -7841,11 +7868,15 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       if (!formData.household_smoker) return 'Pilih "Di rumah ada yang merokok?".'
       if (formData.household_smoker === 'Ya' && !formData.smoking_location) return 'Pilih lokasi merokok di rumah.'
     }
-    for (const item of POSYANDU_ACTIVITY_ITEMS) {
-      const row = (formData.physical_activities as Array<Record<string, any>>).find((a) => a.code === item.code)
-      if (!row || !row.status) return `Pilih status aktivitas "${item.label}".`
-      if (row.status === 'Ya' && (!row.days || Number(row.days) < 1 || Number(row.days) > 7)) return `Hari aktivitas "${item.label}" harus antara 1 sampai 7.`
-      if (row.status === 'Lainnya' && !String(row.note ?? '').trim()) return `Isi keterangan aktivitas "${item.label}".`
+    // Aktivitas fisik harian: pilih salah satu dari 4 pernyataan, lalu jawab.
+    const chosenActivity = POSYANDU_ACTIVITY_ITEMS.find((item) => item.code === formData.physical_activity)
+    if (!chosenActivity) return 'Pilih salah satu aktivitas fisik harian (Memasak, Mencuci, Mengasuh Anak, atau Mengangkat Beban).'
+    if (!formData.physical_activity_status) return `Pilih Ya/Tidak/Lainnya untuk aktivitas "${chosenActivity.label}".`
+    if (formData.physical_activity_status === 'Ya' && (!formData.physical_activity_days || Number(formData.physical_activity_days) < 1 || Number(formData.physical_activity_days) > 7)) {
+      return 'Jumlah hari aktivitas harus antara 1 sampai 7.'
+    }
+    if (formData.physical_activity_status === 'Lainnya' && !String(formData.physical_activity_note ?? '').trim()) {
+      return `Isi keterangan aktivitas "${chosenActivity.label}".`
     }
     if (formData.walking === 'Ya' && !String(formData.walking_freq ?? '').trim()) return 'Isi jumlah kali berjalan kaki per minggu.'
     if (formData.walking === 'Lainnya' && !String(formData.walking_note ?? '').trim()) return 'Isi keterangan aktivitas berjalan kaki.'
@@ -7901,7 +7932,21 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       }
 
       // 2) Pemeriksaan — record baru (INSERT) atau perbarui yang sedang diedit.
-      const examPayload = { ...pickPosyanduFields(formData, POSYANDU_EXAM_COLUMNS), participant_id: participantId, created_by: profile?.id ?? null }
+      const examPayload = {
+        ...pickPosyanduFields(formData, POSYANDU_EXAM_COLUMNS),
+        // Satu aktivitas harian dipilih dari 4 pernyataan → disimpan sebagai
+        // array berisi satu entri pada kolom jsonb physical_activities.
+        physical_activities: formData.physical_activity
+          ? [{
+              code: formData.physical_activity,
+              status: formData.physical_activity_status ?? '',
+              days: formData.physical_activity_days ?? '',
+              note: formData.physical_activity_note ?? '',
+            }]
+          : [],
+        participant_id: participantId,
+        created_by: profile?.id ?? null,
+      }
       if (editing) {
         const { error: updateExamError } = await supabase
           .from('posyandu_examinations').update(examPayload).eq('id', editing.id)
@@ -8225,32 +8270,27 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         <section className="form-section">
           <h2>6. Aktivitas Fisik Harian</h2>
           <div className="form-grid">
-            {POSYANDU_ACTIVITY_ITEMS.map((item) => {
-              const row = (formData.physical_activities as Array<Record<string, any>>).find((a) => a.code === item.code)
-              const updateActivity = (patch: Record<string, unknown>) => set('physical_activities',
-                (formData.physical_activities as Array<Record<string, any>>).map((a) => (a.code === item.code ? { ...a, ...patch } : a)))
-              return (
-                <div className="posyandu-activity" key={item.code}>
-                  <strong>{item.label}</strong>
-                  <select value={row?.status ?? ''} onChange={(e) => updateActivity({ status: e.target.value })}>
-                    <option value="">— pilih —</option>
-                    <option value="Ya">Ya</option>
-                    <option value="Tidak">Tidak</option>
-                    <option value="Lainnya">Lainnya</option>
-                  </select>
-                  {row?.status === 'Ya' && (
-                    <input
-                      inputMode="numeric" min={1} max={7} placeholder="Hari/minggu (1–7)"
-                      value={row?.days ?? ''}
-                      onChange={(e) => updateActivity({ days: e.target.value.replace(/\D/g, '').slice(0, 1) })}
-                    />
-                  )}
-                  {row?.status === 'Lainnya' && (
-                    <input placeholder="Keterangan" value={row?.note ?? ''} onChange={(e) => updateActivity({ note: e.target.value })} />
-                  )}
-                </div>
-              )
-            })}
+            <label>Aktivitas sehari-hari (pilih salah satu)
+              <select value={formData.physical_activity ?? ''} onChange={(e) => set('physical_activity', e.target.value)}>
+                <option value="">— pilih salah satu —</option>
+                {POSYANDU_ACTIVITY_ITEMS.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
+              </select>
+            </label>
+            {formData.physical_activity && selectField('physical_activity_status', 'Pilihan', ['Ya', 'Tidak', 'Lainnya'], '— pilih —')}
+            {formData.physical_activity && formData.physical_activity_status === 'Ya' && (
+              <label>Dalam seminggu berapa hari melakukan aktivitas tersebut?
+                <input
+                  inputMode="numeric"
+                  min={1}
+                  max={7}
+                  placeholder="1–7 hari"
+                  value={formData.physical_activity_days ?? ''}
+                  onChange={(e) => set('physical_activity_days', e.target.value.replace(/\D/g, '').slice(0, 1))}
+                />
+              </label>
+            )}
+            {formData.physical_activity && formData.physical_activity_status === 'Lainnya'
+              && textField('physical_activity_note', 'Keterangan', { placeholder: 'Isi keterangan' })}
           </div>
         </section>
 

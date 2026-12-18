@@ -24,6 +24,27 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-19-posyandu-seksi-opsional-kader',
+    date: '2026-12-19',
+    title: 'Pemeriksaan Posyandu: Seksi 2–9 opsional & akses kader mengikuti wilayah',
+    items: [
+      'Form Tambah Pemeriksaan: Seksi 2 s.d. 9 kini tidak wajib diisi — data bisa disimpan meski baru mengisi Identitas & Lokasi (Seksi 1).',
+      'Role Kader dapat mengakses modul Pemeriksaan Posyandu (jika diberi akses oleh Super Admin), dengan skema seperti Entry Data: wilayah/kelurahan & RW terkunci sesuai akun, RT dipilih dari RT milik kader.',
+      'Daftar & pencarian peserta kader otomatis dibatasi ke wilayah posyandu kader; data pemeriksaan kader tetap hanya milik sendiri.',
+      'Perbaikan: menyimpan pemeriksaan tanpa memilih RW/RT tidak lagi gagal (kolom relasi kosong dikirim sebagai null).',
+    ],
+  },
+  {
+    id: '2026-12-19-lingkar-lengan-seksi2',
+    date: '2026-12-19',
+    title: 'Kolom Lingkar Lengan di Seksi 2 Pemeriksaan',
+    items: [
+      'Seksi 2 (Pemeriksaan Kesehatan): kolom baru "Lingkar Lengan (cm)" ditambahkan tepat setelah kolom Lingkar Perut.',
+      'Nilai Lingkar Lengan tersimpan ke database (kolom arm_cm) dan tampil di detail baris daftar pemeriksaan (BB/TB/LP/LiLA).',
+      'Export Excel menyertakan kolom "LiLA (cm)" setelah LP (cm).',
+    ],
+  },
+  {
     id: '2026-12-19-aktivitas-fisik-multi-pilih',
     date: '2026-12-19',
     title: 'Aktivitas fisik harian boleh lebih dari satu',

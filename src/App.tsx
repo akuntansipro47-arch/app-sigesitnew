@@ -7604,7 +7604,7 @@ const POSYANDU_PARTICIPANT_COLUMNS = ['nik', 'full_name', 'birth_date', 'address
 
 const POSYANDU_EXAM_COLUMNS = [
   'participant_id', 'exam_date', 'wilayah', 'posyandu_id', 'kelurahan_id', 'rw_id', 'rt_id', 'address',
-  'weight_kg', 'height_cm', 'waist_cm', 'bp_sistolik', 'bp_diastolik',
+  'weight_kg', 'height_cm', 'waist_cm', 'arm_cm', 'bp_sistolik', 'bp_diastolik',
   'blood_sugar_type', 'blood_sugar_note', 'blood_sugar_result', 'cholesterol', 'uric_acid',
   'marital_status', 'is_pregnant', 'pregnancy_plan', 'kb_usage', 'kb_note',
   'smoking_status', 'cigarettes_per_day', 'cigarette_type', 'household_smoker', 'smoking_location',
@@ -7619,7 +7619,7 @@ const POSYANDU_EXAM_COLUMNS = [
 // Kolom bertipe angka: dikirim sebagai number (atau null bila kosong) agar
 // PostgREST tidak menolak string untuk kolom numeric/integer.
 const POSYANDU_NUMERIC_COLUMNS = [
-  'weight_kg', 'height_cm', 'waist_cm', 'bp_sistolik', 'bp_diastolik', 'blood_sugar_result',
+  'weight_kg', 'height_cm', 'waist_cm', 'arm_cm', 'bp_sistolik', 'bp_diastolik', 'blood_sugar_result',
   'cholesterol', 'uric_acid', 'cigarettes_per_day', 'walking_freq', 'exercise_days',
   'caries_count', 'missing_count', 'loose_count',
 ] as const
@@ -7706,6 +7706,9 @@ const POSYANDU_ENUM_COLUMNS = [
   'walking', 'exercise', 'dental_caries', 'missing_teeth', 'loose_teeth',
 ] as const
 
+// Kolom UUID menolak string kosong — pilihan yang dikosongkan harus null.
+const POSYANDU_UUID_COLUMNS = ['participant_id', 'posyandu_id', 'kelurahan_id', 'rw_id', 'rt_id'] as const
+
 function pickPosyanduFields(source: PosyanduForm, keys: readonly string[]): PosyanduForm {
   const payload: PosyanduForm = {}
   for (const key of keys) payload[key] = source[key] ?? ''
@@ -7716,6 +7719,9 @@ function pickPosyanduFields(source: PosyanduForm, keys: readonly string[]): Posy
     if (key in payload && !payload[key]) payload[key] = null
   }
   for (const key of POSYANDU_ENUM_COLUMNS) {
+    if (key in payload && (payload[key] === '' || payload[key] === undefined)) payload[key] = null
+  }
+  for (const key of POSYANDU_UUID_COLUMNS) {
     if (key in payload && (payload[key] === '' || payload[key] === undefined)) payload[key] = null
   }
   // JSONB hanya dikirim bila memang termasuk kolom yang diminta (bukan untuk
@@ -7776,6 +7782,26 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const [masterWilayahFilter, setMasterWilayahFilter] = useState('')
 
   const canManageMaster = profile?.role === 'super_admin' || profile?.role === 'admin'
+  const isKader = profile?.role === 'kader'
+  // Skema kader mengikuti Entry Data: terkunci pada wilayah posyandu sendiri
+  // (1 kelurahan & 1 RW, boleh >1 RT) dan hanya melihat data milik sendiri.
+  const kaderKelurahan = isKader && profile?.kelurahanId ? kelurahan.filter((k) => k.id === profile.kelurahanId) : kelurahan
+  const kaderRw = !isKader
+    ? rw
+    : profile?.rwId
+      ? rw.filter((r) => r.id === profile.rwId)
+      : profile?.kelurahanId
+        ? rw.filter((r) => r.kelurahanId === profile.kelurahanId)
+        : rw
+  const kaderRtIdSet = isKader ? new Set<string>(profile?.rtIds?.length ? profile.rtIds : profile?.rtId ? [profile.rtId] : []) : null
+  const kaderRt = !isKader
+    ? rt
+    : kaderRtIdSet && kaderRtIdSet.size > 0
+      ? rt.filter((r) => kaderRtIdSet.has(r.id))
+      : profile?.rwId
+        ? rt.filter((r) => r.rwId === profile.rwId)
+        : rt
+  const kaderDefaultRtId = profile?.rtIds?.[0] || profile?.rtId || ''
   const participantsById = useMemo(() => {
     const map = new Map<string, Record<string, any>>()
     for (const item of participants) map.set(item.id, item)
@@ -7846,6 +7872,22 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
 
   useEffect(() => { void loadAll() }, [])
 
+  // Kader: kunci filter & form ke wilayah posyandu sendiri (mengikuti skema Entry Data).
+  useEffect(() => {
+    if (!isKader) return
+    if (profile?.kelurahanId) {
+      setFilterKelurahanId((prev) => prev || profile.kelurahanId || '')
+      setFormData((prev) => prev.kelurahan_id ? prev : {
+        ...prev,
+        kelurahan_id: profile.kelurahanId || '',
+        wilayah: wilayahFromKelurahan(profile.kelurahanId || '') || prev.wilayah,
+        rw_id: prev.rw_id || profile.rwId || '',
+        rt_id: prev.rt_id || kaderDefaultRtId,
+      })
+    }
+    if (profile?.rwId) setFilterRwId((prev) => prev || profile.rwId || '')
+  }, [isKader, profile?.kelurahanId, profile?.rwId, kaderDefaultRtId])
+
   // Filter berubah → kembali ke halaman pertama dan bersihkan pilihan (pola Entry Data).
   useEffect(() => {
     setTablePage(1)
@@ -7909,12 +7951,14 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       void (async () => {
         if (!supabase) return
         try {
-          const { data, error: searchError } = await supabase
+          let query = supabase
             .from('posyandu_participants')
             .select('*')
             .or(`nik.eq.${keyword},full_name.ilike.%${keyword}%`)
             .order('full_name')
             .limit(8)
+          if (isKader && profile?.kelurahanId) query = query.eq('kelurahan_id', profile.kelurahanId)
+          const { data, error: searchError } = await query
           if (searchError) throw searchError
           if (!cancelled) setParticipantResults((data as Record<string, any>[]) ?? [])
         } catch (err) {
@@ -7934,12 +7978,12 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       full_name: item.full_name ?? '',
       birth_date: item.birth_date ?? '',
       address: item.address ?? '',
-      kelurahan_id: item.kelurahan_id ?? '',
-      rw_id: item.rw_id ?? '',
-      rt_id: item.rt_id ?? '',
+      kelurahan_id: isKader && profile?.kelurahanId ? profile.kelurahanId : (item.kelurahan_id ?? ''),
+      rw_id: isKader && profile?.rwId ? profile.rwId : (item.rw_id ?? ''),
+      rt_id: isKader ? (kaderRtIdSet?.has(item.rt_id ?? '') ? item.rt_id : kaderDefaultRtId) : (item.rt_id ?? ''),
       posyandu_id: item.posyandu_id ?? prev.posyandu_id,
       wilayah: posyanduList.find((p) => p.id === (item.posyandu_id ?? ''))?.wilayah
-        || wilayahFromKelurahan(item.kelurahan_id ?? '')
+        || wilayahFromKelurahan((isKader && profile?.kelurahanId ? profile.kelurahanId : item.kelurahan_id) ?? '')
         || prev.wilayah,
     }))
     setNikInfo(`Memakai peserta terdaftar: ${item.full_name} (${item.nik}).`)
@@ -7977,7 +8021,14 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     setParticipantResults([])
     if (!item) {
       setEditing(null)
-      setFormData(emptyPosyanduForm())
+      const base = emptyPosyanduForm()
+      if (isKader && profile?.kelurahanId) {
+        base.kelurahan_id = profile.kelurahanId
+        base.wilayah = wilayahFromKelurahan(profile.kelurahanId)
+        base.rw_id = profile.rwId ?? ''
+        base.rt_id = kaderDefaultRtId
+      }
+      setFormData(base)
       setFormOpen(true)
       return
     }
@@ -8001,6 +8052,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   }
 
   function validateForm(): string {
+    // Seksi 1 (Identitas & Lokasi) wajib. Seksi 2–9 opsional agar pemeriksaan
+    // bisa disimpan meski data kesehatan belum lengkap.
     if (!String(formData.exam_date ?? '').trim()) return 'Tanggal pemeriksaan wajib diisi.'
     if (!String(formData.kelurahan_id ?? '').trim()) return 'Wilayah Posyandu/Kelurahan wajib dipilih.'
     if (!String(formData.wilayah ?? '').trim()) return 'Kelurahan tersebut belum terdaftar sebagai wilayah posyandu (Padasuka/Setiamanah). Pilih kelurahan lain atau daftarkan dulu lewat tab Master Posyandu.'
@@ -8008,45 +8061,6 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     if (!String(formData.full_name ?? '').trim()) return 'Nama lengkap wajib diisi.'
     const nik = String(formData.nik ?? '').trim()
     if (!/^\d{16}$/.test(nik)) return 'NIK harus terdiri dari 16 digit angka.'
-    if (formData.blood_sugar_type === 'Lainnya' && !String(formData.blood_sugar_note ?? '').trim()) return 'Isi keterangan jenis pemeriksaan gula darah (Lainnya).'
-    if (formData.is_pregnant === 'Tidak' && !formData.pregnancy_plan) return 'Pilih "Ada Rencana Hamil?" (Ya/Tidak).'
-    if (formData.is_pregnant === 'Tidak' && !formData.kb_usage) return 'Pilih "Menggunakan KB?" (Ya/Tidak/Lainnya).'
-    if (formData.kb_usage === 'Lainnya' && !String(formData.kb_note ?? '').trim()) return 'Isi keterangan penggunaan KB (Lainnya).'
-    if (formData.smoking_status === 'Merokok') {
-      if (!String(formData.cigarettes_per_day ?? '').trim()) return 'Isi jumlah batang rokok per hari.'
-      if (!formData.cigarette_type) return 'Pilih jenis rokok.'
-      if (!formData.household_smoker) return 'Pilih "Di rumah ada yang merokok?".'
-      if (formData.household_smoker === 'Ya' && !formData.smoking_location) return 'Pilih lokasi merokok di rumah.'
-    }
-    // Aktivitas fisik harian mengikuti pola seksi Olahraga: pertanyaan utama
-    // Ya/Tidak/Lainnya dulu, baru rincian aktivitas bila dijawab "Ya".
-    if (!formData.physical_activity_status) return 'Pilih Ya/Tidak/Lainnya untuk aktivitas sehari-hari.'
-    if (formData.physical_activity_status === 'Ya') {
-      const chosenActivities = (formData.physical_activity_codes as string[]) ?? []
-      if (!chosenActivities.length) return 'Pilih minimal satu aktivitas sehari-hari (boleh lebih dari satu).'
-      if (!formData.physical_activity_days || Number(formData.physical_activity_days) < 1 || Number(formData.physical_activity_days) > 7) {
-        return 'Jumlah hari aktivitas harus antara 1 sampai 7.'
-      }
-    }
-    if (formData.physical_activity_status === 'Lainnya' && !String(formData.physical_activity_note ?? '').trim()) {
-      return 'Isi keterangan aktivitas sehari-hari.'
-    }
-    if (formData.walking === 'Ya' && !String(formData.walking_freq ?? '').trim()) return 'Isi jumlah kali berjalan kaki per minggu.'
-    if (formData.walking === 'Lainnya' && !String(formData.walking_note ?? '').trim()) return 'Isi keterangan aktivitas berjalan kaki.'
-    if (formData.exercise === 'Ya') {
-      if (!(formData.exercise_types as string[]).length) return 'Pilih minimal satu jenis olahraga.'
-      if (!String(formData.exercise_days ?? '').trim()) return 'Isi jumlah hari olahraga per minggu.'
-    }
-    if (formData.exercise === 'Lainnya' && !String(formData.exercise_note ?? '').trim()) return 'Isi keterangan aktivitas olahraga.'
-    if (formData.exercise === 'Ya' && (formData.exercise_types as string[]).includes('Lainnya') && !String(formData.exercise_note ?? '').trim()) return 'Isi keterangan olahraga lainnya.'
-    for (const group of [
-      { key: 'dental_caries', label: 'karies gigi', count: 'caries_count', note: 'caries_note' },
-      { key: 'missing_teeth', label: 'gigi hilang/dicabut', count: 'missing_count', note: 'missing_note' },
-      { key: 'loose_teeth', label: 'gigi goyang', count: 'loose_count', note: 'loose_note' },
-    ]) {
-      if (formData[group.key] === 'Ya' && !String(formData[group.count] ?? '').trim()) return `Isi jumlah untuk ${group.label}.`
-      if (formData[group.key] === 'Lainnya' && !String(formData[group.note] ?? '').trim()) return `Isi keterangan ${group.label}.`
-    }
     return ''
   }
 
@@ -8304,7 +8318,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     if (filteredExams.length === 0) { window.alert('Tidak ada data pemeriksaan untuk diexport.'); return }
     const header = [
       'No', 'Tanggal', 'Wilayah', 'Posyandu', 'Kelurahan', 'RW', 'RT', 'Nama', 'NIK', 'Tanggal Lahir', 'Alamat',
-      'BB (kg)', 'TB (cm)', 'LP (cm)', 'Sistolik', 'Diastolik', 'Gula Darah', 'Kolesterol', 'Asam Urat',
+      'BB (kg)', 'TB (cm)', 'LP (cm)', 'LiLA (cm)', 'Sistolik', 'Diastolik', 'Gula Darah', 'Kolesterol', 'Asam Urat',
       'Status Kawin', 'Hamil', 'Merokok', 'Riwayat Batuk', 'Olahraga', 'Karies Gigi',
     ]
     const rows = filteredExams.map((item, index) => {
@@ -8324,6 +8338,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         item.weight_kg ?? '',
         item.height_cm ?? '',
         item.waist_cm ?? '',
+        item.arm_cm ?? '',
         item.bp_sistolik ?? '',
         item.bp_diastolik ?? '',
         item.blood_sugar_result ?? '',
@@ -8380,8 +8395,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const pageExams = filteredExams.slice(pageStartIndex, pageStartIndex + POSYANDU_PAGE_SIZE)
   const pageAllSelected = pageExams.length > 0 && pageExams.every((item) => selectedExamIds.includes(item.id))
   const selectedExamSet = new Set(selectedExamIds)
-  const filterRwOptions = rw.filter((item) => !filterKelurahanId || item.kelurahanId === filterKelurahanId)
-  const filterRtOptions = rt.filter((item) => (!filterKelurahanId || item.kelurahanId === filterKelurahanId) && (!filterRwId || item.rwId === filterRwId))
+  const filterRwOptions = kaderRw.filter((item) => !filterKelurahanId || item.kelurahanId === filterKelurahanId)
+  const filterRtOptions = kaderRt.filter((item) => (!filterKelurahanId || item.kelurahanId === filterKelurahanId) && (!filterRwId || item.rwId === filterRwId))
   const filterWilayahName = filterKelurahanId
     ? (kelurahan.find((item) => item.id === filterKelurahanId)?.name ?? '')
     : ''
@@ -8515,21 +8530,22 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                   set('posyandu_id', '')
                 }}
                 required
+                disabled={isKader && !!profile?.kelurahanId}
               >
                 <option value="">Pilih kelurahan</option>
-                {kelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                {kaderKelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
             <label className="posyandu-span-3">RW
-              <select value={formData.rw_id ?? ''} onChange={(e) => { set('rw_id', e.target.value); set('rt_id', '') }} disabled={!formData.kelurahan_id}>
+              <select value={formData.rw_id ?? ''} onChange={(e) => { set('rw_id', e.target.value); set('rt_id', '') }} disabled={!formData.kelurahan_id || (isKader && !!profile?.rwId)}>
                 <option value="">{formData.kelurahan_id ? 'Pilih RW' : 'Pilih kelurahan dulu'}</option>
-                {rw.filter((item) => !formData.kelurahan_id || item.kelurahanId === formData.kelurahan_id).map((item) => <option key={item.id} value={item.id}>RW {item.name}</option>)}
+                {kaderRw.filter((item) => !formData.kelurahan_id || item.kelurahanId === formData.kelurahan_id).map((item) => <option key={item.id} value={item.id}>RW {item.name}</option>)}
               </select>
             </label>
             <label className="posyandu-span-3">RT
               <select value={formData.rt_id ?? ''} onChange={(e) => set('rt_id', e.target.value)} disabled={!formData.rw_id}>
                 <option value="">{formData.rw_id ? 'Pilih RT' : 'Pilih RW dulu'}</option>
-                {rt.filter((item) => !formData.rw_id || item.rwId === formData.rw_id).map((item) => <option key={item.id} value={item.id}>RT {item.name}</option>)}
+                {kaderRt.filter((item) => !formData.rw_id || item.rwId === formData.rw_id).map((item) => <option key={item.id} value={item.id}>RT {item.name}</option>)}
               </select>
             </label>
             <label className="posyandu-span-3">Nama Posyandu
@@ -8567,6 +8583,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             {numberField('weight_kg', 'Berat Badan', 'kg')}
             {numberField('height_cm', 'Tinggi Badan', 'cm')}
             {numberField('waist_cm', 'Lingkar Perut', 'cm')}
+            {numberField('arm_cm', 'Lingkar Lengan', 'cm')}
             {numberField('bp_sistolik', 'Tekanan Darah Sistolik', 'mmHg')}
             {numberField('bp_diastolik', 'Tekanan Darah Diastolik', 'mmHg')}
             {selectField('blood_sugar_type', 'Pemeriksaan Gula Darah', ['Sewaktu', 'Puasa', 'Lainnya'], '— pilih —')}
@@ -8760,16 +8777,17 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
               <select
                 value={filterKelurahanId}
                 onChange={(e) => { setFilterKelurahanId(e.target.value); setFilterRwId(''); setFilterRtId(''); setFilterPosyandu('') }}
+                disabled={isKader && !!profile?.kelurahanId}
               >
-                <option value="">Semua Kelurahan</option>
-                {kelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                <option value="">{isKader && profile?.kelurahanId ? 'Kelurahan' : 'Semua Kelurahan'}</option>
+                {kaderKelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
             <label>RW
               <select
                 value={filterRwId}
                 onChange={(e) => { setFilterRwId(e.target.value); setFilterRtId('') }}
-                disabled={!filterKelurahanId}
+                disabled={!filterKelurahanId || (isKader && !!profile?.rwId)}
               >
                 <option value="">{filterKelurahanId ? 'Semua RW' : 'Pilih kelurahan terlebih dahulu'}</option>
                 {filterRwOptions.map((item) => <option key={item.id} value={item.id}>RW {item.name}</option>)}
@@ -8804,7 +8822,16 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
               <button
                 className="secondary"
                 type="button"
-                onClick={() => { setSearchQuery(''); setFilterKelurahanId(''); setFilterRwId(''); setFilterRtId(''); setFilterPosyandu(''); setFilterWilayah(''); setFilterStart(defaultFilterStart()); setFilterEnd(defaultFilterEnd()) }}
+                onClick={() => {
+                  setSearchQuery('')
+                  setFilterKelurahanId(isKader ? (profile?.kelurahanId ?? '') : '')
+                  setFilterRwId(isKader ? (profile?.rwId ?? '') : '')
+                  setFilterRtId('')
+                  setFilterPosyandu('')
+                  setFilterWilayah('')
+                  setFilterStart(defaultFilterStart())
+                  setFilterEnd(defaultFilterEnd())
+                }}
               >
                 Reset Filter
               </button>
@@ -9021,7 +9048,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                             </div>
                             <div className="posyandu-detail-card">
                               <strong>Pemeriksaan Kesehatan</strong>
-                              <span>BB/TB/LP: {dash(item.weight_kg)} kg · {dash(item.height_cm)} cm · {dash(item.waist_cm)} cm</span>
+                              <span>BB/TB/LP/LiLA: {dash(item.weight_kg)} kg · {dash(item.height_cm)} cm · {dash(item.waist_cm)} cm · {dash(item.arm_cm)} cm</span>
                               <span>Tekanan darah: {item.bp_sistolik && item.bp_diastolik ? `${item.bp_sistolik}/${item.bp_diastolik} mmHg` : '-'}</span>
                               <span>Gula darah: {dash(item.blood_sugar_result)} mg/dL{item.blood_sugar_type ? ` (${item.blood_sugar_type}${item.blood_sugar_note ? `: ${item.blood_sugar_note}` : ''})` : ''}</span>
                               <span>Kolesterol: {dash(item.cholesterol)} mg/dL · Asam urat: {dash(item.uric_acid)} mg/dL</span>

@@ -7764,6 +7764,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const [masterEditing, setMasterEditing] = useState<Record<string, any> | null>(null)
   const [masterName, setMasterName] = useState('')
   const [masterWilayah, setMasterWilayah] = useState('')
+  const [masterSearch, setMasterSearch] = useState('')
+  const [masterWilayahFilter, setMasterWilayahFilter] = useState('')
 
   const canManageMaster = profile?.role === 'super_admin' || profile?.role === 'admin'
   const participantsById = useMemo(() => {
@@ -8262,6 +8264,9 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       }
       setMasterFormOpen(false)
       setMasterEditing(null)
+      // Tampilkan semua lagi agar posyandu yang baru disimpan langsung terlihat.
+      setMasterSearch('')
+      setMasterWilayahFilter('')
       setPosyanduList(sortPosyanduNatural(await fetchAllRows<Record<string, any>>('posyandu', '*', undefined, { column: 'name', ascending: true })))
     } catch (err) {
       const message = err instanceof Error ? err.message : (err as { message?: string })?.message ?? 'kesalahan tidak diketahali'
@@ -8371,6 +8376,16 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     ? (kelurahan.find((item) => item.id === filterKelurahanId)?.name ?? '')
     : ''
   const filterPosyanduOptions = posyanduList.filter((item) => !filterWilayahName || item.wilayah.toLowerCase() === filterWilayahName.toLowerCase())
+
+  // Pencarian bebas master posyandu: menyaring langsung saat mengetik
+  // berdasarkan nama atau wilayah (tanpa tombol/trigger tambahan).
+  const masterKeyword = masterSearch.trim().toLowerCase()
+  const filteredPosyanduList = posyanduList.filter((item) => {
+    if (masterWilayahFilter && item.wilayah !== masterWilayahFilter) return false
+    if (!masterKeyword) return true
+    return String(item.name ?? '').toLowerCase().includes(masterKeyword)
+      || String(item.wilayah ?? '').toLowerCase().includes(masterKeyword)
+  })
 
   // ---------- Widget bentuk pendek ----------
   const textField = (key: string, label: string, props: Record<string, unknown> = {}) => (
@@ -9057,6 +9072,38 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
           </form>
         )}
 
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-2 filter-grid--compact">
+            <label>Pencarian Bebas
+              <input
+                type="text"
+                value={masterSearch}
+                onChange={(e) => setMasterSearch(e.target.value)}
+                placeholder="Cari nama posyandu atau wilayah... (langsung menyaring)"
+              />
+            </label>
+            <label>Wilayah
+              <select value={masterWilayahFilter} onChange={(e) => setMasterWilayahFilter(e.target.value)}>
+                <option value="">Semua Wilayah</option>
+                {POSYANDU_WILAYAH.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </label>
+            <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>
+                Menampilkan {filteredPosyanduList.length} dari {posyanduList.length} posyandu
+                {masterSearch.trim() && <span style={{ color: '#b45309', fontWeight: 700 }}> · pencarian bebas (langsung menyaring saat mengetik)</span>}
+              </span>
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => { setMasterSearch(''); setMasterWilayahFilter('') }}
+              >
+                Reset Pencarian
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div className="data-table-container">
           <table className="data-table">
             <thead>
@@ -9066,7 +9113,10 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
               {posyanduList.length === 0 && (
                 <tr><td colSpan={canManageMaster ? 5 : 4} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Belum ada posyandu. {canManageMaster && 'Klik “+ Tambah Posyandu” untuk menambahkan.'}</td></tr>
               )}
-              {posyanduList.map((item, index) => (
+              {posyanduList.length > 0 && filteredPosyanduList.length === 0 && (
+                <tr><td colSpan={canManageMaster ? 5 : 4} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada posyandu yang cocok dengan pencarian/filter. Ubah kata kunci, atau klik Reset Pencarian.</td></tr>
+              )}
+              {filteredPosyanduList.map((item, index) => (
                 <tr key={item.id}>
                   <td style={{ textAlign: 'center', fontWeight: 600 }}>{index + 1}</td>
                   <td style={{ fontWeight: 500 }}>{item.name}</td>

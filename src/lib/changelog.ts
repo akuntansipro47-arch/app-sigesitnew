@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-19-master-posyandu-pencarian-bebas',
+    date: '2026-12-19',
+    title: 'Pencarian bebas di Master Posyandu',
+    items: [
+      'Tab Master Posyandu kini punya kolom Pencarian Bebas: ketik nama atau wilayah, daftar langsung menyaring tanpa tombol tambahan.',
+      'Ada juga filter Wilayah (Padasuka/Setiamanah), hitungan hasil, dan tombol Reset Pencarian.',
+      'Setelah menambah/mengubah posyandu, pencarian direset agar data baru langsung terlihat.',
+    ],
+  },
+  {
     id: '2026-12-18-daftar-posyandu-pola-entry',
     date: '2026-12-18',
     title: 'Daftar pemeriksaan mengikuti pola Entry Data',

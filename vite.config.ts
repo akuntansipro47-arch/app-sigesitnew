@@ -36,6 +36,10 @@ export default defineConfig({
       // Registrasi ditangani sendiri di src/lib/pwa.ts (main.tsx) supaya
       // pengecekan update berjalan sejak halaman login, bukan setelah login.
       injectRegister: false,
+      // Nama file diganti ke sw-v2.js agar service worker LAMA (yang mendaftar
+      // di /sw.js) bisa "diusir": /sw.js kini berisi skrip pembuang yang
+      // melepas dirinya sendiri lalu memuat ulang halaman (lihat public/sw.js).
+      filename: 'sw-v2.js',
       workbox: {
         cleanupOutdatedCaches: true,
         clientsClaim: true,

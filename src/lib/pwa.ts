@@ -78,7 +78,10 @@ export function initPwaAutoUpdate(): void {
   }
 
   void navigator.serviceWorker
-    .register('/sw.js', { scope: '/' })
+    // /sw-v2.js = service worker sungguhan (lihat vite.config.ts).
+    // /sw.js kini berisi skrip pembuang untuk mengusir service worker LAMA di
+    // perangkat yang masih menyajikan shell basi.
+    .register('/sw-v2.js', { scope: '/' })
     .then((registration) => registration.update())
     .catch((err) => console.warn('Gagal mendaftarkan service worker:', err))
 

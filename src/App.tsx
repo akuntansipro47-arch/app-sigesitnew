@@ -8388,9 +8388,15 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   })
 
   // ---------- Widget bentuk pendek ----------
-  const textField = (key: string, label: string, props: Record<string, unknown> = {}) => (
-    <label>{label}<input value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)} {...props} /></label>
-  )
+  const textField = (key: string, label: string, props: Record<string, unknown> = {}) => {
+    const { className, ...inputProps } = props
+    return (
+      <label className={typeof className === 'string' ? className : undefined}>
+        {label}
+        <input value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)} {...inputProps} />
+      </label>
+    )
+  }
   const numberField = (key: string, label: string, unit?: string) => (
     <label>{label}{unit ? ` (${unit})` : ''}
       <input inputMode="decimal" placeholder="Angka" value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)} />
@@ -8455,70 +8461,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         {/*1. Identitas & Lokasi */}
         <section className="form-section posyandu-form-section" id="posyandu-form-identitas">
           <h2 tabIndex={-1}>1. Data Identitas dan Lokasi</h2>
-          <div className="form-grid">
-            {focusExamDate ? (
-              <label className="is-duplicate-field">
-                Tanggal Pemeriksaan
-                <input ref={examDateRef} type="date" value={formData.exam_date ?? ''} onChange={(e) => set('exam_date', e.target.value)} required className="duplicate-date-input" />
-                <small className="duplicate-hint">Tanggal hari ini — periksa/ubah dulu sebelum menyimpan.</small>
-              </label>
-            ) : textField('exam_date', 'Tanggal Pemeriksaan', { type: 'date', required: true })}
-            <label>Wilayah Posyandu/Kelurahan
-              <select
-                value={formData.kelurahan_id ?? ''}
-                onChange={(e) => {
-                  const id = e.target.value
-                  set('kelurahan_id', id)
-                  // Wilayah posyandu diturunkan dari kelurahan yang dipilih.
-                  set('wilayah', wilayahFromKelurahan(id))
-                  set('rw_id', '')
-                  set('rt_id', '')
-                  set('posyandu_id', '')
-                }}
-                required
-              >
-                <option value="">Pilih kelurahan</option>
-                {kelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </label>
-            <label>Nama Posyandu
-              <select value={formData.posyandu_id ?? ''} onChange={(e) => set('posyandu_id', e.target.value)} disabled={!formData.wilayah} required>
-                <option value="">{formData.wilayah ? 'Pilih posyandu' : 'Pilih wilayah/kelurahan dulu'}</option>
-                {posyanduOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </label>
-            {posyanduOptions.length === 0 && formData.wilayah && (
-              <small className="auth-info" style={{ gridColumn: '1 / -1' }}>
-                Belum ada posyandu untuk wilayah {formData.wilayah}. Tambahkan lewat tab “Master Posyandu”.
-              </small>
-            )}
-            <label>RW
-              <select value={formData.rw_id ?? ''} onChange={(e) => { set('rw_id', e.target.value); set('rt_id', '') }} disabled={!formData.kelurahan_id}>
-                <option value="">{formData.kelurahan_id ? 'Pilih RW' : 'Pilih kelurahan dulu'}</option>
-                {rw.filter((item) => !formData.kelurahan_id || item.kelurahanId === formData.kelurahan_id).map((item) => <option key={item.id} value={item.id}>RW {item.name}</option>)}
-              </select>
-            </label>
-            <label>RT
-              <select value={formData.rt_id ?? ''} onChange={(e) => set('rt_id', e.target.value)} disabled={!formData.rw_id}>
-                <option value="">{formData.rw_id ? 'Pilih RT' : 'Pilih RW dulu'}</option>
-                {rt.filter((item) => !formData.rw_id || item.rwId === formData.rw_id).map((item) => <option key={item.id} value={item.id}>RT {item.name}</option>)}
-              </select>
-            </label>
-            {textField('full_name', 'Nama Lengkap', { required: true, placeholder: 'Sesuai KTP' })}
-            <label>NIK (16 digit)
-              <input
-                inputMode="numeric"
-                maxLength={16}
-                required
-                placeholder="16 digit angka"
-                value={formData.nik ?? ''}
-                onChange={(e) => set('nik', e.target.value.replace(/\D/g, '').slice(0, 16))}
-                onBlur={(e) => void checkNik(e.target.value)}
-              />
-            </label>
-            {textField('birth_date', 'Tanggal Lahir', { type: 'date' })}
-            {textField('address', 'Alamat Lengkap', { placeholder: 'Alamat rumah peserta' })}
-            <div className="wide">
+          <div className="form-grid posyandu-identity-grid">
+            <div className="wide posyandu-span-12">
               <span className="field-title">Cari peserta terdaftar (NIK atau nama)</span>
               <input
                 value={participantQuery}
@@ -8541,6 +8485,68 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 <small className="auth-info">Peserta tidak ditemukan — data baru akan dibuat dengan NIK ini.</small>
               )}
             </div>
+            {focusExamDate ? (
+              <label className="is-duplicate-field posyandu-span-3">
+                Tanggal Pemeriksaan
+                <input ref={examDateRef} type="date" value={formData.exam_date ?? ''} onChange={(e) => set('exam_date', e.target.value)} required className="duplicate-date-input" />
+                <small className="duplicate-hint">Tanggal hari ini — periksa/ubah dulu sebelum menyimpan.</small>
+              </label>
+            ) : textField('exam_date', 'Tanggal Pemeriksaan', { type: 'date', required: true, className: 'posyandu-span-3' })}
+            <label className="posyandu-span-3">Wilayah Posyandu/Kelurahan
+              <select
+                value={formData.kelurahan_id ?? ''}
+                onChange={(e) => {
+                  const id = e.target.value
+                  set('kelurahan_id', id)
+                  // Wilayah posyandu diturunkan dari kelurahan yang dipilih.
+                  set('wilayah', wilayahFromKelurahan(id))
+                  set('rw_id', '')
+                  set('rt_id', '')
+                  set('posyandu_id', '')
+                }}
+                required
+              >
+                <option value="">Pilih kelurahan</option>
+                {kelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label className="posyandu-span-3">RW
+              <select value={formData.rw_id ?? ''} onChange={(e) => { set('rw_id', e.target.value); set('rt_id', '') }} disabled={!formData.kelurahan_id}>
+                <option value="">{formData.kelurahan_id ? 'Pilih RW' : 'Pilih kelurahan dulu'}</option>
+                {rw.filter((item) => !formData.kelurahan_id || item.kelurahanId === formData.kelurahan_id).map((item) => <option key={item.id} value={item.id}>RW {item.name}</option>)}
+              </select>
+            </label>
+            <label className="posyandu-span-3">RT
+              <select value={formData.rt_id ?? ''} onChange={(e) => set('rt_id', e.target.value)} disabled={!formData.rw_id}>
+                <option value="">{formData.rw_id ? 'Pilih RT' : 'Pilih RW dulu'}</option>
+                {rt.filter((item) => !formData.rw_id || item.rwId === formData.rw_id).map((item) => <option key={item.id} value={item.id}>RT {item.name}</option>)}
+              </select>
+            </label>
+            <label className="posyandu-span-3">Nama Posyandu
+              <select value={formData.posyandu_id ?? ''} onChange={(e) => set('posyandu_id', e.target.value)} disabled={!formData.wilayah} required>
+                <option value="">{formData.wilayah ? 'Pilih posyandu' : 'Pilih wilayah/kelurahan dulu'}</option>
+                {posyanduOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            {posyanduOptions.length === 0 && formData.wilayah && (
+              <small className="auth-info" style={{ gridColumn: '1 / -1' }}>
+                Belum ada posyandu untuk wilayah {formData.wilayah}. Tambahkan lewat tab “Master Posyandu”.
+              </small>
+            )}
+            {textField('full_name', 'Nama Lengkap', { required: true, placeholder: 'Sesuai KTP', className: 'posyandu-span-5' })}
+            <label className="posyandu-span-2">NIK (16 digit)
+              <input
+                inputMode="numeric"
+                maxLength={16}
+                required
+                placeholder="16 digit angka"
+                value={formData.nik ?? ''}
+                onChange={(e) => set('nik', e.target.value.replace(/\D/g, '').slice(0, 16))}
+                onBlur={(e) => void checkNik(e.target.value)}
+              />
+            </label>
+            {textField('birth_date', 'Tanggal Lahir', { type: 'date', className: 'posyandu-span-2' })}
+            {textField('address', 'Alamat Lengkap', { placeholder: 'Alamat rumah peserta', className: 'posyandu-span-12' })}
           </div>
         </section>
 

@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-19-identitas-posisi-presisi',
+    date: '2026-12-19',
+    title: 'Tata letak Data Identitas & Lokasi lebih presisi',
+    items: [
+      'Kolom "Cari peserta terdaftar" dipindah ke paling atas Seksi 1 — cari/pakai data lama dulu, baru isi sisanya.',
+      'Tanggal Pemeriksaan, Wilayah Posyandu/Kelurahan, RW, dan RT kini dibuat dalam satu baris.',
+      'Nama Lengkap, NIK, Tanggal Lahir, dan Alamat diatur lebarnya secara proporsional (nama & alamat lebih lebar; NIK & tanggal lahir lebih ramping).',
+      'Di tablet menjadi 2 kolom dan di HP 1 kolom agar tetap nyaman diisi.',
+    ],
+  },
+  {
     id: '2026-12-19-master-posyandu-pencarian-bebas',
     date: '2026-12-19',
     title: 'Pencarian bebas di Master Posyandu',

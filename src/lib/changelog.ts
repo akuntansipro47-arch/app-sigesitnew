@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-19-aktivitas-fisik-multi-pilih',
+    date: '2026-12-19',
+    title: 'Aktivitas fisik harian boleh lebih dari satu',
+    items: [
+      'Seksi 6 (Aktivitas Fisik Harian): pilihan aktivitas kini berupa centang (checkbox), bukan radio — boleh pilih Memasak, Mencuci, Mengasuh Anak, dan/atau Mengangkat Beban sekaligus.',
+      'Jumlah hari per minggu tetap satu kolom: total hari melakukan aktivitas yang dipilih.',
+      'Daftar pemeriksaan menampilkan semua aktivitas yang dipilih, dipisah koma.',
+      'Data lama (satu pilihan) tetap terbaca dan otomatis tampil tercentang saat diedit atau diduplikasi.',
+    ],
+  },
+  {
     id: '2026-12-19-filter-daftar-posyandu-urutan',
     date: '2026-12-19',
     title: 'Urutan filter daftar posyandu disesuaikan',

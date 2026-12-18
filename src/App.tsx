@@ -7666,8 +7666,8 @@ function emptyPosyanduForm(): PosyanduForm {
   const form: PosyanduForm = {}
   for (const column of POSYANDU_EXAM_COLUMNS) form[column] = ''
   form.exam_date = defaultFilterEnd()
-  // Aktivitas fisik harian: hanya SATU aktivitas dipilih dari 4 pernyataan.
-  form.physical_activity = ''
+  // Aktivitas fisik harian: boleh lebih dari satu aktivitas dipilih.
+  form.physical_activity_codes = []
   form.physical_activity_status = ''
   form.physical_activity_days = ''
   form.physical_activity_note = ''
@@ -7677,6 +7677,14 @@ function emptyPosyanduForm(): PosyanduForm {
   form.birth_date = ''
   form.participant_id = ''
   return form
+}
+
+// Aktivitas fisik harian boleh lebih dari satu pilihan. Data lama hanya
+// menyimpan satu `code`, jadi tetap dibaca lewat helper ini.
+function posyanduActivityCodes(saved: Record<string, any> | null | undefined): string[] {
+  if (!saved) return []
+  if (Array.isArray(saved.codes)) return saved.codes.filter((code: unknown) => typeof code === 'string' && code)
+  return typeof saved.code === 'string' && saved.code ? [saved.code] : []
 }
 
 function posyanduNumber(value: unknown): number | null {
@@ -7983,7 +7991,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       nik: participant?.nik ?? '',
       full_name: participant?.full_name ?? '',
       birth_date: participant?.birth_date ?? '',
-      physical_activity: savedActivity?.code ?? '',
+      physical_activity_codes: posyanduActivityCodes(savedActivity),
       physical_activity_status: savedActivity?.status ?? '',
       physical_activity_days: savedActivity?.days ?? '',
       physical_activity_note: savedActivity?.note ?? '',
@@ -8014,8 +8022,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     // Ya/Tidak/Lainnya dulu, baru rincian aktivitas bila dijawab "Ya".
     if (!formData.physical_activity_status) return 'Pilih Ya/Tidak/Lainnya untuk aktivitas sehari-hari.'
     if (formData.physical_activity_status === 'Ya') {
-      const chosenActivity = POSYANDU_ACTIVITY_ITEMS.find((item) => item.code === formData.physical_activity)
-      if (!chosenActivity) return 'Pilih salah satu aktivitas sehari-hari (Memasak, Mencuci, Mengasuh Anak, atau Mengangkat Beban).'
+      const chosenActivities = (formData.physical_activity_codes as string[]) ?? []
+      if (!chosenActivities.length) return 'Pilih minimal satu aktivitas sehari-hari (boleh lebih dari satu).'
       if (!formData.physical_activity_days || Number(formData.physical_activity_days) < 1 || Number(formData.physical_activity_days) > 7) {
         return 'Jumlah hari aktivitas harus antara 1 sampai 7.'
       }
@@ -8088,7 +8096,9 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         // `status`; rincian aktivitas hanya diisi bila status = "Ya".
         physical_activities: formData.physical_activity_status
           ? [{
-              code: formData.physical_activity_status === 'Ya' ? formData.physical_activity : '',
+              codes: formData.physical_activity_status === 'Ya' ? ((formData.physical_activity_codes as string[]) ?? []) : [],
+              // `code` pertama disimpan agar pembaca lama tetap menampilkan sesuatu.
+              code: formData.physical_activity_status === 'Ya' ? (((formData.physical_activity_codes as string[]) ?? [])[0] ?? '') : '',
               status: formData.physical_activity_status,
               days: formData.physical_activity_status === 'Ya' ? (formData.physical_activity_days ?? '') : '',
               note: formData.physical_activity_status === 'Lainnya' ? (formData.physical_activity_note ?? '') : '',
@@ -8190,7 +8200,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       nik: participant?.nik ?? '',
       full_name: participant?.full_name ?? '',
       birth_date: participant?.birth_date ?? '',
-      physical_activity: savedActivity?.code ?? '',
+      physical_activity_codes: posyanduActivityCodes(savedActivity),
       physical_activity_status: savedActivity?.status ?? '',
       physical_activity_days: savedActivity?.days ?? '',
       physical_activity_note: savedActivity?.note ?? '',
@@ -8614,17 +8624,19 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             {yesNoLain('physical_activity_status', 'Melakukan aktivitas sehari-hari?')}
             {formData.physical_activity_status === 'Ya' && (
               <div className="wide">
-                <span className="field-title">Aktivitas sehari-hari (pilih salah satu)</span>
-                <div className="posyandu-checks" role="radiogroup" aria-label="Aktivitas sehari-hari">
+                <span className="field-title">Aktivitas sehari-hari (boleh pilih lebih dari satu)</span>
+                <div className="posyandu-checks" role="group" aria-label="Aktivitas sehari-hari">
                   {POSYANDU_ACTIVITY_ITEMS.map((item) => {
-                    const checked = formData.physical_activity === item.code
+                    const codes = (formData.physical_activity_codes as string[]) ?? []
+                    const checked = codes.includes(item.code)
                     return (
                       <label key={item.code} className="checkbox-label">
                         <input
-                          type="radio"
-                          name="posyandu-physical-activity"
+                          type="checkbox"
                           checked={checked}
-                          onChange={() => set('physical_activity', item.code)}
+                          onChange={() => set('physical_activity_codes', checked
+                            ? codes.filter((code) => code !== item.code)
+                            : [...codes, item.code])}
                         />
                         <span>{item.label}</span>
                       </label>
@@ -8912,7 +8924,9 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 const dash = (value: unknown) => (value === null || value === undefined || value === '' ? '-' : String(value))
                 const withNote = (value: unknown, note: unknown) => [dash(value), note ? `(${note})` : ''].filter(Boolean).join(' ')
                 const activity = Array.isArray(item.physical_activities) ? item.physical_activities[0] : null
-                const activityLabel = POSYANDU_ACTIVITY_ITEMS.find((a) => a.code === activity?.code)?.label ?? ''
+                const activityLabels = posyanduActivityCodes(activity)
+                  .map((code) => POSYANDU_ACTIVITY_ITEMS.find((a) => a.code === code)?.label ?? code)
+                const activityLabel = activityLabels.join(', ')
                 const activityText = !activity?.status
                   ? '-'
                   : activity.status === 'Ya'

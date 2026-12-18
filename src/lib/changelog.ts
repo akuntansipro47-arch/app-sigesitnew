@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-daftar-posyandu-pola-entry',
+    date: '2026-12-18',
+    title: 'Daftar pemeriksaan mengikuti pola Entry Data',
+    items: [
+      'Filter daftar kini sama seperti Entry Data: Pencarian, Wilayah Posyandu/Kelurahan, RW, RT, Nama Posyandu, dan rentang tanggal — dengan ringkasan jumlah data.',
+      'Checkbox per baris untuk memilih data: 1 baris untuk Duplicate, banyak baris untuk Hapus Terpilih (khusus Super Admin, dengan konfirmasi ketik HAPUS).',
+      'Kolom disusun berkelompok (Nama+NIK, Posyandu, Lokasi) seperti Entry Data, plus tombol "Lihat detail" untuk membuka ringkasan lengkap pemeriksaan tanpa membuka form.',
+      'Pagination 1.000 baris per halaman seperti Entry Data.',
+    ],
+  },
+  {
     id: '2026-12-18-navigasi-form-posyandu',
     date: '2026-12-18',
     title: 'Navigasi form pemeriksaan lebih enak',

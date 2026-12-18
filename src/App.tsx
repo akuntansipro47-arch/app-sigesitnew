@@ -7741,9 +7741,23 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
 
   const [filterWilayah, setFilterWilayah] = useState('')
   const [filterPosyandu, setFilterPosyandu] = useState('')
+  const [filterKelurahanId, setFilterKelurahanId] = useState('')
+  const [filterRwId, setFilterRwId] = useState('')
+  const [filterRtId, setFilterRtId] = useState('')
   const [filterStart, setFilterStart] = useState(defaultFilterStart())
   const [filterEnd, setFilterEnd] = useState(defaultFilterEnd())
   const [searchQuery, setSearchQuery] = useState('')
+  // Daftar mengikuti pola Entry Data: pagination + multi-select + detail baris.
+  const [tablePage, setTablePage] = useState(1)
+  const [selectedExamIds, setSelectedExamIds] = useState<string[]>([])
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
+  const [bulkConfirmText, setBulkConfirmText] = useState('')
+  const [notice, setNotice] = useState<{ kind: 'info' | 'warn'; text: string } | null>(null)
+  const [expandedExamId, setExpandedExamId] = useState<string | null>(null)
+  const [duplicateSourceLabel, setDuplicateSourceLabel] = useState('')
+  const [focusExamDate, setFocusExamDate] = useState(false)
+  const examDateRef = useRef<HTMLInputElement>(null)
 
   // Master posyandu
   const [masterFormOpen, setMasterFormOpen] = useState(false)
@@ -7821,6 +7835,33 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   }
 
   useEffect(() => { void loadAll() }, [])
+
+  // Filter berubah → kembali ke halaman pertama dan bersihkan pilihan (pola Entry Data).
+  useEffect(() => {
+    setTablePage(1)
+    setSelectedExamIds([])
+    setBulkConfirmOpen(false)
+    setBulkConfirmText('')
+    setNotice(null)
+    setExpandedExamId(null)
+  }, [searchQuery, filterStart, filterEnd, filterWilayah, filterPosyandu, filterKelurahanId, filterRwId, filterRtId])
+
+  // Mode Duplicate: fokuskan Tanggal Pemeriksaan setelah form terbuka.
+  useEffect(() => {
+    if (!formOpen || !focusExamDate) return
+    const timer = window.setTimeout(() => {
+      examDateRef.current?.focus()
+      examDateRef.current?.scrollIntoView({ block: 'center' })
+    }, 80)
+    return () => window.clearTimeout(timer)
+  }, [formOpen, focusExamDate])
+
+  // Bersihkan penanda Duplicate saat form ditutup/dibuka normal.
+  useEffect(() => {
+    if (formOpen) return
+    setFocusExamDate(false)
+    setDuplicateSourceLabel('')
+  }, [formOpen])
 
   // Sorot tombol navigasi sesuai seksi yang sedang terlihat di layar.
   useEffect(() => {
@@ -7920,6 +7961,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   function openForm(item?: Record<string, any>) {
     setError('')
     setNikInfo('')
+    setDuplicateSourceLabel('')
+    setFocusExamDate(false)
     setParticipantQuery('')
     setParticipantResults([])
     if (!item) {
@@ -8082,10 +8125,112 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     try {
       const { error: deleteError } = await supabase.from('posyandu_examinations').delete().eq('id', item.id)
       if (deleteError) throw deleteError
+      setSelectedExamIds((prev) => prev.filter((id) => id !== item.id))
+      setExpandedExamId((prev) => (prev === item.id ? null : prev))
       await loadAll()
     } catch (err) {
       window.alert(`Gagal menghapus: ${err instanceof Error ? err.message : 'koneksi bermasalah'}`)
     }
+  }
+
+  // ---------- Daftar mengikuti pola Entry Data: seleksi, duplikat, hapus massal ----------
+  const canBulkDeleteExams = profile?.role === 'super_admin'
+
+  function toggleSelectExam(examId: string) {
+    setNotice(null)
+    setSelectedExamIds((prev) => prev.includes(examId) ? prev.filter((id) => id !== examId) : [...prev, examId])
+  }
+
+  function toggleSelectExamPage() {
+    setNotice(null)
+    const pageIds = pageExams.map((item) => item.id)
+    setSelectedExamIds((prev) => pageAllSelected
+      ? prev.filter((id) => !pageIds.includes(id))
+      : Array.from(new Set([...prev, ...pageIds])))
+  }
+
+  function clearExamSelection() {
+    setSelectedExamIds([])
+    setBulkConfirmOpen(false)
+    setBulkConfirmText('')
+    setNotice(null)
+  }
+
+  // Duplicate: salin 1 pemeriksaan terpilih ke form baru (tanggal hari ini
+  // disorot & difokuskan). editing tetap null → Simpan selalu INSERT.
+  function duplicateSelectedExam() {
+    if (selectedExamIds.length === 0) {
+      setNotice({ kind: 'warn', text: 'Belum ada data dipilih. Centang tepat 1 baris pada tabel, lalu klik Duplicate.' })
+      return
+    }
+    if (selectedExamIds.length > 1) {
+      setNotice({
+        kind: 'warn',
+        text: `Duplicate hanya dapat dilakukan untuk 1 data dalam satu proses. Saat ini terpilih ${selectedExamIds.length} baris — lepas centang sampai tersisa 1.`,
+      })
+      return
+    }
+    const source = exams.find((item) => item.id === selectedExamIds[0])
+    if (!source) {
+      setNotice({ kind: 'warn', text: 'Data terpilih tidak ditemukan di daftar. Muat ulang daftar, lalu pilih kembali.' })
+      return
+    }
+    const participant = participantsById.get(source.participant_id)
+    const savedActivity = Array.isArray(source.physical_activities) ? source.physical_activities[0] : null
+    setEditing(null)
+    setError('')
+    setFormData({
+      ...emptyPosyanduForm(),
+      ...source,
+      id: undefined,
+      exam_date: defaultFilterEnd(),
+      participant_id: source.participant_id,
+      nik: participant?.nik ?? '',
+      full_name: participant?.full_name ?? '',
+      birth_date: participant?.birth_date ?? '',
+      physical_activity: savedActivity?.code ?? '',
+      physical_activity_status: savedActivity?.status ?? '',
+      physical_activity_days: savedActivity?.days ?? '',
+      physical_activity_note: savedActivity?.note ?? '',
+    })
+    setNikInfo(participant ? `Memakai peserta terdaftar: ${participant.full_name} (${participant.nik}).` : '')
+    setDuplicateSourceLabel(`${participant?.full_name || 'peserta ini'} · ${source.exam_date}`)
+    setFocusExamDate(true)
+    setParticipantQuery('')
+    setParticipantResults([])
+    setSelectedExamIds([])
+    setNotice(null)
+    setFormOpen(true)
+  }
+
+  // Hapus massal hanya super_admin, wajib panel konfirmasi ketik "HAPUS"
+  // (sama seperti Entry Data). Data peserta tidak ikut terhapus.
+  async function deleteSelectedExams() {
+    if (!canBulkDeleteExams || selectedExamIds.length === 0 || !supabase) return
+    if (!bulkConfirmOpen || bulkConfirmText.trim().toUpperCase() !== 'HAPUS') {
+      setBulkConfirmOpen(true)
+      return
+    }
+    setBulkConfirmOpen(false)
+    setBulkConfirmText('')
+    setBulkDeleting(true)
+    const ids = [...selectedExamIds]
+    const failures: string[] = []
+    try {
+      for (let i = 0; i < ids.length; i += 100) {
+        const batch = ids.slice(i, i + 100)
+        const { error: deleteError } = await supabase.from('posyandu_examinations').delete().in('id', batch)
+        if (deleteError) failures.push(deleteError.message)
+      }
+    } catch (err) {
+      failures.push(err instanceof Error ? err.message : 'koneksi bermasalah')
+    } finally {
+      setBulkDeleting(false)
+    }
+    setSelectedExamIds([])
+    setExpandedExamId(null)
+    if (failures.length > 0) window.alert(`Sebagian gagal menghapus: ${failures.join('; ')}`)
+    await loadAll()
   }
 
   // ---------- Master posyandu ----------
@@ -8186,6 +8331,9 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   }
 
   const filteredExams = exams.filter((item) => {
+    if (filterKelurahanId && item.kelurahan_id !== filterKelurahanId) return false
+    if (filterRwId && item.rw_id !== filterRwId) return false
+    if (filterRtId && item.rt_id !== filterRtId) return false
     if (filterWilayah && item.wilayah !== filterWilayah) return false
     if (filterPosyandu && item.posyandu_id !== filterPosyandu) return false
     // Pencarian bebas: kata kunci mengabaikan rentang tanggal.
@@ -8194,12 +8342,35 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     if (!hasKeyword) return true
     const keyword = searchQuery.toLowerCase()
     const participant = participantsById.get(item.participant_id)
+    const kelurahanName = kelurahan.find((k) => k.id === item.kelurahan_id)?.name ?? ''
+    const rwName = item.rw_id ? rw.find((r) => r.id === item.rw_id)?.name ?? '' : ''
+    const rtName = item.rt_id ? rt.find((r) => r.id === item.rt_id)?.name ?? '' : ''
     return String(participant?.full_name ?? '').toLowerCase().includes(keyword)
       || String(participant?.nik ?? '').includes(keyword)
+      || String(participant?.birth_date ?? '').includes(keyword)
+      || String(item.address ?? participant?.address ?? '').toLowerCase().includes(keyword)
       || String(item.exam_date ?? '').includes(keyword)
       || posyanduName(item.posyandu_id).toLowerCase().includes(keyword)
       || String(item.wilayah ?? '').toLowerCase().includes(keyword)
+      || kelurahanName.toLowerCase().includes(keyword)
+      || rwName.toLowerCase().includes(keyword)
+      || rtName.toLowerCase().includes(keyword)
   })
+
+  // Pagination tabel hasil: 1.000 baris per halaman (pola Entry Data).
+  const POSYANDU_PAGE_SIZE = 1000
+  const totalPages = Math.max(1, Math.ceil(filteredExams.length / POSYANDU_PAGE_SIZE))
+  const safePage = Math.min(tablePage, totalPages)
+  const pageStartIndex = (safePage - 1) * POSYANDU_PAGE_SIZE
+  const pageExams = filteredExams.slice(pageStartIndex, pageStartIndex + POSYANDU_PAGE_SIZE)
+  const pageAllSelected = pageExams.length > 0 && pageExams.every((item) => selectedExamIds.includes(item.id))
+  const selectedExamSet = new Set(selectedExamIds)
+  const filterRwOptions = rw.filter((item) => !filterKelurahanId || item.kelurahanId === filterKelurahanId)
+  const filterRtOptions = rt.filter((item) => (!filterKelurahanId || item.kelurahanId === filterKelurahanId) && (!filterRwId || item.rwId === filterRwId))
+  const filterWilayahName = filterKelurahanId
+    ? (kelurahan.find((item) => item.id === filterKelurahanId)?.name ?? '')
+    : ''
+  const filterPosyanduOptions = posyanduList.filter((item) => !filterWilayahName || item.wilayah.toLowerCase() === filterWilayahName.toLowerCase())
 
   // ---------- Widget bentuk pendek ----------
   const textField = (key: string, label: string, props: Record<string, unknown> = {}) => (
@@ -8233,13 +8404,20 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         <div className="page-heading">
           <div>
             <p className="eyebrow">POSYANDU</p>
-            <h1>{editing ? 'Edit' : 'Tambah'} Pemeriksaan</h1>
+            <h1>{editing ? 'Edit' : duplicateSourceLabel ? 'Duplicate' : 'Tambah'} Pemeriksaan</h1>
             <p>Pendataan identitas dan pemeriksaan kesehatan peserta posyandu.</p>
           </div>
           <button className="secondary" onClick={() => { setFormOpen(false); setError('') }} type="button">← Kembali ke daftar</button>
         </div>
         {error && <div className="error-message">{error}</div>}
         {nikInfo && <div className="duplicate-banner">{nikInfo}</div>}
+        {duplicateSourceLabel && (
+          <div className="duplicate-banner" role="status">
+            <strong>Salinan pemeriksaan {duplicateSourceLabel}.</strong>{' '}
+            Seluruh isi pemeriksaan disalin sebagai <strong>pemeriksaan baru</strong> (data sumber tidak diubah).
+            Periksa <strong>Tanggal Pemeriksaan</strong> di bawah — sudah terisi tanggal hari ini.
+          </div>
+        )}
 
         <nav className="posyandu-form-nav" aria-label="Navigasi bagian formulir">
           <span className="posyandu-form-nav-label">Bagian</span>
@@ -8263,7 +8441,13 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         <section className="form-section posyandu-form-section" id="posyandu-form-identitas">
           <h2 tabIndex={-1}>1. Data Identitas dan Lokasi</h2>
           <div className="form-grid">
-            {textField('exam_date', 'Tanggal Pemeriksaan', { type: 'date', required: true })}
+            {focusExamDate ? (
+              <label className="is-duplicate-field">
+                Tanggal Pemeriksaan
+                <input ref={examDateRef} type="date" value={formData.exam_date ?? ''} onChange={(e) => set('exam_date', e.target.value)} required className="duplicate-date-input" />
+                <small className="duplicate-hint">Tanggal hari ini — periksa/ubah dulu sebelum menyimpan.</small>
+              </label>
+            ) : textField('exam_date', 'Tanggal Pemeriksaan', { type: 'date', required: true })}
             <label>Wilayah Posyandu/Kelurahan
               <select
                 value={formData.kelurahan_id ?? ''}
@@ -8540,18 +8724,37 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         <div className="form-section filter-panel--compact">
           <div className="filter-grid cols-4 filter-grid--compact">
             <label>Pencarian
-              <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Cari nama, NIK, posyandu, atau tanggal..." />
+              <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Cari nama, NIK, tanggal lahir, posyandu, atau tanggal..." />
             </label>
-            <label>Wilayah
-              <select value={filterWilayah} onChange={(e) => { setFilterWilayah(e.target.value); setFilterPosyandu('') }}>
-                <option value="">Semua Wilayah</option>
-                {POSYANDU_WILAYAH.map((item) => <option key={item} value={item}>{item}</option>)}
+            <label>Wilayah Posyandu/Kelurahan
+              <select
+                value={filterKelurahanId}
+                onChange={(e) => { setFilterKelurahanId(e.target.value); setFilterRwId(''); setFilterRtId(''); setFilterPosyandu('') }}
+              >
+                <option value="">Semua Kelurahan</option>
+                {kelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label>RW
+              <select
+                value={filterRwId}
+                onChange={(e) => { setFilterRwId(e.target.value); setFilterRtId('') }}
+                disabled={!filterKelurahanId}
+              >
+                <option value="">{filterKelurahanId ? 'Semua RW' : 'Pilih kelurahan terlebih dahulu'}</option>
+                {filterRwOptions.map((item) => <option key={item.id} value={item.id}>RW {item.name}</option>)}
+              </select>
+            </label>
+            <label>RT
+              <select value={filterRtId} onChange={(e) => setFilterRtId(e.target.value)} disabled={!filterKelurahanId}>
+                <option value="">{filterKelurahanId ? 'Semua RT' : 'Pilih kelurahan terlebih dahulu'}</option>
+                {filterRtOptions.map((item) => <option key={item.id} value={item.id}>RT {item.name}</option>)}
               </select>
             </label>
             <label>Nama Posyandu
-              <select value={filterPosyandu} onChange={(e) => setFilterPosyandu(e.target.value)} disabled={!filterWilayah}>
-                <option value="">{filterWilayah ? 'Semua Posyandu' : 'Pilih wilayah dulu'}</option>
-                {posyanduList.filter((item) => !filterWilayah || item.wilayah === filterWilayah).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              <select value={filterPosyandu} onChange={(e) => setFilterPosyandu(e.target.value)} disabled={!filterKelurahanId}>
+                <option value="">{filterKelurahanId ? 'Semua Posyandu' : 'Pilih kelurahan terlebih dahulu'}</option>
+                {filterPosyanduOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
             <label>Tanggal Awal
@@ -8562,31 +8765,114 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             </label>
             <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
               <span className="filter-meta" style={{ color: 'var(--muted)' }}>
-                Menampilkan {filteredExams.length} dari {exams.length} data
+                Menampilkan {pageExams.length > 0 ? `${pageStartIndex + 1}–${pageStartIndex + pageExams.length} ` : ''}dari {filteredExams.length} data hasil filter{filteredExams.length !== exams.length ? ` (total ${exams.length} data)` : ''}{totalPages > 1 ? ` · Halaman ${safePage} dari ${totalPages}` : ''}
                 {searchQuery.trim() && <span style={{ color: '#b45309', fontWeight: 700 }}> · pencarian mengabaikan rentang tanggal</span>}
               </span>
               <button
                 className="secondary"
                 type="button"
-                onClick={() => { setFilterWilayah(''); setFilterPosyandu(''); setFilterStart(defaultFilterStart()); setFilterEnd(defaultFilterEnd()); setSearchQuery('') }}
+                onClick={() => { setSearchQuery(''); setFilterKelurahanId(''); setFilterRwId(''); setFilterRtId(''); setFilterPosyandu(''); setFilterWilayah(''); setFilterStart(defaultFilterStart()); setFilterEnd(defaultFilterEnd()) }}
               >
                 Reset Filter
               </button>
             </div>
+            {totalPages > 1 && (
+              <div className="filter-pager" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button className="secondary" type="button" disabled={safePage <= 1} onClick={() => setTablePage(safePage - 1)}>← Sebelumnya</button>
+                <span style={{ color: 'var(--muted)' }}>Halaman {safePage} dari {totalPages} (per halaman {POSYANDU_PAGE_SIZE} baris)</span>
+                <button className="secondary" type="button" disabled={safePage >= totalPages} onClick={() => setTablePage(safePage + 1)}>Berikutnya →</button>
+              </div>
+            )}
+            {notice && (
+              <div
+                className={notice.kind === 'warn' ? 'notice notice-warn' : 'notice notice-info'}
+                style={{ gridColumn: '1 / -1' }}
+                role="status"
+              >
+                {notice.text}
+              </div>
+            )}
+            <div className="filter-bulk--compact" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', background: selectedExamIds.length > 0 ? '#eff6ff' : 'transparent', border: selectedExamIds.length > 0 ? '1px solid #bfdbfe' : '1px dashed var(--line)' }}>
+              <span style={{ fontWeight: 600, color: selectedExamIds.length > 0 ? '#1d4ed8' : 'var(--muted)' }}>
+                {selectedExamIds.length === 0
+                  ? `Centang 1 baris untuk Duplicate${canBulkDeleteExams ? ' (beberapa baris untuk hapus massal)' : ''}`
+                  : selectedExamIds.length === 1
+                    ? '1 baris dipilih — siap Duplicate'
+                    : `${selectedExamIds.length} baris dipilih (Duplicate butuh tepat 1)`}
+              </span>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button className="secondary" type="button" disabled={bulkDeleting || selectedExamIds.length === 0} onClick={clearExamSelection}>Bersihkan Pilihan</button>
+                <button
+                  className="primary"
+                  type="button"
+                  onClick={duplicateSelectedExam}
+                >
+                  {`Duplicate (${selectedExamIds.length})`}
+                </button>
+                {canBulkDeleteExams && (
+                  <button
+                    className="secondary"
+                    type="button"
+                    disabled={bulkDeleting || selectedExamIds.length === 0}
+                    onClick={() => void deleteSelectedExams()}
+                    style={{ color: '#b91c1c', borderColor: '#fca5a5', fontWeight: 700 }}
+                  >
+                    {bulkDeleting ? 'Menghapus…' : `Hapus Terpilih (${selectedExamIds.length})`}
+                  </button>
+                )}
+              </div>
+            </div>
+            {canBulkDeleteExams && bulkConfirmOpen && selectedExamIds.length > 0 && (
+              <div style={{ gridColumn: '1 / -1', border: '2px solid #dc2626', background: '#fff', borderRadius: '8px', padding: '14px', display: 'grid', gap: '10px' }}>
+                <strong style={{ color: '#b91c1c' }}>Konfirmasi hapus {selectedExamIds.length} pemeriksaan</strong>
+                <span style={{ fontSize: '13px', color: 'var(--muted)', lineHeight: 1.5 }}>
+                  Pemeriksaan terpilih ikut terhapus dan <strong>tidak bisa dibatalkan</strong>. Data peserta (identitas) tidak ikut terhapus.
+                  Ketik <strong>HAPUS</strong> (huruf kapital) pada kolom di bawah untuk melanjutkan.
+                </span>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    value={bulkConfirmText}
+                    onChange={(e) => setBulkConfirmText(e.target.value)}
+                    placeholder="Ketik HAPUS"
+                    autoFocus
+                    style={{ flex: '1 1 180px', minWidth: '160px', maxWidth: '260px', padding: '10px 12px', border: '1px solid var(--line)', borderRadius: '8px', fontSize: '14px' }}
+                  />
+                  <button className="secondary" type="button" disabled={bulkDeleting} onClick={() => { setBulkConfirmOpen(false); setBulkConfirmText('') }}>Batal</button>
+                  <button
+                    className="secondary"
+                    type="button"
+                    disabled={bulkDeleting || bulkConfirmText.trim().toUpperCase() !== 'HAPUS'}
+                    onClick={() => void deleteSelectedExams()}
+                    style={{ color: bulkConfirmText.trim().toUpperCase() === 'HAPUS' ? '#fff' : 'var(--muted)', background: bulkConfirmText.trim().toUpperCase() === 'HAPUS' ? '#dc2626' : '#fff', borderColor: '#dc2626', fontWeight: 700 }}
+                  >
+                    {bulkDeleting ? 'Menghapus…' : 'Ya, Hapus Sekarang'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
         <div className="data-table-container">
-          <table className="data-table">
+          <table className="data-table posyandu-results-table">
             <thead>
               <tr>
+                <th style={{ width: '40px' }}>
+                  <input
+                    type="checkbox"
+                    checked={pageAllSelected}
+                    onChange={toggleSelectExamPage}
+                    aria-label="Pilih semua baris di halaman ini"
+                  />
+                </th>
                 <th style={{ width: '50px' }}>No</th>
                 <th>Tanggal</th>
                 <th>Nama Peserta</th>
-                <th>NIK</th>
                 <th>Posyandu</th>
-                <th>BB</th>
-                <th>TB</th>
+                <th>Lokasi</th>
+                <th>BB (kg)</th>
+                <th>TB (cm)</th>
                 <th>Tekanan Darah</th>
                 <th>Gula Darah</th>
                 <th>Aksi</th>
@@ -8594,32 +8880,146 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             </thead>
             <tbody>
               {filteredExams.length === 0 && (
-                <tr><td colSpan={10} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Belum ada data pemeriksaan pada filter ini. Ubah filter/kata kunci atau klik “+ Pemeriksaan Baru”.</td></tr>
+                <tr><td colSpan={11} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data yang cocok dengan pencarian/filter yang aktif. Ubah kata kunci atau tanggal, atau klik Reset Filter.</td></tr>
               )}
-              {filteredExams.map((item, index) => {
+              {pageExams.map((item, index) => {
                 const participant = participantsById.get(item.participant_id)
+                const kelurahanName = item.kelurahan_id ? kelurahan.find((k) => k.id === item.kelurahan_id)?.name : undefined
+                const rwName = item.rw_id ? rw.find((r) => r.id === item.rw_id)?.name : undefined
+                const rtName = item.rt_id ? rt.find((r) => r.id === item.rt_id)?.name : undefined
+                const isExpanded = expandedExamId === item.id
+                const dash = (value: unknown) => (value === null || value === undefined || value === '' ? '-' : String(value))
+                const withNote = (value: unknown, note: unknown) => [dash(value), note ? `(${note})` : ''].filter(Boolean).join(' ')
+                const activity = Array.isArray(item.physical_activities) ? item.physical_activities[0] : null
+                const activityLabel = POSYANDU_ACTIVITY_ITEMS.find((a) => a.code === activity?.code)?.label ?? ''
+                const activityText = !activity?.status
+                  ? '-'
+                  : activity.status === 'Ya'
+                    ? `${activityLabel || 'Aktivitas'} — Ya, ${dash(activity.days)} hari/minggu`
+                    : activity.status === 'Lainnya'
+                      ? `Lainnya — ${dash(activity.note)}`
+                      : 'Tidak melakukan aktivitas sehari-hari'
+                const exerciseText = !item.exercise
+                  ? '-'
+                  : item.exercise === 'Ya'
+                    ? `${Array.isArray(item.exercise_types) && item.exercise_types.length ? item.exercise_types.join(', ') : '-'} — ${dash(item.exercise_days)} hari/minggu${item.exercise_note ? ` (${item.exercise_note})` : ''}`
+                    : item.exercise === 'Lainnya'
+                      ? `Lainnya — ${dash(item.exercise_note)}`
+                      : 'Tidak'
+                const smokingText = !item.smoking_status
+                  ? '-'
+                  : item.smoking_status === 'Merokok'
+                    ? `${dash(item.cigarettes_per_day)} batang/hari · ${dash(item.cigarette_type)}${item.household_smoker === 'Ya' ? ` · di rumah: ${dash(item.smoking_location)}` : ''}`
+                    : item.smoking_status
+                const pregnancyText = [
+                  item.marital_status ? `Kawin: ${item.marital_status}` : '',
+                  item.is_pregnant ? `Hamil: ${item.is_pregnant}` : '',
+                  item.is_pregnant === 'Tidak' && item.pregnancy_plan ? `Rencana hamil: ${item.pregnancy_plan}` : '',
+                  item.is_pregnant === 'Tidak' && item.kb_usage ? `KB: ${withNote(item.kb_usage, item.kb_note)}` : '',
+                ].filter(Boolean).join(' · ') || '-'
+                const diseaseText = [
+                  item.cough_history ? `Batuk: ${item.cough_history}` : '',
+                  item.high_cholesterol ? `Kolesterol tinggi: ${item.high_cholesterol}` : '',
+                  item.leprosy ? `Kusta: ${withNote(item.leprosy, item.leprosy_note)}` : '',
+                  item.skin_disease ? `Kulit: ${withNote(item.skin_disease, item.skin_disease_note)}` : '',
+                  item.new_tb ? `TB baru: ${withNote(item.new_tb, item.new_tb_note)}` : '',
+                ].filter(Boolean).join(' · ') || '-'
+                const dentalText = [
+                  `Karies: ${item.dental_caries === 'Ya' ? `${dash(item.caries_count)} gigi` : withNote(item.dental_caries, item.caries_note)}`,
+                  `Hilang: ${item.missing_teeth === 'Ya' ? `${dash(item.missing_count)} gigi` : withNote(item.missing_teeth, item.missing_note)}`,
+                  `Goyang: ${item.loose_teeth === 'Ya' ? `${dash(item.loose_count)} gigi` : withNote(item.loose_teeth, item.loose_note)}`,
+                ].join(' · ')
+
                 return (
-                  <tr key={item.id}>
-                    <td style={{ textAlign: 'center', fontWeight: 600 }}>{index + 1}</td>
-                    <td>{item.exam_date}</td>
-                    <td style={{ fontWeight: 500 }}>{participant?.full_name || '-'}</td>
-                    <td>{participant?.nik || '-'}</td>
-                    <td>{posyanduName(item.posyandu_id)}<br /><small style={{ color: 'var(--muted)' }}>{item.wilayah}</small></td>
-                    <td>{item.weight_kg ?? '-'}</td>
-                    <td>{item.height_cm ?? '-'}</td>
-                    <td>{item.bp_sistolik && item.bp_diastolik ? `${item.bp_sistolik}/${item.bp_diastolik}` : '-'}</td>
-                    <td>{item.blood_sugar_result ?? '-'}</td>
-                    <td>
-                      <div className="entry-actions">
-                        <button className="text-button btn-edit" onClick={() => openForm(item)} type="button">Edit</button>
-                        <button className="text-button btn-delete" onClick={() => void deleteExam(item)} type="button">Hapus</button>
-                      </div>
-                    </td>
-                  </tr>
+                  <Fragment key={item.id}>
+                    <tr>
+                      <td style={{ textAlign: 'center' }}>
+                        <input
+                          type="checkbox"
+                          checked={selectedExamSet.has(item.id)}
+                          onChange={() => toggleSelectExam(item.id)}
+                          aria-label={`Pilih pemeriksaan ${participant?.full_name || item.exam_date}`}
+                        />
+                      </td>
+                      <td style={{ textAlign: 'center', fontWeight: 600 }}>{pageStartIndex + index + 1}</td>
+                      <td>{item.exam_date}</td>
+                      <td>
+                        <div style={{ fontWeight: 500 }}>{participant?.full_name || '-'}</div>
+                        <small style={{ color: 'var(--muted)', fontSize: '11px' }}>
+                          NIK: {participant?.nik || '-'}
+                        </small>
+                        <button className="text-button" onClick={() => setExpandedExamId(isExpanded ? null : item.id)} type="button" style={{ display: 'block', marginTop: '4px' }}>
+                          {isExpanded ? 'Sembunyikan' : 'Lihat detail'}
+                        </button>
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 500 }}>{posyanduName(item.posyandu_id)}</div>
+                        <small style={{ color: 'var(--muted)' }}>{item.wilayah || '-'}</small>
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 500 }}>{kelurahanName || '-'}</div>
+                        <small style={{ color: 'var(--muted)' }}>
+                          {rwName && `RW ${rwName}`} {rtName && `RT ${rtName}`}
+                        </small>
+                      </td>
+                      <td style={{ textAlign: 'center' }}>{dash(item.weight_kg)}</td>
+                      <td style={{ textAlign: 'center' }}>{dash(item.height_cm)}</td>
+                      <td style={{ textAlign: 'center' }}>{item.bp_sistolik && item.bp_diastolik ? `${item.bp_sistolik}/${item.bp_diastolik}` : '-'}</td>
+                      <td style={{ textAlign: 'center' }}>{dash(item.blood_sugar_result)}</td>
+                      <td>
+                        <div className="entry-actions">
+                          <button className="text-button btn-edit" onClick={() => openForm(item)} type="button">Edit</button>
+                          <button className="text-button btn-delete" onClick={() => void deleteExam(item)} type="button">Hapus</button>
+                        </div>
+                      </td>
+                    </tr>
+                    {isExpanded && (
+                      <tr className="sub-kk-row">
+                        <td colSpan={11}>
+                          <div className="posyandu-detail-grid">
+                            <div className="posyandu-detail-card">
+                              <strong>Identitas & Lokasi</strong>
+                              <span>Tanggal lahir: {dash(participant?.birth_date)}</span>
+                              <span>Alamat: {dash(item.address || participant?.address)}</span>
+                              <span>Posyandu: {posyanduName(item.posyandu_id)} · {dash(item.wilayah)}</span>
+                              <span>Wilayah: {[kelurahanName || '-', rwName ? `RW ${rwName}` : '', rtName ? `RT ${rtName}` : ''].filter(Boolean).join(' · ')}</span>
+                            </div>
+                            <div className="posyandu-detail-card">
+                              <strong>Pemeriksaan Kesehatan</strong>
+                              <span>BB/TB/LP: {dash(item.weight_kg)} kg · {dash(item.height_cm)} cm · {dash(item.waist_cm)} cm</span>
+                              <span>Tekanan darah: {item.bp_sistolik && item.bp_diastolik ? `${item.bp_sistolik}/${item.bp_diastolik} mmHg` : '-'}</span>
+                              <span>Gula darah: {dash(item.blood_sugar_result)} mg/dL{item.blood_sugar_type ? ` (${item.blood_sugar_type}${item.blood_sugar_note ? `: ${item.blood_sugar_note}` : ''})` : ''}</span>
+                              <span>Kolesterol: {dash(item.cholesterol)} mg/dL · Asam urat: {dash(item.uric_acid)} mg/dL</span>
+                            </div>
+                            <div className="posyandu-detail-card">
+                              <strong>Kondisi & Riwayat</strong>
+                              <span>{pregnancyText}</span>
+                              <span>Merokok: {smokingText}</span>
+                              <span>Penyakit: {diseaseText}</span>
+                            </div>
+                            <div className="posyandu-detail-card">
+                              <strong>Aktivitas & Gigi</strong>
+                              <span>Aktivitas fisik: {activityText}</span>
+                              <span>Berjalan kaki: {!item.walking ? '-' : item.walking === 'Ya' ? `Ya, ${dash(item.walking_freq)} kali/minggu` : item.walking === 'Lainnya' ? `Lainnya — ${dash(item.walking_note)}` : 'Tidak'}</span>
+                              <span>Olahraga: {exerciseText}</span>
+                              <span>Gigi: {dentalText}</span>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 )
               })}
             </tbody>
           </table>
+          {totalPages > 1 && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', padding: '16px', flexWrap: 'wrap', borderTop: '1px solid var(--line)' }}>
+              <button className="secondary" type="button" disabled={safePage <= 1} onClick={() => { setTablePage(safePage - 1); document.querySelector('.content')?.scrollTo({ top: 0, behavior: 'smooth' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>← Sebelumnya</button>
+              <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Halaman {safePage} dari {totalPages}</span>
+              <button className="secondary" type="button" disabled={safePage >= totalPages} onClick={() => { setTablePage(safePage + 1); document.querySelector('.content')?.scrollTo({ top: 0, behavior: 'smooth' }); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>Berikutnya →</button>
+            </div>
+          )}
         </div>
       </>
     )}

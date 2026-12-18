@@ -24,6 +24,19 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-modul-posyandu',
+    date: '2026-12-18',
+    title: 'Modul Pemeriksaan Kesehatan Posyandu',
+    items: [
+      'Form pendataan identitas peserta: tanggal, wilayah posyandu, posyandu, kelurahan/RW/RT, nama, NIK 16 digit, dan alamat.',
+      'NIK dicek agar tidak duplikat; peserta yang sudah terdaftar bisa dicari dan dipakai ulang untuk pemeriksaan berikutnya.',
+      'Pemeriksaan kesehatan: berat/tinggi badan, lingkar perut, tekanan darah, gula darah, kolesterol, dan asam urat.',
+      'Riwayat perkawinan & kehamilan, merokok, penyakit, aktivitas fisik, jalan kaki, olahraga, dan kesehatan gigi — kolom tambahan muncul otomatis sesuai pilihan.',
+      'Master nama posyandu (Padasuka & Setiamanah) plus tabel daftar pemeriksaan dengan Edit, Hapus, dan Export Excel.',
+      'Akses modul diatur Super Admin lewat form Pengguna, termasuk untuk kader.',
+    ],
+  },
+  {
     id: '2026-12-15-pencarian-bebas',
     date: '2026-12-15',
     title: 'Pencarian bebas tanpa ubah filter tanggal',

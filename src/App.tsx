@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import * as XLSX from 'xlsx'
 import './App.css'
@@ -9,7 +9,7 @@ import { loadSettings, saveSettings, DEFAULT_SETTINGS, themes, getThemeById, typ
 import { canAccessModule, getDefaultModuleAccess, MODULES, ROLE_LABELS } from './lib/auth'
 import { markAllChangelogSeen, readSeenChangelogId, unseenChangelogEntries, type ChangelogEntry } from './lib/changelog'
 
-type View = 'beranda' | 'entry' | 'wilayah' | 'pengguna' | 'profile' | 'lokasi' | 'pangan' | 'uji_air' | 'uji_udara' | 'group_tpp' | 'laporan' | 'laporan_dbd' | 'settings'
+type View = 'beranda' | 'entry' | 'wilayah' | 'pengguna' | 'profile' | 'lokasi' | 'pangan' | 'uji_air' | 'uji_udara' | 'group_tpp' | 'posyandu' | 'laporan' | 'laporan_dbd' | 'settings'
 type RegionLevel = 'kelurahan' | 'rw' | 'rt'
 type Region = { id: string; name: string; code?: string; kelurahanId?: string; rwId?: string }
 // Ambil angka dari nama wilayah, toleran terhadap format "01", "1", "RW 01", "RT 2".
@@ -19,7 +19,7 @@ function extractRegionNumber(name?: string): number | null {
   return match ? Number.parseInt(match[0], 10) : null
 }
 type UserRole = 'super_admin' | 'admin' | 'kader'
-type ModuleAccess = { entry: boolean; wilayah: boolean; pengguna: boolean; lokasi: boolean; uji_air: boolean; uji_udara: boolean; pangan: boolean; group_tpp: boolean }
+type ModuleAccess = { entry: boolean; wilayah: boolean; pengguna: boolean; lokasi: boolean; uji_air: boolean; uji_udara: boolean; pangan: boolean; group_tpp: boolean; posyandu: boolean }
 type UserProfile = {
   id: string
   fullName: string
@@ -1236,6 +1236,7 @@ function App() {
     const guarded: Partial<Record<View, keyof ModuleAccess>> = {
       entry: 'entry', wilayah: 'wilayah', pengguna: 'pengguna', lokasi: 'lokasi',
       uji_air: 'uji_air', uji_udara: 'uji_udara', pangan: 'pangan', group_tpp: 'group_tpp',
+      posyandu: 'posyandu',
     }
     const moduleKey = guarded[view]
     if (moduleKey && !canAccessModule(profile, moduleKey)) setView('beranda')
@@ -1258,10 +1259,11 @@ function App() {
     uji_udara: demoMode || canAccessModule(profile, 'uji_udara'),
     pangan: demoMode || canAccessModule(profile, 'pangan'),
     group_tpp: demoMode || canAccessModule(profile, 'group_tpp'),
+    posyandu: demoMode || canAccessModule(profile, 'posyandu'),
     laporan: true,
     laporan_dbd: true,
   }
-  const showPemeriksaan = access.uji_air || access.uji_udara || access.pangan
+  const showPemeriksaan = access.uji_air || access.uji_udara || access.pangan || access.posyandu
   const showDataMaster = access.wilayah || access.lokasi || access.group_tpp || access.pengguna
   const pkmName = 'KOTA CIMAHI'
   const pkmLogo = pkmInfo?.logoUrl
@@ -1402,6 +1404,7 @@ function App() {
             {access.uji_air && <button className={view === 'uji_air' ? 'active' : ''} onClick={() => { setView('uji_air'); void reloadWaterTests(); }} type="button"><span>💧</span> Uji Air</button>}
             {access.uji_udara && <button className={view === 'uji_udara' ? 'active' : ''} onClick={() => { setView('uji_udara'); void reloadAirTests(); }} type="button"><span>🌬️</span> Uji Udara</button>}
             {access.pangan && <button className={view === 'pangan' ? 'active' : ''} onClick={() => setView('pangan')} type="button"><span>🍱</span> Hasil Pangan/Makanan</button>}
+            {access.posyandu && <button className={view === 'posyandu' ? 'active' : ''} onClick={() => setView('posyandu')} type="button"><span>🩺</span> Pemeriksaan Posyandu</button>}
           </nav>
         </>}
         {showDataMaster && <>
@@ -1426,7 +1429,7 @@ function App() {
         </nav>
         {/* Modul Profil disembunyikan dari navigasi */}
       </aside>
-      <section className="content">{view === 'entry' && access.entry ? <EntryPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'wilayah' && access.wilayah ? <WilayahPage kelurahan={kelurahan} rw={rw} rt={rt} setKelurahan={setKelurahan} setRw={setRw} setRt={setRt} /> : view === 'pengguna' && access.pengguna ? <PenggunaPage kelurahan={kelurahan} rw={rw} rt={rt} currentUserId={session?.user.id} /> : view === 'profile' ? <ProfilePage /> : view === 'lokasi' && access.lokasi ? <LokasiPage kelurahan={kelurahan} rw={rw} rt={rt} locations={locations} reloadLocations={reloadLocations} /> : view === 'uji_air' && access.uji_air ? <UjiAirPage profile={profile} locations={locations} kelurahan={kelurahan} waterTests={waterTests} setWaterTests={setWaterTests} /> : view === 'uji_udara' && access.uji_udara ? <UjiUdaraPage profile={profile} locations={locations} kelurahan={kelurahan} airTests={airTests} setAirTests={setAirTests} /> : view === 'pangan' && access.pangan ? <PanganPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} foodInspections={foodInspections} setFoodInspections={setFoodInspections} /> : view === 'group_tpp' && access.group_tpp ? <GroupTppPage /> : view === 'laporan' && access.laporan ? <LaporanPage profile={profile} /> : view === 'laporan_dbd' && access.laporan_dbd ? <LaporanDbdPage profile={profile} /> : view === 'settings' ? <SettingsPage profile={profile} /> : <Dashboard view={view} setView={setView} access={access} profile={profile} pkmInfo={pkmInfo} kelurahan={kelurahan} locations={locations} />}</section>
+      <section className="content">{view === 'entry' && access.entry ? <EntryPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'wilayah' && access.wilayah ? <WilayahPage kelurahan={kelurahan} rw={rw} rt={rt} setKelurahan={setKelurahan} setRw={setRw} setRt={setRt} /> : view === 'pengguna' && access.pengguna ? <PenggunaPage kelurahan={kelurahan} rw={rw} rt={rt} currentUserId={session?.user.id} /> : view === 'profile' ? <ProfilePage /> : view === 'lokasi' && access.lokasi ? <LokasiPage kelurahan={kelurahan} rw={rw} rt={rt} locations={locations} reloadLocations={reloadLocations} /> : view === 'uji_air' && access.uji_air ? <UjiAirPage profile={profile} locations={locations} kelurahan={kelurahan} waterTests={waterTests} setWaterTests={setWaterTests} /> : view === 'uji_udara' && access.uji_udara ? <UjiUdaraPage profile={profile} locations={locations} kelurahan={kelurahan} airTests={airTests} setAirTests={setAirTests} /> : view === 'pangan' && access.pangan ? <PanganPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} foodInspections={foodInspections} setFoodInspections={setFoodInspections} /> : view === 'posyandu' && access.posyandu ? <PosyanduPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'group_tpp' && access.group_tpp ? <GroupTppPage /> : view === 'laporan' && access.laporan ? <LaporanPage profile={profile} /> : view === 'laporan_dbd' && access.laporan_dbd ? <LaporanDbdPage profile={profile} /> : view === 'settings' ? <SettingsPage profile={profile} /> : <Dashboard view={view} setView={setView} access={access} profile={profile} pkmInfo={pkmInfo} kelurahan={kelurahan} locations={locations} />}</section>
     </section>
   </main>
 }
@@ -6612,7 +6615,7 @@ function PenggunaPage({ kelurahan, rw, rt, currentUserId }: { kelurahan: Region[
   // admin = the modules toggled in the form (pengguna is never grantable to admin).
   function resolveModuleAccess(nextRole: UserRole, current: ModuleAccess): ModuleAccess {
     if (nextRole === 'super_admin') return getDefaultModuleAccess('super_admin')
-    if (nextRole === 'kader') return getDefaultModuleAccess('kader')
+    if (nextRole === 'kader') return { ...getDefaultModuleAccess('kader'), posyandu: current.posyandu === true }
     return { ...current, pengguna: false }
   }
 
@@ -6875,7 +6878,13 @@ function PenggunaPage({ kelurahan, rw, rt, currentUserId }: { kelurahan: Region[
         <div className="module-access wide">
           <span className="field-title">Akses modul</span>
           {role === 'super_admin' && <p className="access-note">Super Admin mendapat <strong>full akses</strong> ke semua modul dan fitur tanpa batasan.</p>}
-          {role === 'kader' && <p className="access-note">Kader hanya dapat mengakses modul <strong>Entry Data</strong> dan hanya melihat data milik sendiri. Wilayah: <strong>1 kelurahan &amp; 1 RW</strong>, dengan <strong>satu atau lebih RT</strong> dalam RW tersebut.</p>}
+          {role === 'kader' && <p className="access-note">Kader selalu mengakses modul <strong>Entry Data</strong> dan hanya melihat data milik sendiri. Wilayah: <strong>1 kelurahan &amp; 1 RW</strong>, dengan <strong>satu atau lebih RT</strong> dalam RW tersebut. Modul lain (mis. <strong>Posyandu</strong>) dapat diberikan oleh Super Admin di bawah ini.</p>}
+          {role === 'kader' && <div className="module-grid" style={{ marginTop: '8px' }}>
+            <label className="checkbox-label">
+              <input checked={moduleAccess.posyandu} onChange={(e) => setModuleAccess({ ...moduleAccess, posyandu: e.target.checked } as ModuleAccess)} type="checkbox" />
+              <span>🩺 Pemeriksaan Posyandu</span>
+            </label>
+          </div>}
           {role === 'admin' && <div className="module-grid">
             {adminModules.map((m) => (
               <label className="checkbox-label" key={m.key}>
@@ -7586,6 +7595,905 @@ function GroupTppPage() {
       )}
     </section>
   )
+}
+
+// ==================== Modul Pendataan & Pemeriksaan Kesehatan Posyandu ====================
+const POSYANDU_WILAYAH = ['Padasuka', 'Setiamanah']
+
+const POSYANDU_PARTICIPANT_COLUMNS = ['nik', 'full_name', 'address', 'kelurahan_id', 'rw_id', 'rt_id', 'posyandu_id'] as const
+
+const POSYANDU_EXAM_COLUMNS = [
+  'participant_id', 'exam_date', 'wilayah', 'posyandu_id', 'kelurahan_id', 'rw_id', 'rt_id', 'address',
+  'weight_kg', 'height_cm', 'waist_cm', 'bp_sistolik', 'bp_diastolik',
+  'blood_sugar_type', 'blood_sugar_note', 'blood_sugar_result', 'cholesterol', 'uric_acid',
+  'marital_status', 'is_pregnant', 'pregnancy_plan', 'kb_usage', 'kb_note',
+  'smoking_status', 'cigarettes_per_day', 'cigarette_type', 'household_smoker', 'smoking_location',
+  'cough_history', 'high_cholesterol', 'leprosy', 'leprosy_note', 'skin_disease', 'skin_disease_note',
+  'new_tb', 'new_tb_note',
+  'physical_activities', 'walking', 'walking_freq', 'walking_note',
+  'exercise', 'exercise_types', 'exercise_days', 'exercise_note',
+  'dental_caries', 'caries_count', 'caries_note', 'missing_teeth', 'missing_count', 'missing_note',
+  'loose_teeth', 'loose_count', 'loose_note',
+] as const
+
+// Kolom bertipe angka: dikirim sebagai number (atau null bila kosong) agar
+// PostgREST tidak menolak string untuk kolom numeric/integer.
+const POSYANDU_NUMERIC_COLUMNS = [
+  'weight_kg', 'height_cm', 'waist_cm', 'bp_sistolik', 'bp_diastolik', 'blood_sugar_result',
+  'cholesterol', 'uric_acid', 'cigarettes_per_day', 'walking_freq', 'exercise_days',
+  'caries_count', 'missing_count', 'loose_count',
+] as const
+
+const POSYANDU_ACTIVITY_ITEMS = [
+  { code: 'memasak', label: 'Memasak' },
+  { code: 'mencuci', label: 'Mencuci' },
+  { code: 'mengasuh', label: 'Mengasuh Anak' },
+  { code: 'beban', label: 'Mengangkat Beban' },
+]
+
+const POSYANDU_EXERCISE_TYPES = ['Senam Aerobik', 'Sepak Bola', 'Bersepeda', 'Berenang']
+
+type PosyanduForm = Record<string, any>
+
+function emptyPosyanduForm(): PosyanduForm {
+  const form: PosyanduForm = {}
+  for (const column of POSYANDU_EXAM_COLUMNS) form[column] = ''
+  form.exam_date = defaultFilterEnd()
+  form.physical_activities = POSYANDU_ACTIVITY_ITEMS.map((item) => ({ code: item.code, status: '', days: '', note: '' }))
+  form.exercise_types = []
+  form.nik = ''
+  form.full_name = ''
+  form.participant_id = ''
+  return form
+}
+
+function posyanduNumber(value: unknown): number | null {
+  const raw = String(value ?? '').trim().replace(/\s/g, '').replace(',', '.')
+  if (raw === '') return null
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+function pickPosyanduFields(source: PosyanduForm, keys: readonly string[]): PosyanduForm {
+  const payload: PosyanduForm = {}
+  for (const key of keys) payload[key] = source[key] ?? ''
+  for (const key of POSYANDU_NUMERIC_COLUMNS) {
+    if (key in payload) payload[key] = posyanduNumber(payload[key])
+  }
+  // JSONB hanya dikirim bila memang termasuk kolom yang diminta (bukan untuk
+  // master peserta yang tidak punya kolom tersebut).
+  if ('physical_activities' in payload) {
+    payload.physical_activities = Array.isArray(source.physical_activities) ? source.physical_activities : []
+  }
+  if ('exercise_types' in payload) {
+    payload.exercise_types = Array.isArray(source.exercise_types) ? source.exercise_types : []
+  }
+  return payload
+}
+
+function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null; kelurahan: Region[]; rw: Region[]; rt: Region[] }) {
+  const [tab, setTab] = useState<'daftar' | 'master'>('daftar')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<{ id: string; participantId: string } | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  const [posyanduList, setPosyanduList] = useState<Record<string, any>[]>([])
+  const [exams, setExams] = useState<Record<string, any>[]>([])
+  const [participants, setParticipants] = useState<Record<string, any>[]>([])
+
+  const [formData, setFormData] = useState<PosyanduForm>(() => emptyPosyanduForm())
+  const [nikInfo, setNikInfo] = useState('')
+  const [participantQuery, setParticipantQuery] = useState('')
+  const [participantResults, setParticipantResults] = useState<Record<string, any>[]>([])
+
+  const [filterWilayah, setFilterWilayah] = useState('')
+  const [filterPosyandu, setFilterPosyandu] = useState('')
+  const [filterStart, setFilterStart] = useState(defaultFilterStart())
+  const [filterEnd, setFilterEnd] = useState(defaultFilterEnd())
+  const [searchQuery, setSearchQuery] = useState('')
+
+  // Master posyandu
+  const [masterFormOpen, setMasterFormOpen] = useState(false)
+  const [masterEditing, setMasterEditing] = useState<Record<string, any> | null>(null)
+  const [masterName, setMasterName] = useState('')
+  const [masterWilayah, setMasterWilayah] = useState('')
+
+  const canManageMaster = profile?.role === 'super_admin' || profile?.role === 'admin'
+  const participantsById = useMemo(() => {
+    const map = new Map<string, Record<string, any>>()
+    for (const item of participants) map.set(item.id, item)
+    return map
+  }, [participants])
+
+  const set = (key: string, value: unknown) => setFormData((prev) => ({ ...prev, [key]: value }))
+
+  const posyanduOptions = posyanduList.filter((item) => !formData.wilayah || item.wilayah === formData.wilayah)
+  const posyanduName = (id: string) => posyanduList.find((item) => item.id === id)?.name || '-'
+  const kelName = (id: string) => kelurahan.find((item) => item.id === id)?.name || '-'
+
+  async function loadAll() {
+    if (!supabase) { setLoading(false); return }
+    setLoading(true)
+    try {
+      const kaderScope = profile?.role === 'kader'
+      const [posyanduRows, examRows, participantRows] = await Promise.all([
+        fetchAllRows<Record<string, any>>('posyandu', '*', undefined, { column: 'name', ascending: true }),
+        fetchAllRows<Record<string, any>>(
+          'posyandu_examinations',
+          '*',
+          kaderScope && profile ? (q) => q.eq('created_by', profile.id) : undefined,
+          { column: 'exam_date', ascending: false },
+        ),
+        fetchAllRows<Record<string, any>>('posyandu_participants', '*', undefined, { column: 'full_name', ascending: true }),
+      ])
+      setPosyanduList(posyanduRows)
+      setExams(examRows)
+      setParticipants(participantRows)
+    } catch (err) {
+      console.error('Gagal memuat data posyandu:', err)
+      setError(`Gagal memuat data: ${err instanceof Error ? err.message : 'koneksi bermasalah'}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void loadAll() }, [])
+
+  // ---------- Pencarian peserta terdaftar (dipakai ulang untuk pemeriksaan) ----------
+  useEffect(() => {
+    const keyword = participantQuery.trim()
+    if (keyword.length < 2) { setParticipantResults([]); return }
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        if (!supabase) return
+        try {
+          const { data, error: searchError } = await supabase
+            .from('posyandu_participants')
+            .select('*')
+            .or(`nik.eq.${keyword},full_name.ilike.%${keyword}%`)
+            .order('full_name')
+            .limit(8)
+          if (searchError) throw searchError
+          if (!cancelled) setParticipantResults((data as Record<string, any>[]) ?? [])
+        } catch (err) {
+          console.error('Pencarian peserta gagal:', err)
+          if (!cancelled) setParticipantResults([])
+        }
+      })()
+    }, 400)
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [participantQuery])
+
+  function useParticipant(item: Record<string, any>) {
+    setFormData((prev) => ({
+      ...prev,
+      participant_id: item.id,
+      nik: item.nik ?? '',
+      full_name: item.full_name ?? '',
+      address: item.address ?? '',
+      kelurahan_id: item.kelurahan_id ?? '',
+      rw_id: item.rw_id ?? '',
+      rt_id: item.rt_id ?? '',
+      posyandu_id: item.posyandu_id ?? prev.posyandu_id,
+      wilayah: posyanduList.find((p) => p.id === (item.posyandu_id ?? ''))?.wilayah ?? prev.wilayah,
+    }))
+    setNikInfo(`Memakai peserta terdaftar: ${item.full_name} (${item.nik}).`)
+    setParticipantQuery('')
+    setParticipantResults([])
+  }
+
+  // NIK wajib 16 digit; bila sudah ada di master peserta, data lama dipakai ulang.
+  async function checkNik(nik: string) {
+    setNikInfo('')
+    if (!/^\d{16}$/.test(nik) || !supabase) return
+    try {
+      const { data, error: nikError } = await supabase
+        .from('posyandu_participants')
+        .select('id, full_name')
+        .eq('nik', nik)
+        .limit(1)
+      if (nikError) throw nikError
+      const found = (data as Record<string, any> | undefined)?.[0]
+      if (!found || found.id === formData.participant_id) return
+      setFormData((prev) => ({ ...prev, participant_id: found.id, full_name: prev.full_name || found.full_name }))
+      setNikInfo(`NIK sudah terdaftar atas nama ${found.full_name} — data peserta lama akan dipakai ulang.`)
+    } catch (err) {
+      console.error('Cek NIK gagal:', err)
+    }
+  }
+
+  // ---------- Form pemeriksaan ----------
+  function openForm(item?: Record<string, any>) {
+    setError('')
+    setNikInfo('')
+    setParticipantQuery('')
+    setParticipantResults([])
+    if (!item) {
+      setEditing(null)
+      setFormData(emptyPosyanduForm())
+      setFormOpen(true)
+      return
+    }
+    const participant = participantsById.get(item.participant_id)
+    setEditing({ id: item.id, participantId: item.participant_id })
+    setFormData({ ...emptyPosyanduForm(), ...item, participant_id: item.participant_id, nik: participant?.nik ?? '', full_name: participant?.full_name ?? '' })
+    if (participant) setNikInfo(`Memakai peserta terdaftar: ${participant.full_name} (${participant.nik}).`)
+    setFormOpen(true)
+  }
+
+  function validateForm(): string {
+    if (!String(formData.exam_date ?? '').trim()) return 'Tanggal pemeriksaan wajib diisi.'
+    if (!String(formData.wilayah ?? '').trim()) return 'Wilayah posyandu wajib dipilih.'
+    if (!String(formData.posyandu_id ?? '').trim()) return 'Nama posyandu wajib dipilih.'
+    if (!String(formData.full_name ?? '').trim()) return 'Nama lengkap wajib diisi.'
+    const nik = String(formData.nik ?? '').trim()
+    if (!/^\d{16}$/.test(nik)) return 'NIK harus terdiri dari 16 digit angka.'
+    if (formData.blood_sugar_type === 'Lainnya' && !String(formData.blood_sugar_note ?? '').trim()) return 'Isi keterangan jenis pemeriksaan gula darah (Lainnya).'
+    if (formData.is_pregnant === 'Tidak' && !formData.pregnancy_plan) return 'Pilih "Ada Rencana Hamil?" (Ya/Tidak).'
+    if (formData.is_pregnant === 'Tidak' && !formData.kb_usage) return 'Pilih "Menggunakan KB?" (Ya/Tidak/Lainnya).'
+    if (formData.kb_usage === 'Lainnya' && !String(formData.kb_note ?? '').trim()) return 'Isi keterangan penggunaan KB (Lainnya).'
+    if (formData.smoking_status === 'Merokok') {
+      if (!String(formData.cigarettes_per_day ?? '').trim()) return 'Isi jumlah batang rokok per hari.'
+      if (!formData.cigarette_type) return 'Pilih jenis rokok.'
+      if (!formData.household_smoker) return 'Pilih "Di rumah ada yang merokok?".'
+      if (formData.household_smoker === 'Ya' && !formData.smoking_location) return 'Pilih lokasi merokok di rumah.'
+    }
+    for (const item of POSYANDU_ACTIVITY_ITEMS) {
+      const row = (formData.physical_activities as Array<Record<string, any>>).find((a) => a.code === item.code)
+      if (!row || !row.status) return `Pilih status aktivitas "${item.label}".`
+      if (row.status === 'Ya' && (!row.days || Number(row.days) < 1 || Number(row.days) > 7)) return `Hari aktivitas "${item.label}" harus antara 1 sampai 7.`
+      if (row.status === 'Lainnya' && !String(row.note ?? '').trim()) return `Isi keterangan aktivitas "${item.label}".`
+    }
+    if (formData.walking === 'Ya' && !String(formData.walking_freq ?? '').trim()) return 'Isi jumlah kali berjalan kaki per minggu.'
+    if (formData.walking === 'Lainnya' && !String(formData.walking_note ?? '').trim()) return 'Isi keterangan aktivitas berjalan kaki.'
+    if (formData.exercise === 'Ya') {
+      if (!(formData.exercise_types as string[]).length) return 'Pilih minimal satu jenis olahraga.'
+      if (!String(formData.exercise_days ?? '').trim()) return 'Isi jumlah hari olahraga per minggu.'
+    }
+    if (formData.exercise === 'Lainnya' && !String(formData.exercise_note ?? '').trim()) return 'Isi keterangan aktivitas olahraga.'
+    for (const group of [
+      { key: 'dental_caries', label: 'karies gigi', count: 'caries_count', note: 'caries_note' },
+      { key: 'missing_teeth', label: 'gigi hilang/dicabut', count: 'missing_count', note: 'missing_note' },
+      { key: 'loose_teeth', label: 'gigi goyang', count: 'loose_count', note: 'loose_note' },
+    ]) {
+      if (formData[group.key] === 'Ya' && !String(formData[group.count] ?? '').trim()) return `Isi jumlah untuk ${group.label}.`
+      if (formData[group.key] === 'Lainnya' && !String(formData[group.note] ?? '').trim()) return `Isi keterangan ${group.label}.`
+    }
+    return ''
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase) return
+    const problem = validateForm()
+    if (problem) { setError(problem); return }
+    setError('')
+    setSubmitting(true)
+    try {
+      // 1) Peserta — pakai baris lama bila NIK sudah ada, kalau belum buat baru.
+      let participantId = String(formData.participant_id ?? '')
+      const participantPayload = pickPosyanduFields(formData, POSYANDU_PARTICIPANT_COLUMNS)
+      if (participantId) {
+        const { error: updateParticipantError } = await supabase
+          .from('posyandu_participants').update(participantPayload).eq('id', participantId)
+        if (updateParticipantError) throw updateParticipantError
+      } else {
+        const { data: existing, error: findError } = await supabase
+          .from('posyandu_participants').select('id').eq('nik', participantPayload.nik).limit(1)
+        if (findError) throw findError
+        const found = (existing as { id: string }[] | null)?.[0]
+        if (found) {
+          participantId = found.id
+          const { error: reuseError } = await supabase
+            .from('posyandu_participants').update(participantPayload).eq('id', participantId)
+          if (reuseError) throw reuseError
+        } else {
+          const { data: created, error: insertParticipantError } = await supabase
+            .from('posyandu_participants')
+            .insert({ ...participantPayload, created_by: profile?.id ?? null })
+            .select('id').single()
+          if (insertParticipantError || !created) throw insertParticipantError ?? new Error('Gagal menyimpan peserta')
+          participantId = created.id
+        }
+      }
+
+      // 2) Pemeriksaan — record baru (INSERT) atau perbarui yang sedang diedit.
+      const examPayload = { ...pickPosyanduFields(formData, POSYANDU_EXAM_COLUMNS), participant_id: participantId, created_by: profile?.id ?? null }
+      if (editing) {
+        const { error: updateExamError } = await supabase
+          .from('posyandu_examinations').update(examPayload).eq('id', editing.id)
+        if (updateExamError) throw updateExamError
+      } else {
+        const { error: insertExamError } = await supabase.from('posyandu_examinations').insert(examPayload)
+        if (insertExamError) throw insertExamError
+      }
+
+      setFormOpen(false)
+      setEditing(null)
+      await loadAll()
+    } catch (err) {
+      console.error('Simpan pemeriksaan posyandu gagal:', err)
+      const raw = err instanceof Error ? err.message : (err as { message?: string })?.message ?? 'kesalahan tidak diketahali'
+      setError(raw.includes('duplicate') || raw.includes('posyandu_participants_nik')
+        ? 'NIK tersebut sudah terdaftar untuk peserta lain.'
+        : `Gagal menyimpan: ${raw}`)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function deleteExam(item: Record<string, any>) {
+    if (!supabase) return
+    const name = participantsById.get(item.participant_id)?.full_name || 'peserta ini'
+    if (!window.confirm(`Hapus pemeriksaan ${name} tanggal ${item.exam_date}? Data peserta tidak ikut terhapus.`)) return
+    try {
+      const { error: deleteError } = await supabase.from('posyandu_examinations').delete().eq('id', item.id)
+      if (deleteError) throw deleteError
+      await loadAll()
+    } catch (err) {
+      window.alert(`Gagal menghapus: ${err instanceof Error ? err.message : 'koneksi bermasalah'}`)
+    }
+  }
+
+  // ---------- Master posyandu ----------
+  function openMasterForm(item?: Record<string, any>) {
+    setMasterEditing(item ?? null)
+    setMasterName(item?.name ?? '')
+    setMasterWilayah(item?.wilayah ?? '')
+    setMasterFormOpen(true)
+    setError('')
+  }
+
+  async function submitMaster(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase) return
+    const name = masterName.trim()
+    if (!name) { setError('Nama posyandu wajib diisi.'); return }
+    if (!masterWilayah) { setError('Wilayah posyandu wajib dipilih.'); return }
+    setSubmitting(true)
+    setError('')
+    try {
+      if (masterEditing) {
+        const { error: updateError } = await supabase
+          .from('posyandu').update({ name, wilayah: masterWilayah }).eq('id', masterEditing.id)
+        if (updateError) throw updateError
+      } else {
+        const { error: insertError } = await supabase
+          .from('posyandu').insert({ name, wilayah: masterWilayah, created_by: profile?.id ?? null })
+        if (insertError) throw insertError
+      }
+      setMasterFormOpen(false)
+      setMasterEditing(null)
+      setPosyanduList(await fetchAllRows<Record<string, any>>('posyandu', '*', undefined, { column: 'name', ascending: true }))
+    } catch (err) {
+      const message = err instanceof Error ? err.message : (err as { message?: string })?.message ?? 'kesalahan tidak diketahali'
+      setError(message.includes('idx_posyandu_wilayah_name') || message.includes('duplicate')
+        ? 'Nama posyandu tersebut sudah ada di wilayah itu.'
+        : `Gagal menyimpan posyandu: ${message}`)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function deleteMaster(item: Record<string, any>) {
+    if (!supabase) return
+    if (!window.confirm(`Hapus posyandu "${item.name}"? Pemeriksaan yang memakainya tetap tersimpan.`)) return
+    try {
+      const { error: deleteError } = await supabase.from('posyandu').delete().eq('id', item.id)
+      if (deleteError) throw deleteError
+      setPosyanduList(await fetchAllRows<Record<string, any>>('posyandu', '*', undefined, { column: 'name', ascending: true }))
+    } catch (err) {
+      window.alert(`Gagal menghapus: ${err instanceof Error ? err.message : 'koneksi bermasalah'}`)
+    }
+  }
+
+  function exportExcel() {
+    if (filteredExams.length === 0) { window.alert('Tidak ada data pemeriksaan untuk diexport.'); return }
+    const header = [
+      'No', 'Tanggal', 'Wilayah', 'Posyandu', 'Kelurahan', 'RW', 'RT', 'Nama', 'NIK', 'Alamat',
+      'BB (kg)', 'TB (cm)', 'LP (cm)', 'Sistolik', 'Diastolik', 'Gula Darah', 'Kolesterol', 'Asam Urat',
+      'Status Kawin', 'Hamil', 'Merokok', 'Riwayat Batuk', 'Olahraga', 'Karies Gigi',
+    ]
+    const rows = filteredExams.map((item, index) => {
+      const participant = participantsById.get(item.participant_id)
+      return [
+        index + 1,
+        item.exam_date,
+        item.wilayah,
+        posyanduName(item.posyandu_id),
+        kelName(item.kelurahan_id),
+        item.rw_id ? (rw.find((r) => r.id === item.rw_id)?.name ?? '') : '',
+        item.rt_id ? (rt.find((r) => r.id === item.rt_id)?.name ?? '') : '',
+        participant?.full_name ?? '',
+        participant?.nik ?? '',
+        item.address ?? participant?.address ?? '',
+        item.weight_kg ?? '',
+        item.height_cm ?? '',
+        item.waist_cm ?? '',
+        item.bp_sistolik ?? '',
+        item.bp_diastolik ?? '',
+        item.blood_sugar_result ?? '',
+        item.cholesterol ?? '',
+        item.uric_acid ?? '',
+        item.marital_status ?? '',
+        item.is_pregnant ?? '',
+        item.smoking_status ?? '',
+        item.cough_history ?? '',
+        item.exercise ?? '',
+        item.dental_caries ?? '',
+      ]
+    })
+    exportToExcel({
+      fileName: `posyandu_${defaultFilterEnd()}.xlsx`,
+      sheetName: 'Posyandu',
+      header,
+      rows,
+    })
+  }
+
+  const filteredExams = exams.filter((item) => {
+    if (filterWilayah && item.wilayah !== filterWilayah) return false
+    if (filterPosyandu && item.posyandu_id !== filterPosyandu) return false
+    // Pencarian bebas: kata kunci mengabaikan rentang tanggal.
+    const hasKeyword = searchQuery.trim().length > 0
+    if (!hasKeyword && !inISODateRange(item.exam_date, filterStart, filterEnd)) return false
+    if (!hasKeyword) return true
+    const keyword = searchQuery.toLowerCase()
+    const participant = participantsById.get(item.participant_id)
+    return String(participant?.full_name ?? '').toLowerCase().includes(keyword)
+      || String(participant?.nik ?? '').includes(keyword)
+      || String(item.exam_date ?? '').includes(keyword)
+      || posyanduName(item.posyandu_id).toLowerCase().includes(keyword)
+      || String(item.wilayah ?? '').toLowerCase().includes(keyword)
+  })
+
+  // ---------- Widget bentuk pendek ----------
+  const textField = (key: string, label: string, props: Record<string, unknown> = {}) => (
+    <label>{label}<input value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)} {...props} /></label>
+  )
+  const numberField = (key: string, label: string, unit?: string) => (
+    <label>{label}{unit ? ` (${unit})` : ''}
+      <input inputMode="decimal" placeholder="Angka" value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)} />
+    </label>
+  )
+  const selectField = (key: string, label: string, options: string[], hint = '— pilih —') => (
+    <label>{label}
+      <select value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)}>
+        <option value="">{hint}</option>
+        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+    </label>
+  )
+  const yesNo = (key: string, label: string) => selectField(key, label, ['Ya', 'Tidak'], '— pilih —')
+  const yesNoLain = (key: string, label: string) => selectField(key, label, ['Ya', 'Tidak', 'Lainnya'], '— pilih —')
+  const noteField = (key: string, show: boolean, label = 'Keterangan') => show
+    ? textField(key, label, { placeholder: 'Isi keterangan' })
+    : null
+
+  if (loading) return <section className="master-page"><div className="empty-state"><span>🩺</span><h2>Memuat data posyandu…</h2></div></section>
+
+  // ==================== FORM PEMERIKSAAN ====================
+  if (formOpen) {
+    return <section className="master-page">
+      <form className="entry-form compact-form" onSubmit={handleSubmit}>
+        <div className="page-heading">
+          <div>
+            <p className="eyebrow">POSYANDU</p>
+            <h1>{editing ? 'Edit' : 'Tambah'} Pemeriksaan</h1>
+            <p>Pendataan identitas dan pemeriksaan kesehatan peserta posyandu.</p>
+          </div>
+          <button className="secondary" onClick={() => { setFormOpen(false); setError('') }} type="button">← Kembali ke daftar</button>
+        </div>
+        {error && <div className="error-message">{error}</div>}
+        {nikInfo && <div className="duplicate-banner">{nikInfo}</div>}
+
+        {/*1. Identitas & Lokasi */}
+        <section className="form-section">
+          <h2>1. Data Identitas dan Lokasi</h2>
+          <div className="form-grid">
+            {textField('exam_date', 'Tanggal Pemeriksaan', { type: 'date', required: true })}
+            {selectField('wilayah', 'Wilayah Posyandu', POSYANDU_WILAYAH, '— pilih wilayah —')}
+            <label>Nama Posyandu
+              <select value={formData.posyandu_id ?? ''} onChange={(e) => set('posyandu_id', e.target.value)} disabled={!formData.wilayah} required>
+                <option value="">{formData.wilayah ? 'Pilih posyandu' : 'Pilih wilayah dulu'}</option>
+                {posyanduOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            {posyanduOptions.length === 0 && formData.wilayah && (
+              <small className="auth-info" style={{ gridColumn: '1 / -1' }}>
+                Belum ada posyandu untuk wilayah {formData.wilayah}. Tambahkan lewat tab “Master Posyandu”.
+              </small>
+            )}
+            <label>Kelurahan
+              <select value={formData.kelurahan_id ?? ''} onChange={(e) => { set('kelurahan_id', e.target.value); set('rw_id', ''); set('rt_id', '') }}>
+                <option value="">Pilih kelurahan</option>
+                {kelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label>RW
+              <select value={formData.rw_id ?? ''} onChange={(e) => { set('rw_id', e.target.value); set('rt_id', '') }} disabled={!formData.kelurahan_id}>
+                <option value="">{formData.kelurahan_id ? 'Pilih RW' : 'Pilih kelurahan dulu'}</option>
+                {rw.filter((item) => !formData.kelurahan_id || item.kelurahanId === formData.kelurahan_id).map((item) => <option key={item.id} value={item.id}>RW {item.name}</option>)}
+              </select>
+            </label>
+            <label>RT
+              <select value={formData.rt_id ?? ''} onChange={(e) => set('rt_id', e.target.value)} disabled={!formData.rw_id}>
+                <option value="">{formData.rw_id ? 'Pilih RT' : 'Pilih RW dulu'}</option>
+                {rt.filter((item) => !formData.rw_id || item.rwId === formData.rw_id).map((item) => <option key={item.id} value={item.id}>RT {item.name}</option>)}
+              </select>
+            </label>
+            {textField('full_name', 'Nama Lengkap', { required: true, placeholder: 'Sesuai KTP' })}
+            <label>NIK (16 digit)
+              <input
+                inputMode="numeric"
+                maxLength={16}
+                required
+                placeholder="16 digit angka"
+                value={formData.nik ?? ''}
+                onChange={(e) => set('nik', e.target.value.replace(/\D/g, '').slice(0, 16))}
+                onBlur={(e) => void checkNik(e.target.value)}
+              />
+            </label>
+            {textField('address', 'Alamat Lengkap', { placeholder: 'Alamat rumah peserta' })}
+            <div className="wide">
+              <span className="field-title">Cari peserta terdaftar (NIK atau nama)</span>
+              <input
+                value={participantQuery}
+                onChange={(e) => setParticipantQuery(e.target.value)}
+                placeholder="Ketik minimal 2 karakter untuk memakai data yang sudah ada…"
+              />
+              {participantResults.length > 0 && (
+                <ul className="posyandu-result-list">
+                  {participantResults.map((item) => (
+                    <li key={item.id}>
+                      <button onClick={() => useParticipant(item)} type="button">
+                        <strong>{item.full_name}</strong> · {item.nik}
+                        <small>{posyanduList.find((p) => p.id === item.posyandu_id)?.name ?? '-'} · {kelurahan.find((k) => k.id === item.kelurahan_id)?.name ?? '-'}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {participantQuery.trim().length >= 2 && participantResults.length === 0 && (
+                <small className="auth-info">Peserta tidak ditemukan — data baru akan dibuat dengan NIK ini.</small>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/*2. Pemeriksaan kesehatan */}
+        <section className="form-section">
+          <h2>2. Pemeriksaan Kesehatan</h2>
+          <div className="form-grid">
+            {numberField('weight_kg', 'Berat Badan', 'kg')}
+            {numberField('height_cm', 'Tinggi Badan', 'cm')}
+            {numberField('waist_cm', 'Lingkar Perut', 'cm')}
+            {numberField('bp_sistolik', 'Tekanan Darah Sistolik', 'mmHg')}
+            {numberField('bp_diastolik', 'Tekanan Darah Diastolik', 'mmHg')}
+            {selectField('blood_sugar_type', 'Pemeriksaan Gula Darah', ['Sewaktu', 'Puasa', 'Lainnya'], '— pilih —')}
+            {noteField('blood_sugar_note', formData.blood_sugar_type === 'Lainnya', 'Jenis pemeriksaan gula darah (Lainnya)')}
+            {numberField('blood_sugar_result', 'Hasil Gula Darah', 'mg/dL')}
+            {numberField('cholesterol', 'Kolesterol', 'mg/dL')}
+            {numberField('uric_acid', 'Asam Urat', 'mg/dL')}
+          </div>
+        </section>
+
+        {/*3. Perkawinan & kehamilan */}
+        <section className="form-section">
+          <h2>3. Status Perkawinan dan Kehamilan</h2>
+          <div className="form-grid">
+            {selectField('marital_status', 'Status Perkawinan', ['Menikah', 'Belum Menikah', 'Cerai Mati', 'Cerai Hidup'], '— pilih —')}
+            {yesNo('is_pregnant', 'Sedang Hamil?')}
+            {formData.is_pregnant === 'Tidak' && yesNo('pregnancy_plan', 'Ada Rencana Hamil?')}
+            {formData.is_pregnant === 'Tidak' && selectField('kb_usage', 'Menggunakan KB?', ['Ya', 'Tidak', 'Lainnya'], '— pilih —')}
+            {noteField('kb_note', formData.kb_usage === 'Lainnya', 'Keterangan KB (Lainnya)')}
+          </div>
+        </section>
+
+        {/*4. Merokok */}
+        <section className="form-section">
+          <h2>4. Riwayat Merokok</h2>
+          <div className="form-grid">
+            {selectField('smoking_status', 'Riwayat Merokok', ['Tidak Pernah Merokok', 'Pernah Merokok (15 Tahun Terakhir)', 'Merokok'], '— pilih —')}
+            {formData.smoking_status === 'Merokok' && numberField('cigarettes_per_day', 'Berapa batang rokok per hari?', 'batang')}
+            {formData.smoking_status === 'Merokok' && selectField('cigarette_type', 'Jenis Rokok', ['Elektrik', 'Konvensional', 'Keduanya'], '— pilih —')}
+            {formData.smoking_status === 'Merokok' && yesNo('household_smoker', 'Di rumah ada yang merokok?')}
+            {formData.smoking_status === 'Merokok' && formData.household_smoker === 'Ya'
+              && selectField('smoking_location', 'Lokasi merokok', ['Di Dalam Rumah', 'Di Luar Rumah', 'Keduanya'], '— pilih —')}
+          </div>
+        </section>
+
+        {/*5. Riwayat penyakit */}
+        <section className="form-section">
+          <h2>5. Riwayat Penyakit</h2>
+          <div className="form-grid">
+            {selectField('cough_history', 'Riwayat Batuk', ['Tidak Pernah', 'Kurang dari 1 Minggu', 'Lebih dari 1 Minggu'], '— pilih —')}
+            {yesNo('high_cholesterol', 'Riwayat Kolesterol Tinggi?')}
+            {yesNoLain('leprosy', 'Riwayat Kusta?')}
+            {noteField('leprosy_note', formData.leprosy === 'Lainnya', 'Keterangan riwayat kusta')}
+            {yesNoLain('skin_disease', 'Riwayat Penyakit Kulit?')}
+            {noteField('skin_disease_note', formData.skin_disease === 'Lainnya', 'Keterangan penyakit kulit')}
+            {yesNoLain('new_tb', 'Riwayat TB Baru?')}
+            {noteField('new_tb_note', formData.new_tb === 'Lainnya', 'Keterangan TB baru')}
+          </div>
+        </section>
+
+        {/*6. Aktivitas fisik */}
+        <section className="form-section">
+          <h2>6. Aktivitas Fisik Harian</h2>
+          <div className="form-grid">
+            {POSYANDU_ACTIVITY_ITEMS.map((item) => {
+              const row = (formData.physical_activities as Array<Record<string, any>>).find((a) => a.code === item.code)
+              const updateActivity = (patch: Record<string, unknown>) => set('physical_activities',
+                (formData.physical_activities as Array<Record<string, any>>).map((a) => (a.code === item.code ? { ...a, ...patch } : a)))
+              return (
+                <div className="posyandu-activity" key={item.code}>
+                  <strong>{item.label}</strong>
+                  <select value={row?.status ?? ''} onChange={(e) => updateActivity({ status: e.target.value })}>
+                    <option value="">— pilih —</option>
+                    <option value="Ya">Ya</option>
+                    <option value="Tidak">Tidak</option>
+                    <option value="Lainnya">Lainnya</option>
+                  </select>
+                  {row?.status === 'Ya' && (
+                    <input
+                      inputMode="numeric" min={1} max={7} placeholder="Hari/minggu (1–7)"
+                      value={row?.days ?? ''}
+                      onChange={(e) => updateActivity({ days: e.target.value.replace(/\D/g, '').slice(0, 1) })}
+                    />
+                  )}
+                  {row?.status === 'Lainnya' && (
+                    <input placeholder="Keterangan" value={row?.note ?? ''} onChange={(e) => updateActivity({ note: e.target.value })} />
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+
+        {/*7. Berjalan kaki */}
+        <section className="form-section">
+          <h2>7. Aktivitas Berjalan Kaki</h2>
+          <div className="form-grid">
+            {yesNoLain('walking', 'Suka berjalan kaki ke pasar atau tempat kerja?')}
+            {formData.walking === 'Ya' && numberField('walking_freq', 'Dalam seminggu berapa kali?', 'kali')}
+            {noteField('walking_note', formData.walking === 'Lainnya', 'Keterangan berjalan kaki')}
+          </div>
+        </section>
+
+        {/*8. Olahraga */}
+        <section className="form-section">
+          <h2>8. Aktivitas Olahraga</h2>
+          <div className="form-grid">
+            {yesNoLain('exercise', 'Rutin melakukan olahraga?')}
+            {formData.exercise === 'Ya' && (
+              <div className="wide">
+                <span className="field-title">Jenis olahraga (boleh pilih lebih dari satu)</span>
+                <div className="posyandu-checks">
+                  {[...POSYANDU_EXERCISE_TYPES, 'Lainnya'].map((type) => {
+                    const checked = (formData.exercise_types as string[]).includes(type)
+                    return (
+                      <label key={type} className="checkbox-label">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => set('exercise_types', checked
+                            ? (formData.exercise_types as string[]).filter((t) => t !== type)
+                            : [...(formData.exercise_types as string[]), type])}
+                        />
+                        <span>{type}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {formData.exercise === 'Ya' && numberField('exercise_days', 'Dalam seminggu berapa hari berolahraga?', 'hari')}
+            {noteField('exercise_note', formData.exercise === 'Lainnya', 'Keterangan olahraga')}
+          </div>
+        </section>
+
+        {/*9. Gigi */}
+        <section className="form-section">
+          <h2>9. Pemeriksaan Kesehatan Gigi</h2>
+          <div className="form-grid">
+            {yesNoLain('dental_caries', 'Ada Karies Gigi?')}
+            {formData.dental_caries === 'Ya' && numberField('caries_count', 'Jumlah gigi karies', 'gigi')}
+            {noteField('caries_note', formData.dental_caries === 'Lainnya', 'Keterangan karies gigi')}
+            {yesNoLain('missing_teeth', 'Ada Gigi Hilang atau Dicabut?')}
+            {formData.missing_teeth === 'Ya' && numberField('missing_count', 'Jumlah gigi hilang/dicabut', 'gigi')}
+            {noteField('missing_note', formData.missing_teeth === 'Lainnya', 'Keterangan gigi hilang')}
+            {yesNoLain('loose_teeth', 'Ada Gigi Goyang?')}
+            {formData.loose_teeth === 'Ya' && numberField('loose_count', 'Jumlah gigi goyang', 'gigi')}
+            {noteField('loose_note', formData.loose_teeth === 'Lainnya', 'Keterangan gigi goyang')}
+          </div>
+        </section>
+
+        <div className="form-actions" style={{ marginTop: '16px' }}>
+          <button className="secondary" onClick={() => { setFormOpen(false); setError('') }} type="button">Kembali</button>
+          <button className="primary" disabled={submitting} type="submit">{submitting ? 'Menyimpan…' : 'Simpan Pemeriksaan'}</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  // ==================== DAFTAR / MASTER ====================
+  return <section className="master-page">
+    <div className="page-heading">
+      <div>
+        <p className="eyebrow">POSYANDU</p>
+        <h1>Pendataan & Pemeriksaan Kesehatan Posyandu</h1>
+        <p>Identitas peserta, pemeriksaan kesehatan, dan master nama posyandu (Padasuka &amp; Setiamanah).</p>
+      </div>
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        <button className="secondary" onClick={exportExcel} type="button" disabled={filteredExams.length === 0}>Export Excel</button>
+        <button className="primary" onClick={() => openForm()} type="button">+ Pemeriksaan Baru</button>
+      </div>
+    </div>
+
+    <div className="module-tabs">
+      <button className={tab === 'daftar' ? 'active' : ''} onClick={() => setTab('daftar')} type="button">Daftar Pemeriksaan</button>
+      <button className={tab === 'master' ? 'active' : ''} onClick={() => setTab('master')} type="button">Master Posyandu</button>
+    </div>
+
+    {error && !formOpen && <div className="error-message">{error}</div>}
+
+    {tab === 'daftar' && (
+      <>
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-4 filter-grid--compact">
+            <label>Pencarian
+              <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Cari nama, NIK, posyandu, atau tanggal..." />
+            </label>
+            <label>Wilayah
+              <select value={filterWilayah} onChange={(e) => { setFilterWilayah(e.target.value); setFilterPosyandu('') }}>
+                <option value="">Semua Wilayah</option>
+                {POSYANDU_WILAYAH.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </label>
+            <label>Nama Posyandu
+              <select value={filterPosyandu} onChange={(e) => setFilterPosyandu(e.target.value)} disabled={!filterWilayah}>
+                <option value="">{filterWilayah ? 'Semua Posyandu' : 'Pilih wilayah dulu'}</option>
+                {posyanduList.filter((item) => !filterWilayah || item.wilayah === filterWilayah).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label>Tanggal Awal
+              <input type="date" value={filterStart} onChange={(e) => setFilterStart(e.target.value)} />
+            </label>
+            <label>Tanggal Akhir
+              <input type="date" value={filterEnd} onChange={(e) => setFilterEnd(e.target.value)} min={filterStart || undefined} />
+            </label>
+            <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>
+                Menampilkan {filteredExams.length} dari {exams.length} data
+                {searchQuery.trim() && <span style={{ color: '#b45309', fontWeight: 700 }}> · pencarian mengabaikan rentang tanggal</span>}
+              </span>
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => { setFilterWilayah(''); setFilterPosyandu(''); setFilterStart(defaultFilterStart()); setFilterEnd(defaultFilterEnd()); setSearchQuery('') }}
+              >
+                Reset Filter
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="data-table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th style={{ width: '50px' }}>No</th>
+                <th>Tanggal</th>
+                <th>Nama Peserta</th>
+                <th>NIK</th>
+                <th>Posyandu</th>
+                <th>BB</th>
+                <th>TB</th>
+                <th>Tekanan Darah</th>
+                <th>Gula Darah</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredExams.length === 0 && (
+                <tr><td colSpan={10} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Belum ada data pemeriksaan pada filter ini. Ubah filter/kata kunci atau klik “+ Pemeriksaan Baru”.</td></tr>
+              )}
+              {filteredExams.map((item, index) => {
+                const participant = participantsById.get(item.participant_id)
+                return (
+                  <tr key={item.id}>
+                    <td style={{ textAlign: 'center', fontWeight: 600 }}>{index + 1}</td>
+                    <td>{item.exam_date}</td>
+                    <td style={{ fontWeight: 500 }}>{participant?.full_name || '-'}</td>
+                    <td>{participant?.nik || '-'}</td>
+                    <td>{posyanduName(item.posyandu_id)}<br /><small style={{ color: 'var(--muted)' }}>{item.wilayah}</small></td>
+                    <td>{item.weight_kg ?? '-'}</td>
+                    <td>{item.height_cm ?? '-'}</td>
+                    <td>{item.bp_sistolik && item.bp_diastolik ? `${item.bp_sistolik}/${item.bp_diastolik}` : '-'}</td>
+                    <td>{item.blood_sugar_result ?? '-'}</td>
+                    <td>
+                      <div className="entry-actions">
+                        <button className="text-button btn-edit" onClick={() => openForm(item)} type="button">Edit</button>
+                        <button className="text-button btn-delete" onClick={() => void deleteExam(item)} type="button">Hapus</button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )}
+
+    {tab === 'master' && (
+      <>
+        <div className="module-header" style={{ marginBottom: '16px' }}>
+          <div>
+            <h2>Master Nama Posyandu</h2>
+            <p>Daftar posyandu per wilayah — dipakai sebagai pilihan pada form pemeriksaan.</p>
+          </div>
+          {canManageMaster && <button className="primary" onClick={() => openMasterForm()} type="button">+ Tambah Posyandu</button>}
+        </div>
+
+        {masterFormOpen && (
+          <form className="entry-form compact-form" onSubmit={submitMaster} style={{ marginBottom: '18px' }}>
+            <section className="form-section">
+              <h2>{masterEditing ? 'Edit' : 'Tambah'} Posyandu</h2>
+              <div className="form-grid">
+                <label>Nama Posyandu
+                  <input value={masterName} onChange={(e) => setMasterName(e.target.value)} placeholder="Mis. Posyandu Melati" required />
+                </label>
+                <label>Wilayah
+                  <select value={masterWilayah} onChange={(e) => setMasterWilayah(e.target.value)} required>
+                    <option value="">Pilih wilayah</option>
+                    {POSYANDU_WILAYAH.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="form-actions" style={{ marginTop: '16px' }}>
+                <button className="secondary" onClick={() => { setMasterFormOpen(false); setMasterEditing(null) }} type="button">Kembali</button>
+                <button className="primary" disabled={submitting} type="submit">{submitting ? 'Menyimpan…' : 'Simpan'}</button>
+              </div>
+            </section>
+          </form>
+        )}
+
+        <div className="data-table-container">
+          <table className="data-table">
+            <thead>
+              <tr><th style={{ width: '50px' }}>No</th><th>Nama Posyandu</th><th>Wilayah</th><th>Jumlah Peserta</th>{canManageMaster && <th>Aksi</th>}</tr>
+            </thead>
+            <tbody>
+              {posyanduList.length === 0 && (
+                <tr><td colSpan={canManageMaster ? 5 : 4} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Belum ada posyandu. {canManageMaster && 'Klik “+ Tambah Posyandu” untuk menambahkan.'}</td></tr>
+              )}
+              {posyanduList.map((item, index) => (
+                <tr key={item.id}>
+                  <td style={{ textAlign: 'center', fontWeight: 600 }}>{index + 1}</td>
+                  <td style={{ fontWeight: 500 }}>{item.name}</td>
+                  <td>{item.wilayah}</td>
+                  <td>{participants.filter((p) => p.posyandu_id === item.id).length}</td>
+                  {canManageMaster && (
+                    <td>
+                      <div className="entry-actions">
+                        <button className="text-button btn-edit" onClick={() => openMasterForm(item)} type="button">Edit</button>
+                        <button className="text-button btn-delete" onClick={() => void deleteMaster(item)} type="button">Hapus</button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )}
+  </section>
 }
 
 // ==================== Backup & Restore Data ====================

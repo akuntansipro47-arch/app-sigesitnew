@@ -11,6 +11,7 @@ export const MODULES: ReadonlyArray<{ key: keyof ModuleAccess; label: string; ic
   { key: 'uji_udara', label: 'Uji Udara', icon: '🌬️' },
   { key: 'pangan', label: 'Pangan', icon: '🍱' },
   { key: 'group_tpp', label: 'Group TPP', icon: '📋' },
+  { key: 'posyandu', label: 'Posyandu', icon: '🩺' },
 ]
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -22,7 +23,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
   super_admin: 'Full akses ke semua modul dan fitur tanpa batasan.',
   admin: 'Akses penuh ke modul yang diberikan (select akses).',
-  kader: 'Akses terbatas hanya ke modul Data Entry, data hanya milik sendiri.',
+  kader: 'Akses terbatas ke modul Data Entry (wajib) dan modul tambahan yang diberikan super admin.',
 }
 
 const ROLE_HIERARCHY: readonly UserRole[] = ['kader', 'admin', 'super_admin']
@@ -49,7 +50,13 @@ export function canAccessModule(
 ): boolean {
   if (!profile) return false
   if (profile.role === 'super_admin') return true
-  if (profile.role === 'kader') return module === 'entry'
+  if (profile.role === 'kader') {
+    // Kader selalu memakai Entry Data; modul lain hanya bila super_admin
+    // memberi akses lewat form Pengguna (mis. modul Posyandu).
+    if (module === 'entry') return true
+    if (module === 'posyandu') return profile.moduleAccess.posyandu === true
+    return false
+  }
   return profile.moduleAccess[module] === true
 }
 
@@ -70,6 +77,7 @@ const VIEW_TO_MODULE: Record<string, keyof ModuleAccess> = {
   uji_udara: 'uji_udara',
   pangan: 'pangan',
   group_tpp: 'group_tpp',
+  posyandu: 'posyandu',
 }
 
 export function canAccessView(
@@ -109,6 +117,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         uji_udara: true,
         pangan: true,
         group_tpp: true,
+        posyandu: true,
       }
     case 'admin':
       return {
@@ -120,6 +129,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         uji_udara: false,
         pangan: false,
         group_tpp: false,
+        posyandu: false,
       }
     case 'kader':
       return {
@@ -131,6 +141,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         uji_udara: false,
         pangan: false,
         group_tpp: false,
+        posyandu: false,
       }
   }
 }

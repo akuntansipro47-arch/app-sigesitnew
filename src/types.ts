@@ -1,4 +1,4 @@
-export type View = 'beranda' | 'entry' | 'wilayah' | 'pengguna' | 'profile' | 'lokasi' | 'uji_air' | 'uji_udara' | 'pangan' | 'group_tpp'
+export type View = 'beranda' | 'entry' | 'wilayah' | 'pengguna' | 'profile' | 'lokasi' | 'uji_air' | 'uji_udara' | 'pangan' | 'group_tpp' | 'posyandu'
 export type RegionLevel = 'kelurahan' | 'rw' | 'rt'
 export type UserRole = 'super_admin' | 'admin' | 'kader'
 
@@ -11,6 +11,7 @@ export type ModuleAccess = {
   uji_udara: boolean
   pangan: boolean
   group_tpp: boolean
+  posyandu: boolean
 }
 
 export type UserProfile = {

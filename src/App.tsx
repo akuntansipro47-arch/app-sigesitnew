@@ -7633,6 +7633,19 @@ const POSYANDU_ACTIVITY_ITEMS = [
 
 const POSYANDU_EXERCISE_TYPES = ['Senam Aerobik', 'Sepak Bola', 'Bersepeda', 'Berenang']
 
+/**
+ * Urutkan nama posyandu secara alami (natural sort), bukan abjad biasa:
+ * "Melati 1, Melati 2, Melati 2A, …, Melati 10, Melati 10A" — bukan
+ * "Melati 1, Melati 10, Melati 11, Melati 2".
+ */
+function sortPosyanduNatural(rows: Record<string, any>[]): Record<string, any>[] {
+  return [...rows].sort((a, b) =>
+    String(a?.name ?? '').localeCompare(String(b?.name ?? ''), 'id-ID', {
+      numeric: true,
+      sensitivity: 'base',
+    }))
+}
+
 type PosyanduForm = Record<string, any>
 
 function emptyPosyanduForm(): PosyanduForm {
@@ -7744,7 +7757,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         ),
         fetchAllRows<Record<string, any>>('posyandu_participants', '*', undefined, { column: 'full_name', ascending: true }),
       ])
-      setPosyanduList(posyanduRows)
+      setPosyanduList(sortPosyanduNatural(posyanduRows))
       setExams(examRows)
       setParticipants(participantRows)
     } catch (err) {
@@ -8012,7 +8025,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       }
       setMasterFormOpen(false)
       setMasterEditing(null)
-      setPosyanduList(await fetchAllRows<Record<string, any>>('posyandu', '*', undefined, { column: 'name', ascending: true }))
+      setPosyanduList(sortPosyanduNatural(await fetchAllRows<Record<string, any>>('posyandu', '*', undefined, { column: 'name', ascending: true })))
     } catch (err) {
       const message = err instanceof Error ? err.message : (err as { message?: string })?.message ?? 'kesalahan tidak diketahali'
       setError(message.includes('idx_posyandu_wilayah_name') || message.includes('duplicate')
@@ -8029,7 +8042,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     try {
       const { error: deleteError } = await supabase.from('posyandu').delete().eq('id', item.id)
       if (deleteError) throw deleteError
-      setPosyanduList(await fetchAllRows<Record<string, any>>('posyandu', '*', undefined, { column: 'name', ascending: true }))
+      setPosyanduList(sortPosyanduNatural(await fetchAllRows<Record<string, any>>('posyandu', '*', undefined, { column: 'name', ascending: true })))
     } catch (err) {
       window.alert(`Gagal menghapus: ${err instanceof Error ? err.message : 'koneksi bermasalah'}`)
     }

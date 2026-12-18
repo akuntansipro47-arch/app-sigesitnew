@@ -24,6 +24,15 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-urut-nama-posyandu',
+    date: '2026-12-18',
+    title: 'Urutan nama posyandu kini alami',
+    items: [
+      'Daftar nama posyandu urut secara alami: Melati 1, Melati 2A, Melati 2B, …, Melati 9, Melati 10A — bukan Melati 1, Melati 10, Melati 11.',
+      'Berlaku di tabel Master Posyandu, dropdown pilihan posyandu pada form, dan filter posyandu.',
+    ],
+  },
+  {
     id: '2026-12-18-aktivitas-fisik-pilihan-tunggal',
     date: '2026-12-18',
     title: 'Aktivitas Fisik Harian: pilih salah satu',

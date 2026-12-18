@@ -24,6 +24,15 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-18-format-seksi-aktivitas',
+    date: '2026-12-18',
+    title: 'Format seksi Aktivitas Fisik Harian diseragamkan',
+    items: [
+      'Label seksi 6 mengikuti gaya seksi Aktivitas Olahraga: "Aktivitas sehari-hari apa yang dilakukan?" dan "Apakah melakukan aktivitas tersebut?".',
+      'Label "(pilih salah satu)" dan "Pilihan" yang generik dihapus agar konsisten dengan seksi lain.',
+    ],
+  },
+  {
     id: '2026-12-18-tanggal-lahir-peserta',
     date: '2026-12-18',
     title: 'Field Tanggal Lahir pada data peserta',

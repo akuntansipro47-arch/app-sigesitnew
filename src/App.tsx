@@ -8313,13 +8313,13 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         <section className="form-section">
           <h2>6. Aktivitas Fisik Harian</h2>
           <div className="form-grid">
-            <label>Aktivitas sehari-hari (pilih salah satu)
+            <label>Aktivitas sehari-hari apa yang dilakukan?
               <select value={formData.physical_activity ?? ''} onChange={(e) => set('physical_activity', e.target.value)}>
-                <option value="">— pilih salah satu —</option>
+                <option value="">— pilih —</option>
                 {POSYANDU_ACTIVITY_ITEMS.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
               </select>
             </label>
-            {formData.physical_activity && selectField('physical_activity_status', 'Pilihan', ['Ya', 'Tidak', 'Lainnya'], '— pilih —')}
+            {formData.physical_activity && selectField('physical_activity_status', 'Apakah melakukan aktivitas tersebut?', ['Ya', 'Tidak', 'Lainnya'], '— pilih —')}
             {formData.physical_activity && formData.physical_activity_status === 'Ya' && (
               <label>Dalam seminggu berapa hari melakukan aktivitas tersebut?
                 <input

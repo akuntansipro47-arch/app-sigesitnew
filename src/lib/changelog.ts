@@ -24,6 +24,15 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-22-rename-ckg-posbindu',
+    date: '2026-12-22',
+    title: 'Nama modul diubah menjadi CKG dan POSBINDU',
+    items: [
+      'Modul "Pemeriksaan Posyandu" kini ditampilkan sebagai "CKG dan POSBINDU" (menu, judul halaman, dan pilihan akses pengguna).',
+      'Fungsi, data, dan master posyandu tetap sama — hanya nama tampilan modul yang berubah.',
+    ],
+  },
+  {
     id: '2026-12-19-posyandu-seksi-opsional-kader',
     date: '2026-12-19',
     title: 'Pemeriksaan Posyandu: Seksi 2–9 opsional & akses kader mengikuti wilayah',

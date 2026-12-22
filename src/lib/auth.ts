@@ -11,7 +11,7 @@ export const MODULES: ReadonlyArray<{ key: keyof ModuleAccess; label: string; ic
   { key: 'uji_udara', label: 'Uji Udara', icon: '🌬️' },
   { key: 'pangan', label: 'Pangan', icon: '🍱' },
   { key: 'group_tpp', label: 'Group TPP', icon: '📋' },
-  { key: 'posyandu', label: 'Posyandu', icon: '🩺' },
+  { key: 'posyandu', label: 'CKG dan POSBINDU', icon: '🩺' },
 ]
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -52,7 +52,7 @@ export function canAccessModule(
   if (profile.role === 'super_admin') return true
   if (profile.role === 'kader') {
     // Kader selalu memakai Entry Data; modul lain hanya bila super_admin
-    // memberi akses lewat form Pengguna (mis. modul Posyandu).
+    // memberi akses lewat form Pengguna (mis. modul CKG dan POSBINDU).
     if (module === 'entry') return true
     if (module === 'posyandu') return profile.moduleAccess.posyandu === true
     return false

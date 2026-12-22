@@ -1404,7 +1404,7 @@ function App() {
             {access.uji_air && <button className={view === 'uji_air' ? 'active' : ''} onClick={() => { setView('uji_air'); void reloadWaterTests(); }} type="button"><span>💧</span> Uji Air</button>}
             {access.uji_udara && <button className={view === 'uji_udara' ? 'active' : ''} onClick={() => { setView('uji_udara'); void reloadAirTests(); }} type="button"><span>🌬️</span> Uji Udara</button>}
             {access.pangan && <button className={view === 'pangan' ? 'active' : ''} onClick={() => setView('pangan')} type="button"><span>🍱</span> Hasil Pangan/Makanan</button>}
-            {access.posyandu && <button className={view === 'posyandu' ? 'active' : ''} onClick={() => setView('posyandu')} type="button"><span>🩺</span> Pemeriksaan Posyandu</button>}
+            {access.posyandu && <button className={view === 'posyandu' ? 'active' : ''} onClick={() => setView('posyandu')} type="button"><span>🩺</span> CKG dan POSBINDU</button>}
           </nav>
         </>}
         {showDataMaster && <>
@@ -6878,11 +6878,11 @@ function PenggunaPage({ kelurahan, rw, rt, currentUserId }: { kelurahan: Region[
         <div className="module-access wide">
           <span className="field-title">Akses modul</span>
           {role === 'super_admin' && <p className="access-note">Super Admin mendapat <strong>full akses</strong> ke semua modul dan fitur tanpa batasan.</p>}
-          {role === 'kader' && <p className="access-note">Kader selalu mengakses modul <strong>Entry Data</strong> dan hanya melihat data milik sendiri. Wilayah: <strong>1 kelurahan &amp; 1 RW</strong>, dengan <strong>satu atau lebih RT</strong> dalam RW tersebut. Modul lain (mis. <strong>Posyandu</strong>) dapat diberikan oleh Super Admin di bawah ini.</p>}
+          {role === 'kader' && <p className="access-note">Kader selalu mengakses modul <strong>Entry Data</strong> dan hanya melihat data milik sendiri. Wilayah: <strong>1 kelurahan &amp; 1 RW</strong>, dengan <strong>satu atau lebih RT</strong> dalam RW tersebut. Modul lain (mis. <strong>CKG dan POSBINDU</strong>) dapat diberikan oleh Super Admin di bawah ini.</p>}
           {role === 'kader' && <div className="module-grid" style={{ marginTop: '8px' }}>
             <label className="checkbox-label">
               <input checked={moduleAccess.posyandu} onChange={(e) => setModuleAccess({ ...moduleAccess, posyandu: e.target.checked } as ModuleAccess)} type="checkbox" />
-              <span>🩺 Pemeriksaan Posyandu</span>
+              <span>🩺 CKG dan POSBINDU</span>
             </label>
           </div>}
           {role === 'admin' && <div className="module-grid">
@@ -8753,7 +8753,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     <div className="page-heading">
       <div>
         <p className="eyebrow">POSYANDU</p>
-        <h1>Pendataan & Pemeriksaan Kesehatan Posyandu</h1>
+        <h1>Pendataan & Pemeriksaan Kesehatan CKG dan POSBINDU</h1>
         <p>Identitas peserta, pemeriksaan kesehatan, dan master nama posyandu (Padasuka &amp; Setiamanah).</p>
       </div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>

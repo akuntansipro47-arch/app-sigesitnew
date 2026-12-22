@@ -3636,6 +3636,35 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
     }
   }
 
+  async function openDetail(entry: Entry) {
+    // Muat detail lengkap (termasuk jawaban kuesioner) saat dibuka.
+    if (!supabase) { setViewEntry(entry); return }
+    try {
+      const { data: fcs, error: fcErr } = await supabase
+        .from('family_cards').select('*').eq('entry_id', entry.id).order('kk_sequence')
+      if (fcErr) throw fcErr
+      const cards: FamilyCard[] = ((fcs ?? []) as any[]).map((fc: any) => ({
+        id: fc.id, entryId: fc.entry_id, kkSequence: fc.kk_sequence, kkNumber: fc.kk_number,
+        nikKepalaKeluarga: fc.nik_kepala_keluarga || '', kepalaKeluarga: fc.kepala_keluarga || '',
+        address: fc.address, totalJiwa: fc.total_jiwa, jiwaMenetap: fc.jiwa_menetap, jambanCount: fc.jamban_count,
+      }))
+      const cardIds = cards.map((c) => c.id)
+      let responses: QuestionnaireResponse[] = []
+      if (cardIds.length > 0) {
+        const { data: qrs, error: qrErr } = await supabase
+          .from('questionnaire_responses').select('*').in('family_card_id', cardIds)
+        if (qrErr) throw qrErr
+        responses = ((qrs ?? []) as any[]).map((qr: any) => ({
+          id: qr.id, familyCardId: qr.family_card_id, pillar: qr.pillar, questionCode: qr.question_code, answer: qr.answer,
+        }))
+      }
+      setViewEntry({ ...entry, familyCards: cards.length > 0 ? cards : entry.familyCards, questionnaireResponses: responses })
+    } catch (err) {
+      console.error('Gagal memuat detail entry:', err)
+      setViewEntry(entry)
+    }
+  }
+
   async function openForm(entry?: Entry) {
     setEditing(entry ?? null)
     setError('')
@@ -4385,7 +4414,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
                             ● {rowLogs.length} update
                           </button>
                         )}
-                        <button className="text-button btn-detail" onClick={() => setViewEntry(entry)} type="button">Detail</button>
+                        <button className="text-button btn-detail" onClick={() => void openDetail(entry)} type="button">Detail</button>
                         <button className="text-button btn-edit" onClick={() => openForm(entry)} type="button">Edit</button>
                         <button className="text-button btn-delete" onClick={() => deleteEntry(entry)} type="button">Hapus</button>
                       </div>

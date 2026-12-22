@@ -849,6 +849,8 @@
 .entry-actions .text-button { padding: 6px 12px; border-radius: 6px; transition: all 0.2s ease; }
 .entry-actions .text-button:hover { background: #f1f5f9; }
 /* Highlight seragam: Edit = teal, Hapus = merah */
+.entry-actions .text-button.btn-detail { background: #e0e7ff; color: #3730a3; }
+.entry-actions .text-button.btn-detail:hover { background: #c7d2fe; }
 .entry-actions .text-button.btn-edit { background: #ccfbf1; color: #0f766e; }
 .entry-actions .text-button.btn-edit:hover { background: #99f6e4; }
 .entry-actions .text-button.btn-delete { background: #fee2e2; color: #b91c1c; }

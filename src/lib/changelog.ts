@@ -24,6 +24,15 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-entry-detail-lokasi-default-kosong',
+    date: '2026-12-23',
+    title: 'Detail Entry Data & lokasi uji default kosong',
+    items: [
+      'Tabel Entry Data: tombol "Detail" (view only) untuk melihat data entry lengkap per KK (identitas + jawaban kuesioner) tanpa mengubah data.',
+      'Modul Uji Air & Uji Udara: field Lokasi pengujian kini default kosong (tidak otomatis terpilih) saat tambah data baru.',
+    ],
+  },
+  {
     id: '2026-12-23-ckg-posbindu-akses-kader',
     date: '2026-12-23',
     title: 'Akses Kader untuk CKG dan POSBINDU (wilayah sendiri)',

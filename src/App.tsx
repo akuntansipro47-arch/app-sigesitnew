@@ -2818,6 +2818,8 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
   // Riwayat update per baris: sumber indikator warna & panel detail perubahan.
   const [entryUpdateLogs, setEntryUpdateLogs] = useState<Record<string, EntryUpdateLog[]>>({})
   const [updateLogEntry, setUpdateLogEntry] = useState<Entry | null>(null)
+  // View-only detail data (tanpa edit).
+  const [viewEntry, setViewEntry] = useState<Entry | null>(null)
   // Pagination tabel hasil: 1.000 baris per halaman.
   const [tablePage, setTablePage] = useState(1)
   // Hapus massal (multi-select baris) — hanya untuk level super_admin.
@@ -4368,6 +4370,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
                             ● {rowLogs.length} update
                           </button>
                         )}
+                        <button className="text-button btn-detail" onClick={() => setViewEntry(entry)} type="button">Detail</button>
                         <button className="text-button btn-edit" onClick={() => openForm(entry)} type="button">Edit</button>
                         <button className="text-button btn-delete" onClick={() => deleteEntry(entry)} type="button">Hapus</button>
                       </div>
@@ -4403,6 +4406,82 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
         </div>
       </>
     )}
+      {viewEntry && (() => {
+        const kelName = kelurahan.find(k => k.id === viewEntry.kelurahanId)?.name || '-'
+        const rwName = viewEntry.rwId ? rw.find(r => r.id === viewEntry.rwId)?.name : undefined
+        const rtName = viewEntry.rtId ? rt.find(r => r.id === viewEntry.rtId)?.name : undefined
+        const pillarLabel = (pillar: string) => ({
+          jamban: 'Jamban',
+          sampah: 'Sampah',
+          air_limbah: 'Air Limbah',
+          sampah_rumah_tangga: 'Sampah Rumah Tangga',
+          jentik: 'Jentik',
+          pjk: 'Perilaku Hidup Bersih & Sehat (PJK)',
+        } as Record<string, string>)[pillar] || pillar.replace(/_/g, ' ')
+        return (
+        <div className="modal-overlay" onClick={() => setViewEntry(null)} role="presentation">
+          <div
+            className="modal-content"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            style={{ maxWidth: '860px', width: '96%', margin: '40px auto', background: 'var(--paper)', borderRadius: '14px', padding: '22px 24px', maxHeight: '86vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'flex-start', marginBottom: '14px' }}>
+              <div>
+                <p className="eyebrow" style={{ margin: 0 }}>DETAIL DATA (VIEW ONLY)</p>
+                <h3 style={{ margin: '4px 0 4px' }}>Entry #{viewEntry.entryNumber || '-'} — {viewEntry.entryDate}</h3>
+                <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
+                  Penginput: <strong>{officerName(viewEntry.officerId)}</strong> · Lokasi: {kelName}{rwName ? ` / RW ${rwName}` : ''}{rtName ? ` / RT ${rtName}` : ''}
+                </p>
+              </div>
+              <button className="secondary" onClick={() => setViewEntry(null)} type="button">Tutup</button>
+            </div>
+
+            {viewEntry.familyCards.map((fc, idx) => {
+              const responses = viewEntry.questionnaireResponses.filter(r => r.familyCardId === fc.id)
+              const byPillar = responses.reduce<Record<string, QuestionnaireResponse[]>>((acc, r) => {
+                (acc[r.pillar] = acc[r.pillar] || []).push(r)
+                return acc
+              }, {})
+              const pillarKeys = Object.keys(byPillar)
+              return (
+                <div key={fc.id || idx} style={{ border: '1px solid var(--line)', borderRadius: '10px', padding: '14px', marginBottom: '12px', background: '#fff' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+                    <strong>KK {idx + 1}: {fc.kkNumber || '-'}</strong>
+                    <span style={{ fontSize: '12px', color: 'var(--muted)' }}>{fc.totalJiwa || 0} jiwa · {fc.jiwaMenetap || 0} menetap · {fc.jambanCount || 0} jamban</span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px 14px', fontSize: '13px', marginBottom: pillarKeys.length ? '12px' : 0 }}>
+                    <div><span style={{ color: 'var(--muted)' }}>Kepala Keluarga</span><div style={{ fontWeight: 600 }}>{fc.kepalaKeluarga || '-'}</div></div>
+                    <div><span style={{ color: 'var(--muted)' }}>NIK Kepala Keluarga</span><div style={{ fontWeight: 600 }}>{fc.nikKepalaKeluarga || '-'}</div></div>
+                    <div style={{ gridColumn: '1 / -1' }}><span style={{ color: 'var(--muted)' }}>Alamat</span><div>{fc.address || '-'}</div></div>
+                  </div>
+                  {pillarKeys.length > 0 && (
+                    <div style={{ display: 'grid', gap: '10px' }}>
+                      {pillarKeys.map(pillar => (
+                        <div key={pillar}>
+                          <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '.3px' }}>{pillarLabel(pillar)}</div>
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '4px 12px' }}>
+                            {byPillar[pillar].map(r => (
+                              <div key={r.id || r.questionCode} style={{ fontSize: '12px', display: 'flex', justifyContent: 'space-between', gap: '8px', padding: '4px 0', borderBottom: '1px dashed #edf2f7' }}>
+                                <span style={{ color: 'var(--text)' }}>{r.questionCode}</span>
+                                <span style={{ fontWeight: 700, color: r.answer ? '#15803d' : '#b91c1c' }}>{r.answer ? 'Ya' : 'Tidak'}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {pillarKeys.length === 0 && <p style={{ margin: 0, fontSize: '12px', color: 'var(--muted)' }}>Tidak ada data kuesioner untuk KK ini.</p>}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+        )
+      })()}
+
       {updateLogEntry && (
         <div className="modal-overlay" onClick={() => setUpdateLogEntry(null)} role="presentation">
           <div
@@ -5129,7 +5208,6 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
   const setTests = setWaterTests
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
-  const [locationTouched, setLocationTouched] = useState(false)
   // State untuk filter lokasi
   const [filterKelurahanId, setFilterKelurahanId] = useState('')
   const [filterStart, setFilterStart] = useState(defaultFilterStart)
@@ -5281,14 +5359,6 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
     })
   }
 
-  function getDefaultLocationId() {
-    if (locations.length === 0) return ''
-    const preferred = profile?.kelurahanId
-      ? locations.find((l) => l.kelurahanId === profile.kelurahanId)
-      : undefined
-    return (preferred ?? locations[0]).id
-  }
-
   async function loadTests() {
     if (!supabase || !profile) {
       console.error('Supabase or profile not available for water quality tests')
@@ -5363,7 +5433,7 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
       })
     } else {
       setFormData({
-        locationId: getDefaultLocationId(),
+        locationId: '',
         testDate: new Date().toISOString().split('T')[0],
         waterTemperatureValue: '',
         waterTemperatureUnit: 'C',
@@ -5388,19 +5458,7 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
       })
     }
     setFormOpen(true)
-    setLocationTouched(false)
   }
-
-  // Pastikan `lokasi` auto-terisi saat daftar lokasi selesai ter-load (tanpa refresh manual).
-  useEffect(() => {
-    if (!formOpen) return
-    if (editing) return
-    if (locationTouched) return
-    if (formData.locationId) return
-    const defaultId = getDefaultLocationId()
-    if (!defaultId) return
-    setFormData((prev) => ({ ...prev, locationId: defaultId }))
-  }, [formOpen, editing, formData.locationId, locations, profile?.kelurahanId])
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -5558,7 +5616,7 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
         <h2>Informasi Uji</h2>
         <div className="form-grid">
           <label>Lokasi
-<LocationSearchSelect inputId="location-list-air" locations={locations} value={formData.locationId} onChange={(id) => { setLocationTouched(true); setFormData({ ...formData, locationId: id }) }} />
+<LocationSearchSelect inputId="location-list-air" locations={locations} value={formData.locationId} onChange={(id) => { setFormData({ ...formData, locationId: id }) }} />
             <small style={{ display: 'block', marginTop: '6px', color: 'var(--muted)' }}>
               Kelurahan: {getLocationInfo(formData.locationId).kelurahanName}
             </small>
@@ -5778,7 +5836,6 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
   const setTests = setAirTests
   const [loading, setLoading] = useState(true)
   const [formOpen, setFormOpen] = useState(false)
-  const [locationTouched, setLocationTouched] = useState(false)
   const [editing, setEditing] = useState<AirQualityTest | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -5874,14 +5931,6 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
     })
   }
 
-  function getDefaultLocationId() {
-    if (locations.length === 0) return ''
-    const preferred = profile?.kelurahanId
-      ? locations.find((l) => l.kelurahanId === profile.kelurahanId)
-      : undefined
-    return (preferred ?? locations[0]).id
-  }
-
   async function loadTests() {
     if (!supabase || !profile) {
       console.error('Supabase or profile not available for air quality tests')
@@ -5958,7 +6007,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
       })
     } else {
       setFormData({
-        locationId: getDefaultLocationId(),
+        locationId: '',
         testDate: new Date().toISOString().split('T')[0],
         temperature1: '', temperature2: '', temperature3: '',
         temperatureUnit: 'C',
@@ -5972,19 +6021,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
       })
     }
     setFormOpen(true)
-    setLocationTouched(false)
   }
-
-  // Pastikan `lokasi` auto-terisi saat daftar lokasi selesai ter-load (tanpa refresh manual).
-  useEffect(() => {
-    if (!formOpen) return
-    if (editing) return
-    if (locationTouched) return
-    if (formData.locationId) return
-    const defaultId = getDefaultLocationId()
-    if (!defaultId) return
-    setFormData((prev) => ({ ...prev, locationId: defaultId }))
-  }, [formOpen, editing, formData.locationId, locations, profile?.kelurahanId])
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -6129,7 +6166,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
         <h2>Informasi Uji</h2>
         <div className="form-grid">
           <label>Lokasi
-<LocationSearchSelect inputId="location-list-udara" locations={locations} value={formData.locationId} onChange={(id) => { setLocationTouched(true); setFormData({ ...formData, locationId: id }) }} />
+<LocationSearchSelect inputId="location-list-udara" locations={locations} value={formData.locationId} onChange={(id) => { setFormData({ ...formData, locationId: id }) }} />
             <small style={{ display: 'block', marginTop: '6px', color: 'var(--muted)' }}>
               Kelurahan: {getLocationInfo(formData.locationId).kelurahanName}
             </small>

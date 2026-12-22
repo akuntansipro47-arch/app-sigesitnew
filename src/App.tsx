@@ -4506,12 +4506,15 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
                         <div key={pillar}>
                           <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent)', marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '.3px' }}>{pillarLabel(pillar)}</div>
                           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '4px 12px' }}>
-                            {byPillar[pillar].map(r => (
+                            {byPillar[pillar].map(r => {
+                              const qText = (questionnaireData[pillar] || []).find(q => q.code === r.questionCode)?.text || r.questionCode
+                              return (
                               <div key={r.id || r.questionCode} style={{ fontSize: '12px', display: 'flex', justifyContent: 'space-between', gap: '8px', padding: '4px 0', borderBottom: '1px dashed #edf2f7' }}>
-                                <span style={{ color: 'var(--text)' }}>{r.questionCode}</span>
-                                <span style={{ fontWeight: 700, color: r.answer ? '#15803d' : '#b91c1c' }}>{r.answer ? 'Ya' : 'Tidak'}</span>
+                                <span style={{ color: 'var(--text)' }}>{qText}</span>
+                                <span style={{ fontWeight: 700, color: r.answer ? '#15803d' : '#b91c1c', flex: '0 0 auto' }}>{r.answer ? 'Ya' : 'Tidak'}</span>
                               </div>
-                            ))}
+                              )
+                            })}
                           </div>
                         </div>
                       ))}

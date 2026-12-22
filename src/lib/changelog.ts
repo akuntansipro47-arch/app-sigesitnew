@@ -24,6 +24,15 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-posyandu-no-telp',
+    date: '2026-12-23',
+    title: 'Kolom No. Telp/HP di CKG dan POSBINDU',
+    items: [
+      'Form Data Identitas dan Lokasi (CKG dan POSBINDU): ditambah kolom No. Telp/HP sebelum Alamat, dalam satu baris yang sama.',
+      'Nomor telepon disimpan pada data peserta dan ikut terisi saat memilih peserta yang sudah terdaftar.',
+    ],
+  },
+  {
     id: '2026-12-23-entry-detail-lokasi-default-kosong',
     date: '2026-12-23',
     title: 'Detail Entry Data & lokasi uji default kosong',

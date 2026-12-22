@@ -531,12 +531,14 @@
 .posyandu-span-2 { grid-column: span 2; }
 .posyandu-span-3 { grid-column: span 3; }
 .posyandu-span-5 { grid-column: span 5; }
+.posyandu-span-9 { grid-column: span 9; }
 .posyandu-span-12 { grid-column: 1 / -1; }
 @media (max-width: 820px) {
   .posyandu-identity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .posyandu-span-2,
   .posyandu-span-3,
-  .posyandu-span-5 { grid-column: span 1; }
+  .posyandu-span-5,
+  .posyandu-span-9 { grid-column: span 1; }
   .posyandu-span-12 { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
@@ -544,6 +546,7 @@
   .posyandu-span-2,
   .posyandu-span-3,
   .posyandu-span-5,
+  .posyandu-span-9,
   .posyandu-span-12 { grid-column: 1 / -1; }
 }
 

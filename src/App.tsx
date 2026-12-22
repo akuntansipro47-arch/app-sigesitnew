@@ -7631,7 +7631,7 @@ function GroupTppPage() {
 // ==================== Modul Pendataan & Pemeriksaan Kesehatan Posyandu ====================
 const POSYANDU_WILAYAH = ['Padasuka', 'Setiamanah']
 
-const POSYANDU_PARTICIPANT_COLUMNS = ['nik', 'full_name', 'birth_date', 'address', 'kelurahan_id', 'rw_id', 'rt_id', 'posyandu_id'] as const
+const POSYANDU_PARTICIPANT_COLUMNS = ['nik', 'full_name', 'birth_date', 'phone', 'address', 'kelurahan_id', 'rw_id', 'rt_id', 'posyandu_id'] as const
 
 const POSYANDU_EXAM_COLUMNS = [
   'participant_id', 'exam_date', 'wilayah', 'posyandu_id', 'kelurahan_id', 'rw_id', 'rt_id', 'address',
@@ -7706,6 +7706,7 @@ function emptyPosyanduForm(): PosyanduForm {
   form.nik = ''
   form.full_name = ''
   form.birth_date = ''
+  form.phone = ''
   form.participant_id = ''
   return form
 }
@@ -8008,6 +8009,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       nik: item.nik ?? '',
       full_name: item.full_name ?? '',
       birth_date: item.birth_date ?? '',
+      phone: item.phone ?? '',
       address: item.address ?? '',
       kelurahan_id: isKader && profile?.kelurahanId ? profile.kelurahanId : (item.kelurahan_id ?? ''),
       rw_id: isKader && profile?.rwId ? profile.rwId : (item.rw_id ?? ''),
@@ -8073,6 +8075,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       nik: participant?.nik ?? '',
       full_name: participant?.full_name ?? '',
       birth_date: participant?.birth_date ?? '',
+      phone: participant?.phone ?? '',
       physical_activity_codes: posyanduActivityCodes(savedActivity),
       physical_activity_status: savedActivity?.status ?? '',
       physical_activity_days: savedActivity?.days ?? '',
@@ -8245,6 +8248,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       nik: participant?.nik ?? '',
       full_name: participant?.full_name ?? '',
       birth_date: participant?.birth_date ?? '',
+      phone: participant?.phone ?? '',
       physical_activity_codes: posyanduActivityCodes(savedActivity),
       physical_activity_status: savedActivity?.status ?? '',
       physical_activity_days: savedActivity?.days ?? '',
@@ -8603,7 +8607,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
               />
             </label>
             {textField('birth_date', 'Tanggal Lahir', { type: 'date', className: 'posyandu-span-2' })}
-            {textField('address', 'Alamat Lengkap', { placeholder: 'Alamat rumah peserta', className: 'posyandu-span-12' })}
+            {textField('phone', 'No. Telp/HP', { inputMode: 'tel', placeholder: '08xxxxxxxxxx', className: 'posyandu-span-3' })}
+            {textField('address', 'Alamat Lengkap', { placeholder: 'Alamat rumah peserta', className: 'posyandu-span-9' })}
           </div>
         </section>
 

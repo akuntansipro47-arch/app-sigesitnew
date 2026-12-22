@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-entry-kader-wilayah-lock',
+    date: '2026-12-23',
+    title: 'Entry Data kader: kunci wilayah & akses data wilayah terkait',
+    items: [
+      'Modul Entry Data (level Kader): Kelurahan/RW dikunci sesuai pemetaan akun, RT dibatasi ke RT yang dipetakan (seperti CKG dan POSBINDU).',
+      'Kader dapat melihat data Entry Data yang berelasi dengan wilayah/RW/RT pemetaannya, termasuk data yang diinput Admin/Super Admin pada wilayah tersebut.',
+      'Kebijakan akses database (RLS) diperbarui agar akses kader Entry Data mengikuti pemetaan wilayah/RW/RT.',
+    ],
+  },
+  {
     id: '2026-12-23-posyandu-no-telp',
     date: '2026-12-23',
     title: 'Kolom No. Telp/HP di CKG dan POSBINDU',

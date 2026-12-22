@@ -2885,8 +2885,14 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
   // agar bebas memilih wilayah apapun.
   useEffect(() => {
     if (profile?.role !== 'kader') return
-    if (profile?.kelurahanId) setSelectedKelurahanId((prev) => prev || profile.kelurahanId || '')
-    if (profile?.rwId) setSelectedRwId((prev) => prev || profile.rwId || '')
+    if (profile?.kelurahanId) {
+      setSelectedKelurahanId((prev) => prev || profile.kelurahanId || '')
+      setFilterKelurahanId((prev) => prev || profile.kelurahanId || '')
+    }
+    if (profile?.rwId) {
+      setSelectedRwId((prev) => prev || profile.rwId || '')
+      setFilterRwId((prev) => prev || profile.rwId || '')
+    }
     const defaultRt = profile?.rtIds?.[0] || profile?.rtId || ''
     if (defaultRt) setSelectedRtId((prev) => prev || defaultRt)
   }, [profile?.role, profile?.kelurahanId, profile?.rwId, profile?.rtIds?.join(','), profile?.rtId])
@@ -2939,7 +2945,15 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
       const client = supabase
       const buildPage = (from: number, to: number, withCount: boolean) => {
         let query = client.from('entries').select('*', withCount ? { count: 'exact' } : undefined)
-        if (profile.role === 'kader') query = query.eq('officer_id', profile.id)
+        if (profile.role === 'kader') {
+          // Kader melihat data berdasarkan wilayah/RW/RT yang dipetakan (termasuk
+          // data yang diinput admin/super_admin pada wilayah terkait).
+          if (profile.kelurahanId) query = query.eq('kelurahan_id', profile.kelurahanId)
+          if (profile.rwId) query = query.eq('rw_id', profile.rwId)
+          const kaderRtIds = profile.rtIds?.length ? profile.rtIds : profile.rtId ? [profile.rtId] : []
+          if (kaderRtIds.length === 1) query = query.eq('rt_id', kaderRtIds[0])
+          else if (kaderRtIds.length > 1) query = query.in('rt_id', kaderRtIds)
+        }
         return query
           .order('entry_date', { ascending: false })
           .order('entry_number', { ascending: false })
@@ -3989,13 +4003,13 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
           </label>
           <label>Nama Petugas<input value={profile?.fullName || ''} disabled /></label>
           <label>Kelurahan
-            <select value={selectedKelurahanId} onChange={(e) => setSelectedKelurahanId(e.target.value)} required>
+            <select value={selectedKelurahanId} onChange={(e) => { setSelectedKelurahanId(e.target.value); setSelectedRwId(''); setSelectedRtId('') }} required disabled={scopeByProfile && !!profile?.kelurahanId}>
               <option value="">Pilih kelurahan</option>
               {userKelurahan.length === 0 ? <option value="" disabled>Tidak ada data kelurahan</option> : userKelurahan.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
             </select>
           </label>
           <label>RW
-            <select value={selectedRwId} onChange={(e) => setSelectedRwId(e.target.value)} disabled={!selectedKelurahanId} required>
+            <select value={selectedRwId} onChange={(e) => { setSelectedRwId(e.target.value); setSelectedRtId('') }} disabled={!selectedKelurahanId || (scopeByProfile && !!profile?.rwId)} required>
               <option value="">{selectedKelurahanId ? 'Pilih RW' : 'Pilih kelurahan terlebih dahulu'}</option>
               {userRw.filter(r => !selectedKelurahanId || r.kelurahanId === selectedKelurahanId).map(r => <option key={r.id} value={r.id}>RW {r.name}</option>)}
             </select>
@@ -4145,8 +4159,9 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
               <select
                 value={filterKelurahanId}
                 onChange={(e) => { setFilterKelurahanId(e.target.value); setFilterRwId(''); setFilterRtId('') }}
+                disabled={scopeByProfile && !!profile?.kelurahanId}
               >
-                <option value="">Semua Kelurahan</option>
+                <option value="">{scopeByProfile && profile?.kelurahanId ? 'Kelurahan' : 'Semua Kelurahan'}</option>
                 {userKelurahan.map(k => <option key={k.id} value={k.id}>{k.name}</option>)}
               </select>
             </label>
@@ -4154,7 +4169,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
               <select
                 value={filterRwId}
                 onChange={(e) => { setFilterRwId(e.target.value); setFilterRtId('') }}
-                disabled={!filterKelurahanId}
+                disabled={!filterKelurahanId || (scopeByProfile && !!profile?.rwId)}
               >
                 <option value="">{filterKelurahanId ? 'Semua RW' : 'Pilih kelurahan terlebih dahulu'}</option>
                 {filterRwOptions.map(r => <option key={r.id} value={r.id}>RW {r.name}</option>)}
@@ -4186,8 +4201,8 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
                 type="button"
                 onClick={() => {
                   setSearchKeyword('')
-                  setFilterKelurahanId('')
-                  setFilterRwId('')
+                  setFilterKelurahanId(scopeByProfile ? (profile?.kelurahanId ?? '') : '')
+                  setFilterRwId(scopeByProfile ? (profile?.rwId ?? '') : '')
                   setFilterRtId('')
                   setFilterStart(defaultFilterStart())
                   setFilterEnd(defaultFilterEnd())

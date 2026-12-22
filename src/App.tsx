@@ -6615,7 +6615,7 @@ function PenggunaPage({ kelurahan, rw, rt, currentUserId }: { kelurahan: Region[
   // admin = the modules toggled in the form (pengguna is never grantable to admin).
   function resolveModuleAccess(nextRole: UserRole, current: ModuleAccess): ModuleAccess {
     if (nextRole === 'super_admin') return getDefaultModuleAccess('super_admin')
-    if (nextRole === 'kader') return { ...getDefaultModuleAccess('kader'), posyandu: current.posyandu === true }
+    if (nextRole === 'kader') return getDefaultModuleAccess('kader')
     return { ...current, pengguna: false }
   }
 
@@ -6824,7 +6824,7 @@ function PenggunaPage({ kelurahan, rw, rt, currentUserId }: { kelurahan: Region[
   const roleHints: Record<UserRole, string> = {
     super_admin: 'Full akses semua modul',
     admin: 'Akses dipilih per modul',
-    kader: 'Hanya modul Entry Data',
+    kader: 'Entry Data + CKG dan POSBINDU (wilayah sendiri)',
   }
   const adminModules = MODULES.filter((m) => m.key !== 'pengguna')
 
@@ -6878,13 +6878,7 @@ function PenggunaPage({ kelurahan, rw, rt, currentUserId }: { kelurahan: Region[
         <div className="module-access wide">
           <span className="field-title">Akses modul</span>
           {role === 'super_admin' && <p className="access-note">Super Admin mendapat <strong>full akses</strong> ke semua modul dan fitur tanpa batasan.</p>}
-          {role === 'kader' && <p className="access-note">Kader selalu mengakses modul <strong>Entry Data</strong> dan hanya melihat data milik sendiri. Wilayah: <strong>1 kelurahan &amp; 1 RW</strong>, dengan <strong>satu atau lebih RT</strong> dalam RW tersebut. Modul lain (mis. <strong>CKG dan POSBINDU</strong>) dapat diberikan oleh Super Admin di bawah ini.</p>}
-          {role === 'kader' && <div className="module-grid" style={{ marginTop: '8px' }}>
-            <label className="checkbox-label">
-              <input checked={moduleAccess.posyandu} onChange={(e) => setModuleAccess({ ...moduleAccess, posyandu: e.target.checked } as ModuleAccess)} type="checkbox" />
-              <span>🩺 CKG dan POSBINDU</span>
-            </label>
-          </div>}
+          {role === 'kader' && <p className="access-note">Kader selalu mengakses modul <strong>Entry Data</strong> dan <strong>CKG dan POSBINDU</strong>, dan hanya melihat data milik sendiri. Wilayah: <strong>1 kelurahan &amp; 1 RW</strong>, dengan <strong>satu atau lebih RT</strong> dalam RW tersebut (seperti Entry Data).</p>}
           {role === 'admin' && <div className="module-grid">
             {adminModules.map((m) => (
               <label className="checkbox-label" key={m.key}>

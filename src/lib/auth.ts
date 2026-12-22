@@ -51,10 +51,10 @@ export function canAccessModule(
   if (!profile) return false
   if (profile.role === 'super_admin') return true
   if (profile.role === 'kader') {
-    // Kader selalu memakai Entry Data; modul lain hanya bila super_admin
-    // memberi akses lewat form Pengguna (mis. modul CKG dan POSBINDU).
+    // Kader dapat mengakses Entry Data dan CKG dan POSBINDU (seperti Entry Data:
+    // dibatasi ke wilayah & data sendiri). Modul lain tidak untuk kader.
     if (module === 'entry') return true
-    if (module === 'posyandu') return profile.moduleAccess.posyandu === true
+    if (module === 'posyandu') return true
     return false
   }
   return profile.moduleAccess[module] === true
@@ -141,7 +141,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         uji_udara: false,
         pangan: false,
         group_tpp: false,
-        posyandu: false,
+        posyandu: true,
       }
   }
 }

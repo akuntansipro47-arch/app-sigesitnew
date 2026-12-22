@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-ckg-posbindu-akses-kader',
+    date: '2026-12-23',
+    title: 'Akses Kader untuk CKG dan POSBINDU (wilayah sendiri)',
+    items: [
+      'Role Kader kini dapat mengakses modul CKG dan POSBINDU secara default (seperti Entry Data).',
+      'Data CKG dan POSBINDU kader dibatasi ke wilayah sendiri (kelurahan/RW terkunci, RT sesuai akun) dan setiap kader hanya melihat data pemeriksaan miliknya sendiri.',
+      'Kebijakan akses database (RLS) diperketat agar data pemeriksaan kader tidak bisa dilihat kader lain.',
+    ],
+  },
+  {
     id: '2026-12-22-rename-ckg-posbindu',
     date: '2026-12-22',
     title: 'Nama modul diubah menjadi CKG dan POSBINDU',

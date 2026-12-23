@@ -7678,16 +7678,38 @@ function GroupTppPage() {
 // ==================== Modul Pendataan & Pemeriksaan Kesehatan Posyandu ====================
 const POSYANDU_WILAYAH = ['Padasuka', 'Setiamanah']
 
-const POSYANDU_PARTICIPANT_COLUMNS = ['nik', 'full_name', 'birth_date', 'phone', 'address', 'kelurahan_id', 'rw_id', 'rt_id', 'posyandu_id'] as const
+const POSYANDU_PARTICIPANT_COLUMNS = ['nik', 'full_name', 'birth_date', 'phone', 'address', 'gender', 'education_level', 'occupation', 'blood_type', 'kelurahan_id', 'rw_id', 'rt_id', 'posyandu_id'] as const
+
+// Pilihan dropdown form CKG dan POSBINDU (single-select, nilai awal kosong).
+const POSYANDU_PATIENT_TARGET_OPTIONS = ['Baru', 'Lama'] as const
+const POSYANDU_GENDER_OPTIONS = ['Laki-Laki', 'Perempuan'] as const
+const POSYANDU_EDUCATION_OPTIONS = ['SD/Sederajat', 'SMP/Sederajat', 'SMA/SMK/Sederajat', 'D1', 'D3', 'D4', 'S1', 'S2', 'S3', '> S3'] as const
+const POSYANDU_OCCUPATION_OPTIONS = ['Belum Bekerja', 'Buruh', 'Dokter/Bidan', 'Dosen/Guru', 'Ibu Rumah Tangga', 'Karyawan/Pegawai', 'Pedagang/Wiraswasta', 'Pelajar', 'Pengemudi', 'Pensiunan', 'PNS', 'TNI/POLRI', 'BUMN', 'Lainnya'] as const
+const POSYANDU_BLOOD_TYPE_OPTIONS = ['A', 'B', 'O', 'AB'] as const
+const POSYANDU_PTM_HISTORY_OPTIONS = ['Benjolan Abnormal Pada Payudara', 'Kolesterol Tinggi', 'Asma', 'Diabetes', 'Kanker', 'Jantung', 'Stroke'] as const
+const POSYANDU_GLASSES_TYPE_OPTIONS = ['Plus', 'Minus', 'Silindris', 'Progresif', 'Minus + Silindris'] as const
+const POSYANDU_ELDERLY_SCREENING_OPTIONS = ['DBN', 'Rujuk', 'Tidak Dilakukan Pemeriksaan'] as const
+const POSYANDU_INDEPENDENCE_LABELS: Record<string, string> = {
+  A: 'A - Mandiri',
+  B: 'B - Ketergantungan',
+  C: 'C - Ketergantungan Total',
+  D: 'D - Bukan Lansia (< 60 Tahun)',
+}
 
 const POSYANDU_EXAM_COLUMNS = [
   'participant_id', 'exam_date', 'wilayah', 'posyandu_id', 'kelurahan_id', 'rw_id', 'rt_id', 'address',
+  'patient_target', 'age_years', 'age_months', 'age_days',
   'weight_kg', 'height_cm', 'waist_cm', 'arm_cm', 'bp_sistolik', 'bp_diastolik',
   'blood_sugar_type', 'blood_sugar_note', 'blood_sugar_result', 'cholesterol', 'uric_acid',
   'marital_status', 'is_pregnant', 'pregnancy_plan', 'kb_usage', 'kb_note',
   'smoking_status', 'cigarettes_per_day', 'cigarette_type', 'household_smoker', 'smoking_location',
   'cough_history', 'high_cholesterol', 'leprosy', 'leprosy_note', 'skin_disease', 'skin_disease_note',
   'new_tb', 'new_tb_note',
+  'ptm_family_history', 'ptm_self_history',
+  'excess_sugar', 'excess_salt', 'excess_fat', 'low_fruit_veg', 'alcohol_consumption',
+  'uses_glasses', 'glasses_type', 'glasses_power',
+  'hearing_left', 'hearing_right', 'education_given',
+  'independence_level', 'elderly_screening_result',
   'physical_activities', 'walking', 'walking_freq', 'walking_note',
   'exercise', 'exercise_types', 'exercise_days', 'exercise_note',
   'dental_caries', 'caries_count', 'caries_note', 'missing_teeth', 'missing_count', 'missing_note',
@@ -7700,6 +7722,7 @@ const POSYANDU_NUMERIC_COLUMNS = [
   'weight_kg', 'height_cm', 'waist_cm', 'arm_cm', 'bp_sistolik', 'bp_diastolik', 'blood_sugar_result',
   'cholesterol', 'uric_acid', 'cigarettes_per_day', 'walking_freq', 'exercise_days',
   'caries_count', 'missing_count', 'loose_count',
+  'age_years', 'age_months', 'age_days', 'glasses_power',
 ] as const
 
 const POSYANDU_ACTIVITY_ITEMS = [
@@ -7723,6 +7746,9 @@ const POSYANDU_FORM_SECTIONS = [
   { id: 'jalan-kaki', number: 7, label: 'Jalan Kaki' },
   { id: 'olahraga', number: 8, label: 'Olahraga' },
   { id: 'gigi', number: 9, label: 'Gigi' },
+  { id: 'pola-hidup', number: 10, label: 'Pola Hidup' },
+  { id: 'penglihatan', number: 11, label: 'Penglihatan' },
+  { id: 'lansia', number: 12, label: 'Lansia' },
 ] as const
 
 /**
@@ -7754,6 +7780,10 @@ function emptyPosyanduForm(): PosyanduForm {
   form.full_name = ''
   form.birth_date = ''
   form.phone = ''
+  form.gender = ''
+  form.education_level = ''
+  form.occupation = ''
+  form.blood_type = ''
   form.participant_id = ''
   return form
 }
@@ -7773,6 +7803,31 @@ function posyanduNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null
 }
 
+// Umur kalender akurat (tahun/bulan/hari) dari tanggal lahir ke tanggal acuan.
+// Mengembalikan null bila tanggal tidak valid atau lahir setelah acuan.
+function posyanduAgeParts(birthDate: string, refDate: string): { years: number; months: number; days: number } | null {
+  const birthMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(birthDate ?? '').trim())
+  const refMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(refDate ?? '').trim())
+  if (!birthMatch || !refMatch) return null
+  let years = Number(refMatch[1]) - Number(birthMatch[1])
+  let months = Number(refMatch[2]) - Number(birthMatch[2])
+  let days = Number(refMatch[3]) - Number(birthMatch[3])
+  if (days < 0) {
+    months -= 1
+    const prevMonth = Number(refMatch[2]) === 1 ? 12 : Number(refMatch[2]) - 1
+    const prevYear = Number(refMatch[2]) === 1 ? Number(refMatch[1]) - 1 : Number(refMatch[1])
+    days += new Date(Date.UTC(prevYear, prevMonth, 0)).getUTCDate()
+  }
+  if (months < 0) { years -= 1; months += 12 }
+  if (years < 0) return null
+  return { years, months, days }
+}
+
+function posyanduAgeText(parts: { years: number; months: number; days: number } | null): string {
+  if (!parts) return ''
+  return `${parts.years} Tahun ${parts.months} Bulan ${parts.days} Hari`
+}
+
 // Kolom bertipe tanggal: kosong harus null (string kosong ditolak database).
 const POSYANDU_DATE_COLUMNS = ['birth_date'] as const
 
@@ -7783,6 +7838,11 @@ const POSYANDU_ENUM_COLUMNS = [
   'smoking_status', 'cigarette_type', 'household_smoker', 'smoking_location',
   'cough_history', 'high_cholesterol', 'leprosy', 'skin_disease', 'new_tb',
   'walking', 'exercise', 'dental_caries', 'missing_teeth', 'loose_teeth',
+  'gender', 'education_level', 'occupation', 'blood_type',
+  'patient_target', 'ptm_family_history', 'ptm_self_history',
+  'excess_sugar', 'excess_salt', 'excess_fat', 'low_fruit_veg', 'alcohol_consumption',
+  'uses_glasses', 'glasses_type', 'hearing_left', 'hearing_right', 'education_given',
+  'independence_level', 'elderly_screening_result',
 ] as const
 
 // Kolom UUID menolak string kosong — pilihan yang dikosongkan harus null.
@@ -7903,6 +7963,10 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   // ke bagian yang harus diperbaiki.
   const formSectionForError = (message: string): string => {
     const text = message.toLowerCase()
+    if (/kacamata|penglihatan|pendengaran|telinga/.test(text)) return 'penglihatan'
+    if (/kemandirian|skrining|lansia/.test(text)) return 'lansia'
+    if (/gula berlebih|garam berlebih|lemak berlebih|buah dan sayur|alkohol/.test(text)) return 'pola-hidup'
+    if (/umur|tanggal lahir/.test(text)) return 'identitas'
     if (/karies|gigi/.test(text)) return 'gigi'
     if (/olahraga/.test(text)) return 'olahraga'
     if (/berjalan kaki/.test(text)) return 'jalan-kaki'
@@ -8057,6 +8121,10 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       full_name: item.full_name ?? '',
       birth_date: item.birth_date ?? '',
       phone: item.phone ?? '',
+      gender: item.gender ?? '',
+      education_level: item.education_level ?? '',
+      occupation: item.occupation ?? '',
+      blood_type: item.blood_type ?? '',
       address: item.address ?? '',
       kelurahan_id: isKader && profile?.kelurahanId ? profile.kelurahanId : (item.kelurahan_id ?? ''),
       rw_id: isKader && profile?.rwId ? profile.rwId : (item.rw_id ?? ''),
@@ -8123,6 +8191,10 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       full_name: participant?.full_name ?? '',
       birth_date: participant?.birth_date ?? '',
       phone: participant?.phone ?? '',
+      gender: participant?.gender ?? '',
+      education_level: participant?.education_level ?? '',
+      occupation: participant?.occupation ?? '',
+      blood_type: participant?.blood_type ?? '',
       physical_activity_codes: posyanduActivityCodes(savedActivity),
       physical_activity_status: savedActivity?.status ?? '',
       physical_activity_days: savedActivity?.days ?? '',
@@ -8142,6 +8214,17 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     if (!String(formData.full_name ?? '').trim()) return 'Nama lengkap wajib diisi.'
     const nik = String(formData.nik ?? '').trim()
     if (!/^\d{16}$/.test(nik)) return 'NIK harus terdiri dari 16 digit angka.'
+    const birthDate = String(formData.birth_date ?? '').trim()
+    if (birthDate && posyanduAgeParts(birthDate, String(formData.exam_date ?? '').trim() || new Date().toISOString().split('T')[0]) === null) {
+      return 'Tanggal lahir tidak boleh melebihi tanggal pemeriksaan.'
+    }
+    if (formData.uses_glasses === 'Ya' && String(formData.glasses_power ?? '').trim() !== '' && posyanduNumber(formData.glasses_power) === null) {
+      return 'Ukuran kacamata harus berupa angka yang valid.'
+    }
+    const lilaValue = posyanduNumber(formData.arm_cm)
+    if (String(formData.arm_cm ?? '').trim() !== '' && (lilaValue === null || lilaValue < 0)) {
+      return 'LILA (Lingkar Lengan Atas) harus berupa angka 0 atau lebih.'
+    }
     return ''
   }
 
@@ -8185,6 +8268,12 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       }
 
       // 2) Pemeriksaan — record baru (INSERT) atau perbarui yang sedang diedit.
+      const agePartsForExam = posyanduAgeParts(
+        String(formData.birth_date ?? ''),
+        String(formData.exam_date ?? '') || new Date().toISOString().split('T')[0],
+      )
+      const isElderlyForExam = agePartsForExam ? agePartsForExam.years >= 60 : false
+      const isUnder60ForExam = agePartsForExam ? agePartsForExam.years < 60 : false
       const examPayload = {
         ...pickPosyanduFields(formData, POSYANDU_EXAM_COLUMNS),
         // Pola sama seperti seksi Olahraga: jawaban utama disimpan pada
@@ -8199,6 +8288,20 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
               note: formData.physical_activity_status === 'Lainnya' ? (formData.physical_activity_note ?? '') : '',
             }]
           : [],
+        // Umur disimpan sebagai snapshot saat pemeriksaan agar riwayat tetap akurat.
+        age_years: agePartsForExam?.years ?? null,
+        age_months: agePartsForExam?.months ?? null,
+        age_days: agePartsForExam?.days ?? null,
+        // Kacamata: jenis & ukuran hanya aktif bila "Ya"; bila "Tidak" dikosongkan.
+        glasses_type: formData.uses_glasses === 'Ya' ? (formData.glasses_type || null) : null,
+        glasses_power: formData.uses_glasses === 'Ya' ? posyanduNumber(formData.glasses_power) : null,
+        // Lansia: <60 tahun otomatis "D"; >=60 tahun pilihan A/B/C (D tidak dipilih).
+        independence_level: isUnder60ForExam
+          ? 'D'
+          : isElderlyForExam
+            ? (['A', 'B', 'C'].includes(String(formData.independence_level ?? '')) ? String(formData.independence_level) : null)
+            : (formData.independence_level || null),
+        elderly_screening_result: isElderlyForExam ? (formData.elderly_screening_result || null) : null,
         participant_id: participantId,
         created_by: profile?.id ?? null,
       }
@@ -8296,6 +8399,10 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       full_name: participant?.full_name ?? '',
       birth_date: participant?.birth_date ?? '',
       phone: participant?.phone ?? '',
+      gender: participant?.gender ?? '',
+      education_level: participant?.education_level ?? '',
+      occupation: participant?.occupation ?? '',
+      blood_type: participant?.blood_type ?? '',
       physical_activity_codes: posyanduActivityCodes(savedActivity),
       physical_activity_status: savedActivity?.status ?? '',
       physical_activity_days: savedActivity?.days ?? '',
@@ -8399,15 +8506,21 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   function exportExcel() {
     if (filteredExams.length === 0) { window.alert('Tidak ada data pemeriksaan untuk diexport.'); return }
     const header = [
-      'No', 'Tanggal', 'Wilayah', 'Posyandu', 'Kelurahan', 'RW', 'RT', 'Nama', 'NIK', 'Tanggal Lahir', 'Alamat',
+      'No', 'Tanggal', 'Sasaran Pasien', 'Wilayah', 'Posyandu', 'Kelurahan', 'RW', 'RT', 'Nama', 'NIK', 'Tanggal Lahir', 'Umur', 'Jenis Kelamin', 'Pendidikan', 'Pekerjaan', 'Golongan Darah', 'No. Telp/HP', 'Alamat',
       'BB (kg)', 'TB (cm)', 'LP (cm)', 'LiLA (cm)', 'Sistolik', 'Diastolik', 'Gula Darah', 'Kolesterol', 'Asam Urat',
       'Status Kawin', 'Hamil', 'Merokok', 'Riwayat Batuk', 'Olahraga', 'Karies Gigi',
+      'Riwayat PTM Keluarga', 'Riwayat PTM Diri Sendiri',
+      'Gula Berlebih', 'Garam Berlebih', 'Lemak Berlebih', 'Kurang Makan Buah Sayur', 'Konsumsi Alkohol',
+      'Menggunakan Kacamata', 'Jenis Kacamata', 'Ukuran Kacamata',
+      'Gangguan Pendengaran Kiri', 'Gangguan Pendengaran Kanan', 'Edukasi',
+      'Tingkat Kemandirian', 'Hasil Skrining Sekilas',
     ]
     const rows = filteredExams.map((item, index) => {
       const participant = participantsById.get(item.participant_id)
       return [
         index + 1,
         item.exam_date,
+        item.patient_target ?? '',
         item.wilayah,
         posyanduName(item.posyandu_id),
         kelName(item.kelurahan_id),
@@ -8416,6 +8529,14 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         participant?.full_name ?? '',
         participant?.nik ?? '',
         participant?.birth_date ?? '',
+        item.age_years !== null && item.age_years !== undefined && item.age_years !== ''
+          ? `${item.age_years} Tahun ${item.age_months ?? '-'} Bulan ${item.age_days ?? '-'} Hari`
+          : posyanduAgeText(posyanduAgeParts(participant?.birth_date ?? '', item.exam_date ?? '')),
+        participant?.gender ?? '',
+        participant?.education_level ?? '',
+        participant?.occupation ?? '',
+        participant?.blood_type ?? '',
+        participant?.phone ?? '',
         item.address ?? participant?.address ?? '',
         item.weight_kg ?? '',
         item.height_cm ?? '',
@@ -8432,6 +8553,21 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         item.cough_history ?? '',
         item.exercise ?? '',
         item.dental_caries ?? '',
+        item.ptm_family_history ?? '',
+        item.ptm_self_history ?? '',
+        item.excess_sugar ?? '',
+        item.excess_salt ?? '',
+        item.excess_fat ?? '',
+        item.low_fruit_veg ?? '',
+        item.alcohol_consumption ?? '',
+        item.uses_glasses ?? '',
+        item.glasses_type ?? '',
+        item.glasses_power ?? '',
+        item.hearing_left ?? '',
+        item.hearing_right ?? '',
+        item.education_given ?? '',
+        item.independence_level ? (POSYANDU_INDEPENDENCE_LABELS[String(item.independence_level)] || String(item.independence_level)) : '',
+        item.elderly_screening_result ?? '',
       ]
     })
     exportToExcel({
@@ -8460,6 +8596,11 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     return String(participant?.full_name ?? '').toLowerCase().includes(keyword)
       || String(participant?.nik ?? '').includes(keyword)
       || String(participant?.birth_date ?? '').includes(keyword)
+      || String(participant?.phone ?? '').includes(keyword)
+      || String(participant?.gender ?? '').toLowerCase().includes(keyword)
+      || String(participant?.education_level ?? '').toLowerCase().includes(keyword)
+      || String(participant?.occupation ?? '').toLowerCase().includes(keyword)
+      || String(participant?.blood_type ?? '').toLowerCase().includes(keyword)
       || String(item.address ?? participant?.address ?? '').toLowerCase().includes(keyword)
       || String(item.exam_date ?? '').includes(keyword)
       || posyanduName(item.posyandu_id).toLowerCase().includes(keyword)
@@ -8467,6 +8608,21 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       || kelurahanName.toLowerCase().includes(keyword)
       || rwName.toLowerCase().includes(keyword)
       || rtName.toLowerCase().includes(keyword)
+      || String(item.patient_target ?? '').toLowerCase().includes(keyword)
+      || String(item.ptm_family_history ?? '').toLowerCase().includes(keyword)
+      || String(item.ptm_self_history ?? '').toLowerCase().includes(keyword)
+      || String(item.excess_sugar ?? '').toLowerCase().includes(keyword)
+      || String(item.excess_salt ?? '').toLowerCase().includes(keyword)
+      || String(item.excess_fat ?? '').toLowerCase().includes(keyword)
+      || String(item.low_fruit_veg ?? '').toLowerCase().includes(keyword)
+      || String(item.alcohol_consumption ?? '').toLowerCase().includes(keyword)
+      || String(item.uses_glasses ?? '').toLowerCase().includes(keyword)
+      || String(item.glasses_type ?? '').toLowerCase().includes(keyword)
+      || String(item.hearing_left ?? '').toLowerCase().includes(keyword)
+      || String(item.hearing_right ?? '').toLowerCase().includes(keyword)
+      || String(item.education_given ?? '').toLowerCase().includes(keyword)
+      || String(item.independence_level ?? '').toLowerCase().includes(keyword)
+      || String(item.elderly_screening_result ?? '').toLowerCase().includes(keyword)
   })
 
   // Pagination tabel hasil: 1.000 baris per halaman (pola Entry Data).
@@ -8509,8 +8665,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       <input inputMode="decimal" placeholder="Angka" value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)} />
     </label>
   )
-  const selectField = (key: string, label: string, options: string[], hint = '— pilih —') => (
-    <label>{label}
+  const selectField = (key: string, label: string, options: string[], hint = '— pilih —', className?: string) => (
+    <label className={className}>{label}
       <select value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)}>
         <option value="">{hint}</option>
         {options.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -8522,6 +8678,16 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const noteField = (key: string, show: boolean, label = 'Keterangan') => show
     ? textField(key, label, { placeholder: 'Isi keterangan' })
     : null
+
+  // Umur terhitung otomatis dari tanggal lahir s.d. tanggal pemeriksaan
+  // (bila tanggal pemeriksaan kosong, memakai hari ini). Lansia = >= 60 tahun.
+  const examAgeParts = posyanduAgeParts(
+    String(formData.birth_date ?? ''),
+    String(formData.exam_date ?? '') || new Date().toISOString().split('T')[0],
+  )
+  const examAgeText = posyanduAgeText(examAgeParts)
+  const isElderlyPatient = examAgeParts ? examAgeParts.years >= 60 : false
+  const isUnder60Patient = examAgeParts ? examAgeParts.years < 60 : false
 
   if (loading) return <section className="master-page"><div className="empty-state"><span>🩺</span><h2>Memuat data posyandu…</h2></div></section>
 
@@ -8592,6 +8758,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 <small className="auth-info">Peserta tidak ditemukan — data baru akan dibuat dengan NIK ini.</small>
               )}
             </div>
+            {selectField('patient_target', 'Sasaran Pasien', [...POSYANDU_PATIENT_TARGET_OPTIONS], '— pilih —', 'posyandu-span-3')}
             {focusExamDate ? (
               <label className="is-duplicate-field posyandu-span-3">
                 Tanggal Pemeriksaan
@@ -8636,6 +8803,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 {posyanduOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
             </label>
+            {selectField('gender', 'Jenis Kelamin', [...POSYANDU_GENDER_OPTIONS], '— pilih —', 'posyandu-span-3')}
+            {selectField('blood_type', 'Golongan Darah', [...POSYANDU_BLOOD_TYPE_OPTIONS], '— pilih —', 'posyandu-span-3')}
             {posyanduOptions.length === 0 && formData.wilayah && (
               <small className="auth-info" style={{ gridColumn: '1 / -1' }}>
                 Belum ada posyandu untuk wilayah {formData.wilayah}. Tambahkan lewat tab “Master Posyandu”.
@@ -8654,6 +8823,11 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
               />
             </label>
             {textField('birth_date', 'Tanggal Lahir', { type: 'date', className: 'posyandu-span-2' })}
+            <label className="posyandu-span-3">Umur
+              <input value={examAgeText} readOnly placeholder="Otomatis dari tanggal lahir" style={{ background: 'var(--bg, #f8fafc)' }} />
+            </label>
+            {selectField('education_level', 'Status Pendidikan', [...POSYANDU_EDUCATION_OPTIONS], '— pilih —', 'posyandu-span-6')}
+            {selectField('occupation', 'Pekerjaan', [...POSYANDU_OCCUPATION_OPTIONS], '— pilih —', 'posyandu-span-6')}
             {textField('phone', 'No. Telp/HP', { inputMode: 'tel', placeholder: '08xxxxxxxxxx', className: 'posyandu-span-3' })}
             {textField('address', 'Alamat Lengkap', { placeholder: 'Alamat rumah peserta', className: 'posyandu-span-9' })}
           </div>
@@ -8666,7 +8840,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             {numberField('weight_kg', 'Berat Badan', 'kg')}
             {numberField('height_cm', 'Tinggi Badan', 'cm')}
             {numberField('waist_cm', 'Lingkar Perut', 'cm')}
-            {numberField('arm_cm', 'Lingkar Lengan', 'cm')}
+            {numberField('arm_cm', 'Lingkar Lengan Atas (LILA)', 'cm')}
             {numberField('bp_sistolik', 'Tekanan Darah Sistolik', 'mmHg')}
             {numberField('bp_diastolik', 'Tekanan Darah Diastolik', 'mmHg')}
             {selectField('blood_sugar_type', 'Pemeriksaan Gula Darah', ['Sewaktu', 'Puasa', 'Lainnya'], '— pilih —')}
@@ -8714,6 +8888,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             {noteField('skin_disease_note', formData.skin_disease === 'Lainnya', 'Keterangan penyakit kulit')}
             {yesNoLain('new_tb', 'Riwayat TB Baru?')}
             {noteField('new_tb_note', formData.new_tb === 'Lainnya', 'Keterangan TB baru')}
+            {selectField('ptm_family_history', 'Riwayat PTM Pada Keluarga', [...POSYANDU_PTM_HISTORY_OPTIONS], '— pilih —')}
+            {selectField('ptm_self_history', 'Riwayat PTM Diri Sendiri', [...POSYANDU_PTM_HISTORY_OPTIONS], '— pilih —')}
           </div>
         </section>
 
@@ -8820,6 +8996,70 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             {yesNoLain('loose_teeth', 'Ada Gigi Goyang?')}
             {formData.loose_teeth === 'Ya' && numberField('loose_count', 'Jumlah gigi goyang', 'gigi')}
             {noteField('loose_note', formData.loose_teeth === 'Lainnya', 'Keterangan gigi goyang')}
+          </div>
+        </section>
+
+        {/*10. Pola hidup & faktor risiko */}
+        <section className="form-section posyandu-form-section" id="posyandu-form-pola-hidup">
+          <h2 tabIndex={-1}>10. Pola Hidup &amp; Faktor Risiko</h2>
+          <div className="form-grid">
+            {yesNo('excess_sugar', 'Gula berlebih?')}
+            {yesNo('excess_salt', 'Garam berlebih?')}
+            {yesNo('excess_fat', 'Lemak berlebih?')}
+            {yesNo('low_fruit_veg', 'Kurang makan buah dan sayur?')}
+            {yesNo('alcohol_consumption', 'Konsumsi alkohol?')}
+          </div>
+        </section>
+
+        {/*11. Penglihatan, pendengaran & edukasi */}
+        <section className="form-section posyandu-form-section" id="posyandu-form-penglihatan">
+          <h2 tabIndex={-1}>11. Penglihatan, Pendengaran &amp; Edukasi</h2>
+          <div className="form-grid">
+            {yesNo('uses_glasses', 'Menggunakan kacamata?')}
+            {formData.uses_glasses === 'Ya' && selectField('glasses_type', 'Jenis Kacamata', [...POSYANDU_GLASSES_TYPE_OPTIONS], '— pilih —')}
+            {formData.uses_glasses === 'Ya' && numberField('glasses_power', 'Ukuran Kacamata')}
+            {yesNo('hearing_left', 'Gangguan pendengaran telinga kiri?')}
+            {yesNo('hearing_right', 'Gangguan pendengaran telinga kanan?')}
+            {yesNo('education_given', 'Edukasi?')}
+          </div>
+        </section>
+
+        {/*12. Pemeriksaan lansia */}
+        <section className="form-section posyandu-form-section" id="posyandu-form-lansia">
+          <h2 tabIndex={-1}>12. Pemeriksaan Lansia</h2>
+          <div className="form-grid">
+            {isUnder60Patient ? (
+              <label>Tingkat Kemandirian Khusus &gt; 60 Tahun
+                <input value="D - Bukan Lansia (< 60 Tahun)" readOnly />
+              </label>
+            ) : (
+              <label>Tingkat Kemandirian Khusus &gt; 60 Tahun
+                <select
+                  value={isElderlyPatient && !['A', 'B', 'C'].includes(String(formData.independence_level ?? '')) ? '' : (formData.independence_level ?? '')}
+                  onChange={(e) => set('independence_level', e.target.value)}
+                >
+                  <option value="">— pilih —</option>
+                  {(isElderlyPatient ? ['A', 'B', 'C'] : ['A', 'B', 'C', 'D']).map((code) => (
+                    <option key={code} value={code}>{POSYANDU_INDEPENDENCE_LABELS[code]}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>{isElderlyPatient ? 'Hasil Skrining Sekilas' : 'Hasil Skrining Sekilas (khusus ≥ 60 tahun)'}
+              <select
+                value={isElderlyPatient ? (formData.elderly_screening_result ?? '') : ''}
+                onChange={(e) => set('elderly_screening_result', e.target.value)}
+                disabled={!isElderlyPatient}
+              >
+                <option value="">— pilih —</option>
+                {POSYANDU_ELDERLY_SCREENING_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}
+              </select>
+            </label>
+            <small className="auth-info" style={{ gridColumn: '1 / -1' }}>
+              {examAgeText
+                ? `Umur saat pemeriksaan: ${examAgeText}. ${isUnder60Patient ? 'Usia < 60 tahun: tingkat kemandirian otomatis D dan skrining sekilas tidak aktif.' : 'Usia ≥ 60 tahun: pilih tingkat kemandirian A/B/C dan hasil skrining sekilas.'}`
+                : 'Isi tanggal lahir untuk mengaktifkan ketentuan lansia (otomatis D bila < 60 tahun).'}
+            </small>
           </div>
         </section>
 
@@ -9124,7 +9364,13 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                           <div className="posyandu-detail-grid">
                             <div className="posyandu-detail-card">
                               <strong>Identitas & Lokasi</strong>
+                              <span>Sasaran pasien: {dash(item.patient_target)}</span>
                               <span>Tanggal lahir: {dash(participant?.birth_date)}</span>
+                              <span>Umur: {dash(item.age_years !== null && item.age_years !== undefined && item.age_years !== '' ? `${item.age_years} Tahun ${dash(item.age_months)} Bulan ${dash(item.age_days)} Hari` : posyanduAgeText(posyanduAgeParts(participant?.birth_date ?? '', item.exam_date ?? '')))}</span>
+                              <span>Jenis kelamin: {dash(participant?.gender)} · Gol. darah: {dash(participant?.blood_type)}</span>
+                              <span>Pendidikan: {dash(participant?.education_level)}</span>
+                              <span>Pekerjaan: {dash(participant?.occupation)}</span>
+                              <span>No. Telp/HP: {dash(participant?.phone)}</span>
                               <span>Alamat: {dash(item.address || participant?.address)}</span>
                               <span>Posyandu: {posyanduName(item.posyandu_id)} · {dash(item.wilayah)}</span>
                               <span>Wilayah: {[kelurahanName || '-', rwName ? `RW ${rwName}` : '', rtName ? `RT ${rtName}` : ''].filter(Boolean).join(' · ')}</span>
@@ -9135,12 +9381,18 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                               <span>Tekanan darah: {item.bp_sistolik && item.bp_diastolik ? `${item.bp_sistolik}/${item.bp_diastolik} mmHg` : '-'}</span>
                               <span>Gula darah: {dash(item.blood_sugar_result)} mg/dL{item.blood_sugar_type ? ` (${item.blood_sugar_type}${item.blood_sugar_note ? `: ${item.blood_sugar_note}` : ''})` : ''}</span>
                               <span>Kolesterol: {dash(item.cholesterol)} mg/dL · Asam urat: {dash(item.uric_acid)} mg/dL</span>
+                              <span>Kacamata: {!item.uses_glasses ? '-' : item.uses_glasses === 'Ya' ? `Ya${item.glasses_type ? ` - ${item.glasses_type}` : ''}${item.glasses_power !== null && item.glasses_power !== undefined && item.glasses_power !== '' ? ` (${dash(item.glasses_power)})` : ''}` : 'Tidak'}</span>
+                              <span>Pendengaran: kiri {dash(item.hearing_left)} · kanan {dash(item.hearing_right)}</span>
+                              <span>Edukasi: {dash(item.education_given)}</span>
                             </div>
                             <div className="posyandu-detail-card">
                               <strong>Kondisi & Riwayat</strong>
                               <span>{pregnancyText}</span>
                               <span>Merokok: {smokingText}</span>
                               <span>Penyakit: {diseaseText}</span>
+                              <span>PTM keluarga: {dash(item.ptm_family_history)} · PTM diri sendiri: {dash(item.ptm_self_history)}</span>
+                              <span>Pola hidup: gula {dash(item.excess_sugar)} · garam {dash(item.excess_salt)} · lemak {dash(item.excess_fat)} · buah/sayur kurang {dash(item.low_fruit_veg)} · alkohol {dash(item.alcohol_consumption)}</span>
+                              <span>Lansia: kemandirian {item.independence_level ? (POSYANDU_INDEPENDENCE_LABELS[String(item.independence_level)] || dash(item.independence_level)) : '-'} · skrining {dash(item.elderly_screening_result)}</span>
                             </div>
                             <div className="posyandu-detail-card">
                               <strong>Aktivitas & Gigi</strong>

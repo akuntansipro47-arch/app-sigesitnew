@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-ckg-posbindu-field-baru',
+    date: '2026-12-23',
+    title: 'Field baru CKG dan POSBINDU (identitas, PTM, pola hidup, lansia)',
+    items: [
+      'Seksi 1: Sasaran Pasien (Baru/Lama) sebelum Tanggal Pemeriksaan; Umur otomatis (Tahun/Bulan/Hari) setelah Tanggal Lahir; Jenis Kelamin, Pendidikan, Pekerjaan, Golongan Darah.',
+      'Riwayat PTM keluarga & diri sendiri, pola hidup (gula/garam/lemak berlebih, kurang buah-sayur, alkohol), kacamata (jenis & ukuran bila Ya), pendengaran kiri/kanan, edukasi, dan LILA.',
+      'Pemeriksaan lansia: Tingkat Kemandirian otomatis D bila < 60 tahun (A/B/C bila ≥ 60), Hasil Skrining Sekilas aktif untuk ≥ 60 tahun.',
+      'Semua field tersimpan di database, tampil di detail, bisa dicari (pencarian bebas), dan masuk Export Excel. Data lama tetap aman.',
+    ],
+  },
+  {
     id: '2026-12-23-entry-kader-wilayah-lock',
     date: '2026-12-23',
     title: 'Entry Data kader: kunci wilayah & akses data wilayah terkait',

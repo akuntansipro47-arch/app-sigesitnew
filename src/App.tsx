@@ -7917,6 +7917,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const [masterEditing, setMasterEditing] = useState<Record<string, any> | null>(null)
   const [masterName, setMasterName] = useState('')
   const [masterWilayah, setMasterWilayah] = useState('')
+  const [masterRwId, setMasterRwId] = useState('')
+  const [masterRtId, setMasterRtId] = useState('')
   const [masterSearch, setMasterSearch] = useState('')
   const [masterWilayahFilter, setMasterWilayahFilter] = useState('')
 
@@ -8453,6 +8455,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     setMasterEditing(item ?? null)
     setMasterName(item?.name ?? '')
     setMasterWilayah(item?.wilayah ?? '')
+    setMasterRwId(item?.rw_id ?? '')
+    setMasterRtId(item?.rt_id ?? '')
     setMasterFormOpen(true)
     setError('')
   }
@@ -8468,11 +8472,11 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     try {
       if (masterEditing) {
         const { error: updateError } = await supabase
-          .from('posyandu').update({ name, wilayah: masterWilayah }).eq('id', masterEditing.id)
+          .from('posyandu').update({ name, wilayah: masterWilayah, rw_id: masterRwId || null, rt_id: masterRtId || null }).eq('id', masterEditing.id)
         if (updateError) throw updateError
       } else {
         const { error: insertError } = await supabase
-          .from('posyandu').insert({ name, wilayah: masterWilayah, created_by: profile?.id ?? null })
+          .from('posyandu').insert({ name, wilayah: masterWilayah, rw_id: masterRwId || null, rt_id: masterRtId || null, created_by: profile?.id ?? null })
         if (insertError) throw insertError
       }
       setMasterFormOpen(false)
@@ -8641,14 +8645,27 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const filterPosyanduOptions = posyanduList.filter((item) => !filterWilayahName || item.wilayah.toLowerCase() === filterWilayahName.toLowerCase())
 
   // Pencarian bebas master posyandu: menyaring langsung saat mengetik
-  // berdasarkan nama atau wilayah (tanpa tombol/trigger tambahan).
+  // berdasarkan nama, wilayah, RW, atau RT (tanpa tombol/trigger tambahan).
   const masterKeyword = masterSearch.trim().toLowerCase()
   const filteredPosyanduList = posyanduList.filter((item) => {
     if (masterWilayahFilter && item.wilayah !== masterWilayahFilter) return false
     if (!masterKeyword) return true
+    const rwName = item.rw_id ? rw.find((r) => r.id === item.rw_id)?.name ?? '' : ''
+    const rtName = item.rt_id ? rt.find((r) => r.id === item.rt_id)?.name ?? '' : ''
     return String(item.name ?? '').toLowerCase().includes(masterKeyword)
       || String(item.wilayah ?? '').toLowerCase().includes(masterKeyword)
+      || rwName.toLowerCase().includes(masterKeyword)
+      || `rw ${rwName}`.toLowerCase().includes(masterKeyword)
+      || rtName.toLowerCase().includes(masterKeyword)
+      || `rt ${rtName}`.toLowerCase().includes(masterKeyword)
   })
+  // Opsi RW/RT form master: RW mengikuti wilayah (kelurahan), RT mengikuti RW.
+  const masterRwOptions = rw.filter((item) => {
+    if (!masterWilayah) return true
+    const kelName = kelurahan.find((k) => k.id === item.kelurahanId)?.name ?? ''
+    return kelName.toLowerCase() === masterWilayah.toLowerCase()
+  })
+  const masterRtOptions = rt.filter((item) => !masterRwId || item.rwId === masterRwId)
 
   // ---------- Widget bentuk pendek ----------
   const textField = (key: string, label: string, props: Record<string, unknown> = {}) => {
@@ -9511,9 +9528,21 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                   <input value={masterName} onChange={(e) => setMasterName(e.target.value)} placeholder="Mis. Posyandu Melati" required />
                 </label>
                 <label>Wilayah
-                  <select value={masterWilayah} onChange={(e) => setMasterWilayah(e.target.value)} required>
+                  <select value={masterWilayah} onChange={(e) => { setMasterWilayah(e.target.value); setMasterRwId(''); setMasterRtId('') }} required>
                     <option value="">Pilih wilayah</option>
                     {POSYANDU_WILAYAH.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </label>
+                <label>RW
+                  <select value={masterRwId} onChange={(e) => { setMasterRwId(e.target.value); setMasterRtId('') }} disabled={!masterWilayah}>
+                    <option value="">{masterWilayah ? '— pilih RW (boleh kosong) —' : 'Pilih wilayah dulu'}</option>
+                    {masterRwOptions.map((item) => <option key={item.id} value={item.id}>RW {item.name}</option>)}
+                  </select>
+                </label>
+                <label>RT
+                  <select value={masterRtId} onChange={(e) => setMasterRtId(e.target.value)} disabled={!masterRwId}>
+                    <option value="">{masterRwId ? '— pilih RT (boleh kosong) —' : 'Pilih RW dulu'}</option>
+                    {masterRtOptions.map((item) => <option key={item.id} value={item.id}>RT {item.name}</option>)}
                   </select>
                 </label>
               </div>
@@ -9532,7 +9561,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 type="text"
                 value={masterSearch}
                 onChange={(e) => setMasterSearch(e.target.value)}
-                placeholder="Cari nama posyandu atau wilayah... (langsung menyaring)"
+                placeholder="Cari nama posyandu, wilayah, RW, atau RT... (langsung menyaring)"
               />
             </label>
             <label>Wilayah
@@ -9560,20 +9589,22 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         <div className="data-table-container">
           <table className="data-table">
             <thead>
-              <tr><th style={{ width: '50px' }}>No</th><th>Nama Posyandu</th><th>Wilayah</th><th>Jumlah Peserta</th>{canManageMaster && <th>Aksi</th>}</tr>
+              <tr><th style={{ width: '50px' }}>No</th><th>Nama Posyandu</th><th>Wilayah</th><th>RW</th><th>RT</th><th>Jumlah Peserta</th>{canManageMaster && <th>Aksi</th>}</tr>
             </thead>
             <tbody>
               {posyanduList.length === 0 && (
-                <tr><td colSpan={canManageMaster ? 5 : 4} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Belum ada posyandu. {canManageMaster && 'Klik “+ Tambah Posyandu” untuk menambahkan.'}</td></tr>
+                <tr><td colSpan={canManageMaster ? 7 : 6} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Belum ada posyandu. {canManageMaster && 'Klik “+ Tambah Posyandu” untuk menambahkan.'}</td></tr>
               )}
               {posyanduList.length > 0 && filteredPosyanduList.length === 0 && (
-                <tr><td colSpan={canManageMaster ? 5 : 4} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada posyandu yang cocok dengan pencarian/filter. Ubah kata kunci, atau klik Reset Pencarian.</td></tr>
+                <tr><td colSpan={canManageMaster ? 7 : 6} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada posyandu yang cocok dengan pencarian/filter. Ubah kata kunci, atau klik Reset Pencarian.</td></tr>
               )}
               {filteredPosyanduList.map((item, index) => (
                 <tr key={item.id}>
                   <td style={{ textAlign: 'center', fontWeight: 600 }}>{index + 1}</td>
                   <td style={{ fontWeight: 500 }}>{item.name}</td>
                   <td>{item.wilayah}</td>
+                  <td>{item.rw_id ? `RW ${rw.find((r) => r.id === item.rw_id)?.name ?? '-'}` : '-'}</td>
+                  <td>{item.rt_id ? `RT ${rt.find((r) => r.id === item.rt_id)?.name ?? '-'}` : '-'}</td>
                   <td>{participants.filter((p) => p.posyandu_id === item.id).length}</td>
                   {canManageMaster && (
                     <td>

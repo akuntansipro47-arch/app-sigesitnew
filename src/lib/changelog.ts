@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-master-posyandu-rw-rt',
+    date: '2026-12-23',
+    title: 'Field RW & RT di Master Posyandu',
+    items: [
+      'Master Posyandu: form tambah/edit kini dilengkapi pilihan RW dan RT (bertartingkat mengikuti Wilayah → RW → RT).',
+      'Tabel Master Posyandu menampilkan kolom RW dan RT; data lama tanpa RW/RT tetap tampil (“-”).',
+      'Pencarian bebas Master Posyandu juga dapat mencari berdasarkan RW/RT.',
+    ],
+  },
+  {
     id: '2026-12-23-ckg-detail-modal',
     date: '2026-12-23',
     title: 'Detail CKG dan POSBINDU mengikuti pola Entry Data',

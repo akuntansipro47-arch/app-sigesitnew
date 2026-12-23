@@ -6705,7 +6705,14 @@ function PenggunaPage({ kelurahan, rw, rt, currentUserId }: { kelurahan: Region[
 
   function changeRole(nextRole: UserRole) {
     setRole(nextRole)
-    setModuleAccess((prev) => resolveModuleAccess(nextRole, prev))
+    // Saat LEVEL akses diganti, daftar modul diatur ulang ke default level
+    // tersebut — bukan mewarisi centang level sebelumnya. Tanpa ini, user baru
+    // yang defaultnya kader (Entry Data + CKG/POSBINDU aktif) lalu diganti ke
+    // admin ikut membawa Entry & CKG/POSBINDU tanpa pernah dicentang manual,
+    // sehingga admin bisa mengakses modul yang tidak diberikan aksesnya.
+    setModuleAccess(nextRole === 'admin'
+      ? { ...getDefaultModuleAccess('admin'), pengguna: false }
+      : getDefaultModuleAccess(nextRole))
   }
 
   function openForm(user?: UserProfile) {
@@ -7981,7 +7988,11 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   // (form berada di atas halaman, sedangkan user biasanya sedang di posisi tabel).
   const masterFormRef = useRef<HTMLFormElement>(null)
 
-  const canManageMaster = profile?.role === 'super_admin' || profile?.role === 'admin'
+  // Master Posyandu hanya dapat diakses super_admin dan admin yang DIBERIKAN
+  // akses modul CKG dan POSBINDU. Level kader tidak dapat mengakses sub-tab
+  // Master sama sekali (hanya Daftar Pemeriksaan).
+  const canManageMaster = profile?.role === 'super_admin' || (profile?.role === 'admin' && profile.moduleAccess.posyandu === true)
+  const showMasterTab = canManageMaster
   const isKader = profile?.role === 'kader'
   // Skema kader mengikuti Entry Data: terkunci pada wilayah posyandu sendiri
   // (1 kelurahan & 1 RW, boleh >1 RT) dan hanya melihat data milik sendiri.
@@ -9186,18 +9197,20 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       </div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         <button className="secondary" onClick={exportExcel} type="button" disabled={filteredExams.length === 0}>Export Excel</button>
-        {tab === 'daftar' && <button className="primary" onClick={() => openForm()} type="button">+ Pemeriksaan Baru</button>}
+        {(tab === 'daftar' || !showMasterTab) && <button className="primary" onClick={() => openForm()} type="button">+ Pemeriksaan Baru</button>}
       </div>
     </div>
 
-    <div className="module-tabs">
-      <button className={tab === 'daftar' ? 'active' : ''} onClick={() => setTab('daftar')} type="button">Daftar Pemeriksaan</button>
-      <button className={tab === 'master' ? 'active' : ''} onClick={() => setTab('master')} type="button">Master Posyandu</button>
-    </div>
+    {showMasterTab && (
+      <div className="module-tabs">
+        <button className={tab === 'daftar' ? 'active' : ''} onClick={() => setTab('daftar')} type="button">Daftar Pemeriksaan</button>
+        <button className={tab === 'master' ? 'active' : ''} onClick={() => setTab('master')} type="button">Master Posyandu</button>
+      </div>
+    )}
 
     {error && !formOpen && <div className="error-message">{error}</div>}
 
-    {tab === 'daftar' && (
+    {(tab === 'daftar' || !showMasterTab) && (
       <>
         <div className="form-section filter-panel--compact">
           <div className="filter-grid cols-4 filter-grid--compact">
@@ -9597,7 +9610,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       </>
     )}
 
-    {tab === 'master' && (
+    {showMasterTab && tab === 'master' && (
       <>
         <div className="module-header" style={{ marginBottom: '16px' }}>
           <div>

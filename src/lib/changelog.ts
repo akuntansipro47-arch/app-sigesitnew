@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-master-posyandu-akses-terbatas',
+    date: '2026-12-23',
+    title: 'Akses Master Posyandu dibatasi',
+    items: [
+      'Level Kader tidak lagi dapat mengakses sub-tab Master Posyandu — kader hanya melihat Daftar Pemeriksaan.',
+      'Level Admin hanya dapat membuka Master Posyandu bila diberi akses modul CKG dan POSBINDU oleh Super Admin; tanpa akses tersebut modul tidak dapat dibuka.',
+      'Perbaikan: saat level akses pengguna diganti (mis. Kader → Admin), daftar modul diatur ulang ke default level — modul lama tidak lagi ikut terbawa sehingga admin tidak kebagian akses yang tidak diberikan.',
+      'Super Admin tetap dapat mengakses dan mengelola Master Posyandu.',
+    ],
+  },
+  {
     id: '2026-12-23-master-posyandu-edit-langsung',
     date: '2026-12-23',
     title: 'Edit Master Posyandu langsung ke form',

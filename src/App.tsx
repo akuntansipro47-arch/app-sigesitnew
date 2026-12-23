@@ -7977,6 +7977,9 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const [kaderList, setKaderList] = useState<Record<string, any>[]>([])
   const [masterSearch, setMasterSearch] = useState('')
   const [masterWilayahFilter, setMasterWilayahFilter] = useState('')
+  // Ref form master: dipakai untuk langsung melompat ke form saat Edit/Tambah diklik
+  // (form berada di atas halaman, sedangkan user biasanya sedang di posisi tabel).
+  const masterFormRef = useRef<HTMLFormElement>(null)
 
   const canManageMaster = profile?.role === 'super_admin' || profile?.role === 'admin'
   const isKader = profile?.role === 'kader'
@@ -8539,6 +8542,14 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     setMasterKaderId(item?.kader_id ?? '')
     setMasterFormOpen(true)
     setError('')
+    // Langsung lompat ke form edit/tambah — user biasanya sedang berada di
+    // posisi tabel, jadi tanpa scroll manual form tetap terlihat di layar.
+    // Catatan: behavior 'smooth' tidak berfungsi pada container .content milik
+    // aplikasi ini (scroll tetap tertahan), jadi dipakai scroll langsung.
+    window.setTimeout(() => {
+      masterFormRef.current?.scrollIntoView({ block: 'start' })
+      masterFormRef.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
+    }, 50)
   }
 
   async function submitMaster(event: FormEvent) {
@@ -9597,7 +9608,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         </div>
 
         {masterFormOpen && (
-          <form className="entry-form compact-form" onSubmit={submitMaster} style={{ marginBottom: '18px' }}>
+          <form className="entry-form compact-form" onSubmit={submitMaster} ref={masterFormRef} style={{ marginBottom: '18px' }}>
             <section className="form-section">
               <h2>{masterEditing ? 'Edit' : 'Tambah'} Posyandu</h2>
               <div className="form-grid">

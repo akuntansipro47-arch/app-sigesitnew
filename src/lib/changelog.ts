@@ -24,6 +24,15 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-master-posyandu-edit-langsung',
+    date: '2026-12-23',
+    title: 'Edit Master Posyandu langsung ke form',
+    items: [
+      'Saat tombol Edit (atau + Tambah Posyandu) diklik, halaman otomatis melompat ke form edit — tidak perlu scroll manual lagi.',
+      'Kolom isian pertama otomatis mendapat fokus siap diketik.',
+    ],
+  },
+  {
     id: '2026-12-23-posyandu-tombol-daftar-saja',
     date: '2026-12-23',
     title: 'Tombol + Pemeriksaan Baru hanya di tab Daftar',

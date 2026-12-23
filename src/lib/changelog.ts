@@ -28,7 +28,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-12-23',
     title: 'Import data massal di CKG dan POSBINDU',
     items: [
-      'Tombol "Download Template" menyediakan template Excel (sheet Data, Contoh, Panduan) berisi identitas, lokasi, dan pemeriksaan dasar (Seksi 1–2).',
+      'Tombol "Download Template" menyediakan template Excel (sheet Data, Contoh, Panduan) yang mencakup SEMUA seksi form: identitas, pemeriksaan kesehatan, perkawinan, merokok, riwayat penyakit & PTM, aktivitas fisik, jalan kaki, olahraga, gigi, pola hidup, penglihatan/pendengaran/edukasi, dan pemeriksaan lansia (79 kolom).',
       'Tombol "Import Excel" membaca .xlsx/.xls/.csv: kesalahan per baris ditampilkan dulu sebelum ada data tersimpan, lalu konfirmasi simpan massal dengan progres.',
       'NIK baru otomatis membuat peserta baru; NIK yang sudah ada memakai data peserta lama. Kader tetap terkunci pada wilayahnya, sama seperti form manual.',
     ],

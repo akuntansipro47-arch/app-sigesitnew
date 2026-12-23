@@ -7774,15 +7774,129 @@ const POSYANDU_FORM_SECTIONS = [
 ] as const
 
 // ==================== Import massal CKG dan POSBINDU ====================
-// Cakupan: Identitas & Lokasi + Pemeriksaan dasar (Seksi 1–2). Riwayat,
-// pola hidup, dan pemeriksaan lansia diisi lewat tombol Edit per baris.
-const POSYANDU_IMPORT_HEADERS = [
-  'Tanggal Pemeriksaan', 'Sasaran Pasien', 'Kelurahan', 'RW', 'RT', 'Nama Posyandu',
-  'Nama Lengkap', 'NIK', 'Tanggal Lahir', 'No. Telp', 'Alamat', 'Jenis Kelamin',
-  'Status Pendidikan', 'Pekerjaan', 'Golongan Darah',
-  'Berat Badan (kg)', 'Tinggi Badan (cm)', 'Lingkar Perut (cm)', 'LILA (cm)',
-  'Sistolik (mmHg)', 'Diastolik (mmHg)', 'Gula Darah (mg/dL)', 'Kolesterol (mg/dL)', 'Asam Urat (mg/dL)',
-] as const
+// Struktur import mencakup SEMUA seksi pada form pemeriksaan (1–12): identitas,
+// pemeriksaan kesehatan, perkawinan, merokok, riwayat penyakit & PTM, aktivitas
+// fisik, jalan kaki, olahraga, gigi, pola hidup, penglihatan/pendengaran/edukasi,
+// serta pemeriksaan lansia.
+// Spesifikasi kolom adalah SATU sumber (header, sheet Panduan, dan validasi
+// parser memakai daftar yang sama) sehingga template tidak bisa menyimpang.
+
+type PosyanduImportKind = 'date' | 'text' | 'enum' | 'number' | 'integer' | 'multi'
+
+type PosyanduImportField = {
+  header: string
+  wajib: 'Wajib' | 'Opsional' | '-'
+  cara: string
+  kind: PosyanduImportKind
+  options?: readonly string[]
+  items?: readonly { code: string; label: string }[]
+  min?: number
+  max?: number
+}
+
+// Jenis olahraga pada form memuat opsi "Lainnya" (memicu kolom keterangan).
+const POSYANDU_EXERCISE_ITEMS = [...POSYANDU_EXERCISE_TYPES, 'Lainnya'].map((t) => ({ code: t, label: t }))
+const POSYANDU_YES_NO = ['Ya', 'Tidak'] as const
+const POSYANDU_YES_NO_LAINNYA = ['Ya', 'Tidak', 'Lainnya'] as const
+
+const POSYANDU_IMPORT_FIELDS: PosyanduImportField[] = [
+  // ---------- 1. Data Identitas dan Lokasi ----------
+  { header: 'Tanggal Pemeriksaan', wajib: 'Wajib', cara: 'Format YYYY-MM-DD, mis. 2026-12-23', kind: 'date' },
+  { header: 'Sasaran Pasien', wajib: 'Opsional', cara: 'Baru / Lama', kind: 'enum', options: POSYANDU_PATIENT_TARGET_OPTIONS },
+  { header: 'Kelurahan', wajib: 'Wajib', cara: 'Nama persis seperti menu Wilayah, mis. PADASUKA — harus termasuk wilayah posyandu (Padasuka/Setiamanah)', kind: 'text' },
+  { header: 'RW', wajib: 'Opsional', cara: 'Nomor RW pada kelurahan tsb; kosongkan bila tidak diketahui. Format sel Teks (nol depan "01" tetap diterima)', kind: 'text' },
+  { header: 'RT', wajib: 'Opsional', cara: 'Nomor RT pada RW tsb; kosongkan bila tidak diketahui', kind: 'text' },
+  { header: 'Nama Posyandu', wajib: 'Wajib', cara: 'Harus ada di tab Master Posyandu dan sesuai wilayah kelurahan', kind: 'text' },
+  { header: 'Nama Lengkap', wajib: 'Wajib', cara: 'Sesuai KTP', kind: 'text' },
+  { header: 'NIK', wajib: 'Wajib', cara: '16 digit angka (format sel Teks). NIK baru membuat peserta baru; NIK lama memakai data peserta tersebut', kind: 'text' },
+  { header: 'Tanggal Lahir', wajib: 'Opsional', cara: 'Format YYYY-MM-DD; tidak boleh melebihi tanggal pemeriksaan. Umur (Tahun/Bulan/Hari) dihitung & disimpan otomatis', kind: 'date' },
+  { header: 'No. Telp', wajib: 'Opsional', cara: 'Format sel Teks agar nol depan tidak hilang, mis. 081234567890', kind: 'text' },
+  { header: 'Alamat', wajib: 'Opsional', cara: 'Alamat rumah peserta', kind: 'text' },
+  { header: 'Jenis Kelamin', wajib: 'Opsional', cara: 'Laki-Laki / Perempuan', kind: 'enum', options: POSYANDU_GENDER_OPTIONS },
+  { header: 'Status Pendidikan', wajib: 'Opsional', cara: 'SD/Sederajat, SMP/Sederajat, SMA/SMK/Sederajat, D1, D3, D4, S1, S2, S3, > S3', kind: 'enum', options: POSYANDU_EDUCATION_OPTIONS },
+  { header: 'Pekerjaan', wajib: 'Opsional', cara: 'Belum Bekerja, Buruh, Dokter/Bidan, Dosen/Guru, Ibu Rumah Tangga, Karyawan/Pegawai, Pedagang/Wiraswasta, Pelajar, Pengemudi, Pensiunan, PNS, TNI/POLRI, BUMN, Lainnya', kind: 'enum', options: POSYANDU_OCCUPATION_OPTIONS },
+  { header: 'Golongan Darah', wajib: 'Opsional', cara: 'A / B / O / AB', kind: 'enum', options: POSYANDU_BLOOD_TYPE_OPTIONS },
+  // ---------- 2. Pemeriksaan Kesehatan ----------
+  { header: 'Berat Badan (kg)', wajib: 'Opsional', cara: 'Angka ≥ 0; desimal boleh koma (mis. 62,5)', kind: 'number', min: 0 },
+  { header: 'Tinggi Badan (cm)', wajib: 'Opsional', cara: 'Angka ≥ 0', kind: 'number', min: 0 },
+  { header: 'Lingkar Perut (cm)', wajib: 'Opsional', cara: 'Angka ≥ 0', kind: 'number', min: 0 },
+  { header: 'LILA (cm)', wajib: 'Opsional', cara: 'Lingkar Lengan Atas; angka ≥ 0 (tidak boleh negatif)', kind: 'number', min: 0 },
+  { header: 'Sistolik (mmHg)', wajib: 'Opsional', cara: 'Bilangan bulat', kind: 'integer', min: 0 },
+  { header: 'Diastolik (mmHg)', wajib: 'Opsional', cara: 'Bilangan bulat', kind: 'integer', min: 0 },
+  { header: 'Pemeriksaan Gula Darah', wajib: 'Opsional', cara: 'Sewaktu / Puasa / Lainnya', kind: 'enum', options: ['Sewaktu', 'Puasa', 'Lainnya'] },
+  { header: 'Keterangan Gula Darah', wajib: 'Opsional', cara: 'Hanya dipakai bila Pemeriksaan Gula Darah = Lainnya; selain itu diabaikan', kind: 'text' },
+  { header: 'Hasil Gula Darah (mg/dL)', wajib: 'Opsional', cara: 'Angka ≥ 0', kind: 'number', min: 0 },
+  { header: 'Kolesterol (mg/dL)', wajib: 'Opsional', cara: 'Angka ≥ 0', kind: 'number', min: 0 },
+  { header: 'Asam Urat (mg/dL)', wajib: 'Opsional', cara: 'Angka ≥ 0', kind: 'number', min: 0 },
+  // ---------- 3. Status Perkawinan dan Kehamilan ----------
+  { header: 'Status Perkawinan', wajib: 'Opsional', cara: 'Menikah / Belum Menikah / Cerai Mati / Cerai Hidup', kind: 'enum', options: ['Menikah', 'Belum Menikah', 'Cerai Mati', 'Cerai Hidup'] },
+  { header: 'Sedang Hamil', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: POSYANDU_YES_NO },
+  { header: 'Ada Rencana Hamil', wajib: 'Opsional', cara: 'Ya / Tidak; hanya dipakai bila Sedang Hamil = Tidak', kind: 'enum', options: POSYANDU_YES_NO },
+  { header: 'Menggunakan KB', wajib: 'Opsional', cara: 'Ya / Tidak / Lainnya; hanya dipakai bila Sedang Hamil = Tidak', kind: 'enum', options: POSYANDU_YES_NO_LAINNYA },
+  { header: 'Keterangan KB', wajib: 'Opsional', cara: 'Hanya dipakai bila Menggunakan KB = Lainnya', kind: 'text' },
+  // ---------- 4. Riwayat Merokok ----------
+  { header: 'Riwayat Merokok', wajib: 'Opsional', cara: 'Tidak Pernah Merokok / Pernah Merokok (15 Tahun Terakhir) / Merokok', kind: 'enum', options: ['Tidak Pernah Merokok', 'Pernah Merokok (15 Tahun Terakhir)', 'Merokok'] },
+  { header: 'Batang per Hari', wajib: 'Opsional', cara: 'Bilangan bulat; hanya dipakai bila Riwayat Merokok = Merokok', kind: 'integer', min: 0 },
+  { header: 'Jenis Rokok', wajib: 'Opsional', cara: 'Elektrik / Konvensional / Keduanya; hanya dipakai bila Merokok', kind: 'enum', options: ['Elektrik', 'Konvensional', 'Keduanya'] },
+  { header: 'Di Rumah Ada yang Merokok', wajib: 'Opsional', cara: 'Ya / Tidak; hanya dipakai bila Riwayat Merokok = Merokok', kind: 'enum', options: POSYANDU_YES_NO },
+  { header: 'Lokasi Merokok', wajib: 'Opsional', cara: 'Di Dalam Rumah / Di Luar Rumah / Keduanya; hanya dipakai bila Di Rumah = Ya', kind: 'enum', options: ['Di Dalam Rumah', 'Di Luar Rumah', 'Keduanya'] },
+  // ---------- 5. Riwayat Penyakit ----------
+  { header: 'Riwayat Batuk', wajib: 'Opsional', cara: 'Tidak Pernah / Kurang dari 1 Minggu / Lebih dari 1 Minggu', kind: 'enum', options: ['Tidak Pernah', 'Kurang dari 1 Minggu', 'Lebih dari 1 Minggu'] },
+  { header: 'Riwayat Kolesterol Tinggi', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: POSYANDU_YES_NO },
+  { header: 'Riwayat Kusta', wajib: 'Opsional', cara: 'Ya / Tidak / Lainnya', kind: 'enum', options: POSYANDU_YES_NO_LAINNYA },
+  { header: 'Keterangan Kusta', wajib: 'Opsional', cara: 'Hanya dipakai bila Riwayat Kusta = Lainnya', kind: 'text' },
+  { header: 'Riwayat Penyakit Kulit', wajib: 'Opsional', cara: 'Ya / Tidak / Lainnya', kind: 'enum', options: POSYANDU_YES_NO_LAINNYA },
+  { header: 'Keterangan Penyakit Kulit', wajib: 'Opsional', cara: 'Hanya dipakai bila Riwayat Penyakit Kulit = Lainnya', kind: 'text' },
+  { header: 'Riwayat TB Baru', wajib: 'Opsional', cara: 'Ya / Tidak / Lainnya', kind: 'enum', options: POSYANDU_YES_NO_LAINNYA },
+  { header: 'Keterangan TB Baru', wajib: 'Opsional', cara: 'Hanya dipakai bila Riwayat TB Baru = Lainnya', kind: 'text' },
+  { header: 'Riwayat PTM Pada Keluarga', wajib: 'Opsional', cara: 'Satu pilihan: Benjolan Abnormal Pada Payudara, Kolesterol Tinggi, Asma, Diabetes, Kanker, Jantung, Stroke', kind: 'enum', options: POSYANDU_PTM_HISTORY_OPTIONS },
+  { header: 'Riwayat PTM Diri Sendiri', wajib: 'Opsional', cara: 'Satu pilihan seperti Riwayat PTM Pada Keluarga', kind: 'enum', options: POSYANDU_PTM_HISTORY_OPTIONS },
+  // ---------- 6. Aktivitas Fisik Harian ----------
+  { header: 'Aktivitas Fisik', wajib: 'Opsional', cara: 'Ya / Tidak / Lainnya', kind: 'enum', options: POSYANDU_YES_NO_LAINNYA },
+  { header: 'Jenis Aktivitas', wajib: 'Opsional', cara: 'Boleh lebih dari satu, dipisah koma/ titik koma: Memasak; Mencuci; Mengasuh Anak; Mengangkat Beban. Hanya dipakai bila Aktivitas Fisik = Ya', kind: 'multi', items: POSYANDU_ACTIVITY_ITEMS },
+  { header: 'Hari Aktivitas per Minggu', wajib: 'Opsional', cara: 'Bilangan bulat 1–7; hanya dipakai bila Aktivitas Fisik = Ya', kind: 'integer', min: 1, max: 7 },
+  { header: 'Keterangan Aktivitas Fisik', wajib: 'Opsional', cara: 'Hanya dipakai bila Aktivitas Fisik = Lainnya', kind: 'text' },
+  // ---------- 7. Aktivitas Berjalan Kaki ----------
+  { header: 'Berjalan Kaki', wajib: 'Opsional', cara: 'Ya / Tidak / Lainnya', kind: 'enum', options: POSYANDU_YES_NO_LAINNYA },
+  { header: 'Kali Berjalan per Minggu', wajib: 'Opsional', cara: 'Bilangan bulat; hanya dipakai bila Berjalan Kaki = Ya', kind: 'integer', min: 0 },
+  { header: 'Keterangan Berjalan Kaki', wajib: 'Opsional', cara: 'Hanya dipakai bila Berjalan Kaki = Lainnya', kind: 'text' },
+  // ---------- 8. Aktivitas Olahraga ----------
+  { header: 'Olahraga', wajib: 'Opsional', cara: 'Ya / Tidak / Lainnya', kind: 'enum', options: POSYANDU_YES_NO_LAINNYA },
+  { header: 'Jenis Olahraga', wajib: 'Opsional', cara: 'Boleh lebih dari satu, dipisah koma/titik koma: Senam Aerobik; Sepak Bola; Bersepeda; Berenang; Lainnya. Hanya dipakai bila Olahraga = Ya', kind: 'multi', items: POSYANDU_EXERCISE_ITEMS },
+  { header: 'Hari Olahraga per Minggu', wajib: 'Opsional', cara: 'Bilangan bulat; hanya dipakai bila Olahraga = Ya', kind: 'integer', min: 0 },
+  { header: 'Keterangan Olahraga', wajib: 'Opsional', cara: 'Dipakai bila Olahraga = Lainnya atau Jenis Olahraga memuat Lainnya', kind: 'text' },
+  // ---------- 9. Pemeriksaan Kesehatan Gigi ----------
+  { header: 'Karies Gigi', wajib: 'Opsional', cara: 'Ya / Tidak / Lainnya', kind: 'enum', options: POSYANDU_YES_NO_LAINNYA },
+  { header: 'Jumlah Karies', wajib: 'Opsional', cara: 'Bilangan bulat; hanya dipakai bila Karies Gigi = Ya', kind: 'integer', min: 0 },
+  { header: 'Keterangan Karies', wajib: 'Opsional', cara: 'Hanya dipakai bila Karies Gigi = Lainnya', kind: 'text' },
+  { header: 'Gigi Hilang/Dicabut', wajib: 'Opsional', cara: 'Ya / Tidak / Lainnya', kind: 'enum', options: POSYANDU_YES_NO_LAINNYA },
+  { header: 'Jumlah Gigi Hilang', wajib: 'Opsional', cara: 'Bilangan bulat; hanya dipakai bila Gigi Hilang/Dicabut = Ya', kind: 'integer', min: 0 },
+  { header: 'Keterangan Gigi Hilang', wajib: 'Opsional', cara: 'Hanya dipakai bila Gigi Hilang/Dicabut = Lainnya', kind: 'text' },
+  { header: 'Gigi Goyang', wajib: 'Opsional', cara: 'Ya / Tidak / Lainnya', kind: 'enum', options: POSYANDU_YES_NO_LAINNYA },
+  { header: 'Jumlah Gigi Goyang', wajib: 'Opsional', cara: 'Bilangan bulat; hanya dipakai bila Gigi Goyang = Ya', kind: 'integer', min: 0 },
+  { header: 'Keterangan Gigi Goyang', wajib: 'Opsional', cara: 'Hanya dipakai bila Gigi Goyang = Lainnya', kind: 'text' },
+  // ---------- 10. Pola Hidup dan Faktor Risiko ----------
+  { header: 'Gula Berlebih', wajib: 'Opsional', cara: 'Ya / Tidak (kosong = belum diisi, bukan Tidak)', kind: 'enum', options: POSYANDU_YES_NO },
+  { header: 'Garam Berlebih', wajib: 'Opsional', cara: 'Ya / Tidak (kosong = belum diisi, bukan Tidak)', kind: 'enum', options: POSYANDU_YES_NO },
+  { header: 'Lemak Berlebih', wajib: 'Opsional', cara: 'Ya / Tidak (kosong = belum diisi, bukan Tidak)', kind: 'enum', options: POSYANDU_YES_NO },
+  { header: 'Kurang Makan Buah dan Sayur', wajib: 'Opsional', cara: 'Ya / Tidak (kosong = belum diisi, bukan Tidak)', kind: 'enum', options: POSYANDU_YES_NO },
+  { header: 'Konsumsi Alkohol', wajib: 'Opsional', cara: 'Ya / Tidak (kosong = belum diisi, bukan Tidak)', kind: 'enum', options: POSYANDU_YES_NO },
+  // ---------- 11. Penglihatan, Pendengaran dan Edukasi ----------
+  { header: 'Menggunakan Kacamata', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: POSYANDU_YES_NO },
+  { header: 'Jenis Kacamata', wajib: 'Opsional', cara: 'Plus / Minus / Silindris / Progresif / Minus + Silindris; hanya dipakai bila Menggunakan Kacamata = Ya', kind: 'enum', options: POSYANDU_GLASSES_TYPE_OPTIONS },
+  { header: 'Ukuran Kacamata', wajib: 'Opsional', cara: 'Angka desimal (boleh negatif untuk lensa minus, mis. -2,50); hanya dipakai bila Menggunakan Kacamata = Ya', kind: 'number' },
+  { header: 'Gangguan Pendengaran Telinga Kiri', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: POSYANDU_YES_NO },
+  { header: 'Gangguan Pendengaran Telinga Kanan', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: POSYANDU_YES_NO },
+  { header: 'Edukasi', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: POSYANDU_YES_NO },
+  // ---------- 12. Pemeriksaan Lansia ----------
+  { header: 'Tingkat Kemandirian', wajib: 'Opsional', cara: 'A Mandiri / B Ketergantungan / C Ketergantungan Total / D Bukan Lansia. Usia < 60 tahun otomatis D; usia ≥ 60 tahun hanya A/B/C', kind: 'enum', options: ['A', 'B', 'C', 'D'] },
+  { header: 'Hasil Skrining Sekilas', wajib: 'Opsional', cara: 'DBN / Rujuk / Tidak Dilakukan Pemeriksaan; hanya untuk usia ≥ 60 tahun (selain itu diabaikan)', kind: 'enum', options: POSYANDU_ELDERLY_SCREENING_OPTIONS },
+]
+
+const POSYANDU_IMPORT_HEADERS = POSYANDU_IMPORT_FIELDS.map((f) => f.header)
+const POSYANDU_IMPORT_FIELD_BY_HEADER = new Map<string, PosyanduImportField>(
+  POSYANDU_IMPORT_FIELDS.map((f) => [f.header, f] as const),
+)
 
 type PosyanduImportRow = {
   rowNum: number
@@ -7793,44 +7907,52 @@ type PosyanduImportRow = {
 
 function downloadPosyanduImportTemplate() {
   const header = [...POSYANDU_IMPORT_HEADERS]
-  const exampleA: (string | number)[] = [
-    '2026-12-23', 'Baru', 'PADASUKA', '21', '5', 'Melati 21B',
-    'Contoh Peserta Satu', '3273010101010001', '1980-05-12', '081234567890',
-    'Jl. Contoh No. 1', 'Laki-Laki', 'SMA/SMK/Sederajat', 'Pedagang/Wiraswasta', 'O',
-    62.5, 160, 80, 25, 120, 80, 100, 180, 4.5,
-  ]
-  const exampleB: (string | number)[] = [
-    '2026-12-23', 'Lama', 'SETIAMANAH', '', '', '(2) Sedap Malam',
-    'Contoh Peserta Dua', '3273010101020002', '1990-03-05', '',
-    'Jl. Contoh No. 2', 'Perempuan', 'D3', 'Karyawan/Pegawai', 'A',
-    55, 155, 72, 23, 110, 70, 90, 160, 3.8,
-  ]
+  // Contoh baris dibuat dari daftar header agar urutannya tidak mungkin salah.
+  const exampleFrom = (values: Record<string, string | number>): (string | number)[] =>
+    header.map((h) => (values[h] ?? ''))
+  const exampleA = exampleFrom({
+    'Tanggal Pemeriksaan': '2026-12-23', 'Sasaran Pasien': 'Baru', 'Kelurahan': 'PADASUKA', 'RW': '21', 'RT': '5',
+    'Nama Posyandu': 'Melati 21B', 'Nama Lengkap': 'Contoh Peserta Satu', 'NIK': '3273010101010001',
+    'Tanggal Lahir': '1980-05-12', 'No. Telp': '081234567890', 'Alamat': 'Jl. Contoh No. 1',
+    'Jenis Kelamin': 'Laki-Laki', 'Status Pendidikan': 'SMA/SMK/Sederajat', 'Pekerjaan': 'Pedagang/Wiraswasta', 'Golongan Darah': 'O',
+    'Berat Badan (kg)': 62.5, 'Tinggi Badan (cm)': 168, 'Lingkar Perut (cm)': 84, 'LILA (cm)': 26,
+    'Sistolik (mmHg)': 120, 'Diastolik (mmHg)': 80, 'Pemeriksaan Gula Darah': 'Sewaktu',
+    'Hasil Gula Darah (mg/dL)': 100, 'Kolesterol (mg/dL)': 180, 'Asam Urat (mg/dL)': 4.5,
+    'Status Perkawinan': 'Menikah', 'Sedang Hamil': 'Tidak', 'Menggunakan KB': 'Ya',
+    'Riwayat Merokok': 'Tidak Pernah Merokok', 'Riwayat Batuk': 'Tidak Pernah',
+    'Riwayat PTM Diri Sendiri': 'Kolesterol Tinggi',
+    'Aktivitas Fisik': 'Ya', 'Jenis Aktivitas': 'Memasak; Mencuci', 'Hari Aktivitas per Minggu': 5,
+    'Berjalan Kaki': 'Ya', 'Kali Berjalan per Minggu': 3,
+    'Olahraga': 'Ya', 'Jenis Olahraga': 'Bersepeda', 'Hari Olahraga per Minggu': 2,
+    'Karies Gigi': 'Tidak', 'Gigi Hilang/Dicabut': 'Tidak', 'Gigi Goyang': 'Tidak',
+    'Gula Berlebih': 'Tidak', 'Garam Berlebih': 'Ya', 'Lemak Berlebih': 'Tidak',
+    'Kurang Makan Buah dan Sayur': 'Ya', 'Konsumsi Alkohol': 'Tidak',
+    'Menggunakan Kacamata': 'Tidak', 'Gangguan Pendengaran Telinga Kiri': 'Tidak',
+    'Gangguan Pendengaran Telinga Kanan': 'Tidak', 'Edukasi': 'Ya',
+    'Tingkat Kemandirian': 'D',
+  })
+  const exampleB = exampleFrom({
+    'Tanggal Pemeriksaan': '2026-12-23', 'Sasaran Pasien': 'Lama', 'Kelurahan': 'SETIAMANAH',
+    'Nama Posyandu': '(2) Sedap Malam', 'Nama Lengkap': 'Contoh Peserta Dua', 'NIK': '3273010101020002',
+    'Tanggal Lahir': '1958-03-05', 'Alamat': 'Jl. Contoh No. 2',
+    'Jenis Kelamin': 'Perempuan', 'Status Pendidikan': 'D3', 'Pekerjaan': 'Karyawan/Pegawai', 'Golongan Darah': 'A',
+    'Berat Badan (kg)': 55.5, 'Tinggi Badan (cm)': 152, 'LILA (cm)': 23,
+    'Sistolik (mmHg)': 110, 'Diastolik (mmHg)': 70,
+    'Status Perkawinan': 'Menikah', 'Sedang Hamil': 'Tidak',
+    'Riwayat PTM Pada Keluarga': 'Diabetes', 'Riwayat PTM Diri Sendiri': 'Jantung',
+    'Menggunakan Kacamata': 'Ya', 'Jenis Kacamata': 'Minus', 'Ukuran Kacamata': -1.5,
+    'Edukasi': 'Ya', 'Tingkat Kemandirian': 'A', 'Hasil Skrining Sekilas': 'DBN',
+  })
   const dataWs = XLSX.utils.aoa_to_sheet([header])
-  dataWs['!cols'] = header.map(() => ({ wch: 21 }))
+  dataWs['!cols'] = header.map(() => ({ wch: 22 }))
   const exampleWs = XLSX.utils.aoa_to_sheet([header, exampleA, exampleB])
   exampleWs['!cols'] = dataWs['!cols']
   const panduanHeader = ['Kolom', 'Wajib?', 'Cara Isi']
-  const panduanRows: string[][] = [
-    ['Tanggal Pemeriksaan', 'Wajib', 'Format YYYY-MM-DD, mis. 2026-12-23'],
-    ['Sasaran Pasien', 'Opsional', 'Baru / Lama (boleh dikosongkan)'],
-    ['Kelurahan', 'Wajib', 'Nama persis seperti di menu Wilayah, mis. PADASUKA — harus termasuk wilayah posyandu (Padasuka/Setiamanah)'],
-    ['RW', 'Opsional', 'Nomor RW pada kelurahan tsb. Kosongkan bila tidak diketahui. Format sel: Teks (nol depan "01" tetap diterima)'],
-    ['RT', 'Opsional', 'Nomor RT pada RW tsb. Kosongkan bila tidak diketahui'],
-    ['Nama Posyandu', 'Wajib', 'Harus ada di tab Master Posyandu dan sesuai wilayah kelurahan (pencocokan tidak peka huruf besar/kecil)'],
-    ['Nama Lengkap', 'Wajib', 'Sesuai KTP'],
-    ['NIK', 'Wajib', '16 digit angka. Bila sudah ada di master peserta, data peserta lama akan dipakai ulang'],
-    ['Tanggal Lahir', 'Opsional', 'Format YYYY-MM-DD; tidak boleh melebihi tanggal pemeriksaan'],
-    ['No. Telp', 'Opsional', 'Bebas, mis. 081234567890'],
-    ['Alamat', 'Opsional', 'Alamat rumah peserta'],
-    ['Jenis Kelamin', 'Opsional', 'Laki-Laki / Perempuan'],
-    ['Status Pendidikan', 'Opsional', 'SD/Sederajat, SMP/Sederajat, SMA/SMK/Sederajat, D1, D3, D4, S1, S2, S3, > S3'],
-    ['Pekerjaan', 'Opsional', 'Belum Bekerja, Buruh, Dokter/Bidan, Dosen/Guru, Ibu Rumah Tangga, Karyawan/Pegawai, Pedagang/Wiraswasta, Pelajar, Pengemudi, Pensiunan, PNS, TNI/POLRI, BUMN, Lainnya'],
-    ['Golongan Darah', 'Opsional', 'A / B / O / AB'],
-    ['Berat Badan s.d. Asam Urat', 'Opsional', 'Angka; desimal boleh memakai koma (mis. 62,5). Sistolik & Diastolik harus bilangan bulat; LILA tidak boleh negatif. Kosongkan bila belum diperiksa'],
-    ['Riwayat / pola hidup / lansia', '-', 'Tidak ada di template ini — isi lewat tombol Edit setelah data tersimpan'],
-  ]
+  const panduanRows: string[][] = POSYANDU_IMPORT_FIELDS.map((f) => [f.header, f.wajib, f.cara])
+  panduanRows.push(['Umur', '-', 'Tidak ada kolomnya: dihitung otomatis dari Tanggal Lahir s.d. Tanggal Pemeriksaan (Tahun/Bulan/Hari).'])
+  panduanRows.push(['Kosong = belum diisi', '-', 'Kolom opsional yang dikosongkan TIDAK dianggap "Tidak" — hanya pilihan Ya/Tidak yang diketik yang tersimpan.'])
   const panduanWs = XLSX.utils.aoa_to_sheet([panduanHeader, ...panduanRows])
-  panduanWs['!cols'] = [{ wch: 34 }, { wch: 12 }, { wch: 96 }]
+  panduanWs['!cols'] = [{ wch: 34 }, { wch: 12 }, { wch: 100 }]
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, dataWs, 'Data')
   XLSX.utils.book_append_sheet(wb, exampleWs, 'Contoh')
@@ -8771,9 +8893,10 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   }
 
   // ---------- Import massal (template Excel) ----------
-  // Parse baris Excel menjadi data siap simpan. Semua referensi (kelurahan, RW,
-  // RT, nama posyandu, enum) divalidasi di sini agar kesalahan tampil SEBELUM
-  // ada data tersimpan — pola sama dengan import Entry Data.
+  // Parse baris Excel menjadi data siap simpan untuk SEMUA seksi (1–12).
+  // Referensi (kelurahan, RW, RT, nama posyandu), enum, angka, dan tanggal
+  // divalidasi per baris di sini agar kesalahan tampil SEBELUM ada data
+  // tersimpan — pola sama dengan import Entry Data.
   async function parsePosyanduImportRows(rows: unknown[][]): Promise<{ parsed: PosyanduImportRow[]; errors: string[]; warnings: string[] }> {
     const errors: string[] = []
     const warnings: string[] = []
@@ -8782,9 +8905,10 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     header.forEach((h, i) => { if (h && colIndex[h] === undefined) colIndex[h] = i })
     const missing = POSYANDU_IMPORT_HEADERS.filter((h) => colIndex[h] === undefined)
     if (missing.length > 0) return { parsed: [], errors: [`Header wajib tidak ditemukan: ${missing.join(', ')}. Unduh template terbaru.`], warnings }
-    const unknown = header.filter((h) => h && !(POSYANDU_IMPORT_HEADERS as readonly string[]).includes(h))
+    const unknown = header.filter((h) => h && !POSYANDU_IMPORT_FIELD_BY_HEADER.has(h))
     if (unknown.length > 0) return { parsed: [], errors: [`Header tidak dikenal: ${unknown.join(', ')}. Hapus kolom ini atau gunakan template terbaru.`], warnings }
-    const cell = (r: unknown[], name: string): unknown => {
+
+    const cellOf = (r: unknown[], name: string): unknown => {
       const v = r[colIndex[name]]
       return v === null || v === undefined ? '' : v
     }
@@ -8797,9 +8921,57 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       const prefix = `Baris ${i + 2}:`
       let rowError = false
 
-      const examDate = parseImportDate(cell(rowArray, 'Tanggal Pemeriksaan'))
-      if (!examDate) { errors.push(`${prefix} Tanggal Pemeriksaan tidak valid (format YYYY-MM-DD).`); return }
-      const kelName = cleanImportText(cell(rowArray, 'Kelurahan'))
+      // Pembaca nilai: kondisi mengikuti aturan tampilan pada form — nilai pada
+      // kolom yang tidak relevan diabaikan (dengan peringatan), bukan disimpan.
+      const textOf = (name: string, condition?: boolean): string => {
+        const raw = cleanImportText(cellOf(rowArray, name))
+        if (!raw) return ''
+        if (condition === false) { warnings.push(`${prefix} ${name} diabaikan (tidak relevan dengan jawaban utama).`); return '' }
+        return raw
+      }
+      const enumOf = (name: string, condition?: boolean): string => {
+        const raw = textOf(name, condition)
+        if (!raw) return ''
+        const options = POSYANDU_IMPORT_FIELD_BY_HEADER.get(name)?.options ?? []
+        const match = options.find((o) => o.toLowerCase() === raw.toLowerCase())
+        if (!match) { errors.push(`${prefix} ${name} "${raw}" tidak dikenal. Pilihan: ${options.join(', ')}.`); rowError = true; return '' }
+        return match
+      }
+      const numOf = (name: string, condition?: boolean): number | null => {
+        const raw = textOf(name, condition)
+        if (!raw) return null
+        const spec = POSYANDU_IMPORT_FIELD_BY_HEADER.get(name)
+        const value = posyanduNumber(raw)
+        if (value === null) { errors.push(`${prefix} ${name} harus berupa angka.`); rowError = true; return null }
+        if (spec?.kind === 'integer' && !Number.isInteger(value)) { errors.push(`${prefix} ${name} harus bilangan bulat.`); rowError = true; return null }
+        if (spec?.min !== undefined && value < spec.min) { errors.push(`${prefix} ${name} tidak boleh kurang dari ${spec.min}.`); rowError = true; return null }
+        if (spec?.max !== undefined && value > spec.max) { errors.push(`${prefix} ${name} tidak boleh lebih dari ${spec.max}.`); rowError = true; return null }
+        return value
+      }
+      const multiOf = (name: string, condition?: boolean): string[] => {
+        const raw = textOf(name, condition)
+        if (!raw) return []
+        const items = POSYANDU_IMPORT_FIELD_BY_HEADER.get(name)?.items ?? []
+        const codes: string[] = []
+        raw.split(/[;,]/).map((part) => cleanImportText(part)).filter(Boolean).forEach((part) => {
+          const item = items.find((it) => it.label.toLowerCase() === part.toLowerCase() || it.code.toLowerCase() === part.toLowerCase())
+          if (!item) { errors.push(`${prefix} ${name} "${part}" tidak dikenal. Pilihan: ${items.map((it) => it.label).join(', ')}.`); rowError = true; return }
+          if (!codes.includes(item.code)) codes.push(item.code)
+        })
+        return codes
+      }
+      const dateOf = (name: string, required: boolean): string => {
+        const raw = cleanImportText(cellOf(rowArray, name))
+        if (!raw) { if (required) errors.push(`${prefix} ${name} wajib diisi (format YYYY-MM-DD).`); return '' }
+        const iso = parseImportDate(raw)
+        if (!iso) { errors.push(`${prefix} ${name} tidak valid (format YYYY-MM-DD).`); rowError = true; return '' }
+        return iso
+      }
+
+      // ===== 1. Data Identitas dan Lokasi =====
+      const examDate = dateOf('Tanggal Pemeriksaan', true)
+      if (!examDate) return
+      const kelName = textOf('Kelurahan')
       const kel = kelurahan.find((k) => cleanImportText(k.name).toLowerCase() === kelName.toLowerCase())
       if (!kel) { errors.push(`${prefix} Kelurahan "${kelName || '-'}" tidak ditemukan.`); return }
       const wilayah = wilayahFromKelurahan(kel.id)
@@ -8808,7 +8980,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
 
       // RW & RT opsional — kader otomatis memakai pemetaan wilayahnya bila kosong.
       let rwId = ''
-      const rwName = cleanImportText(cell(rowArray, 'RW'))
+      const rwName = textOf('RW')
       if (rwName) {
         const rwInKel = rw.filter((w) => w.kelurahanId === kel.id)
         const rwItem = rwInKel.find((w) => cleanImportText(w.name) === rwName)
@@ -8820,7 +8992,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         rwId = profile.rwId
       }
       let rtId = ''
-      const rtName = cleanImportText(cell(rowArray, 'RT'))
+      const rtName = textOf('RT')
       if (rtName) {
         const rtScope = rwId
           ? rt.filter((t) => t.rwId === rwId)
@@ -8834,64 +9006,140 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         rtId = kaderDefaultRtId
       }
 
-      const posName = cleanImportText(cell(rowArray, 'Nama Posyandu'))
+      const posName = textOf('Nama Posyandu')
       const pos = posyanduList.find((p) =>
         p.wilayah === wilayah
         && cleanImportText(p.name).toLowerCase() === posName.toLowerCase()
         && kaderPosyanduVisible(p))
       if (!pos) { errors.push(`${prefix} Nama Posyandu "${posName || '-'}" tidak ditemukan di wilayah ${wilayah}.`); return }
 
-      const fullName = cleanImportText(cell(rowArray, 'Nama Lengkap'))
+      const fullName = textOf('Nama Lengkap')
       if (!fullName) { errors.push(`${prefix} Nama Lengkap wajib diisi.`); return }
-      const nik = cleanImportText(cell(rowArray, 'NIK'))
+      const nik = cleanImportText(cellOf(rowArray, 'NIK'))
       if (!/^\d{16}$/.test(nik)) { errors.push(`${prefix} NIK harus 16 digit angka.`); return }
+      const birthDate = dateOf('Tanggal Lahir', false)
+      if (birthDate && posyanduAgeParts(birthDate, examDate) === null) {
+        errors.push(`${prefix} Tanggal Lahir tidak boleh melebihi tanggal pemeriksaan.`)
+        return
+      }
+      const ageParts = birthDate ? posyanduAgeParts(birthDate, examDate) : null
 
-      const birthRaw = cleanImportText(cell(rowArray, 'Tanggal Lahir'))
-      let birthDate = ''
-      if (birthRaw) {
-        birthDate = parseImportDate(birthRaw) ?? ''
-        if (!birthDate) { errors.push(`${prefix} Tanggal Lahir tidak valid (format YYYY-MM-DD).`); return }
-        if (posyanduAgeParts(birthDate, examDate) === null) { errors.push(`${prefix} Tanggal Lahir tidak boleh melebihi tanggal pemeriksaan.`); return }
+      const patientTarget = enumOf('Sasaran Pasien')
+      const gender = enumOf('Jenis Kelamin')
+      const education = enumOf('Status Pendidikan')
+      const occupation = enumOf('Pekerjaan')
+      const bloodType = enumOf('Golongan Darah')
+      const address = textOf('Alamat')
+      const phone = textOf('No. Telp')
+
+      // ===== 2. Pemeriksaan Kesehatan =====
+      const weight = numOf('Berat Badan (kg)')
+      const height = numOf('Tinggi Badan (cm)')
+      const waist = numOf('Lingkar Perut (cm)')
+      const lila = numOf('LILA (cm)')
+      const syst = numOf('Sistolik (mmHg)')
+      const diast = numOf('Diastolik (mmHg)')
+      const sugarType = enumOf('Pemeriksaan Gula Darah')
+      const sugarNote = textOf('Keterangan Gula Darah', sugarType === 'Lainnya')
+      const sugarResult = numOf('Hasil Gula Darah (mg/dL)')
+      const cholesterol = numOf('Kolesterol (mg/dL)')
+      const uric = numOf('Asam Urat (mg/dL)')
+
+      // ===== 3. Status Perkawinan dan Kehamilan =====
+      const marital = enumOf('Status Perkawinan')
+      const pregnant = enumOf('Sedang Hamil')
+      const pregnancyPlan = enumOf('Ada Rencana Hamil', pregnant === 'Tidak')
+      const kb = enumOf('Menggunakan KB', pregnant === 'Tidak')
+      const kbNote = textOf('Keterangan KB', kb === 'Lainnya')
+
+      // ===== 4. Riwayat Merokok =====
+      const smoke = enumOf('Riwayat Merokok')
+      const cigs = numOf('Batang per Hari', smoke === 'Merokok')
+      const cigType = enumOf('Jenis Rokok', smoke === 'Merokok')
+      const household = enumOf('Di Rumah Ada yang Merokok', smoke === 'Merokok')
+      const smokeLoc = enumOf('Lokasi Merokok', smoke === 'Merokok' && household === 'Ya')
+
+      // ===== 5. Riwayat Penyakit =====
+      const cough = enumOf('Riwayat Batuk')
+      const highChol = enumOf('Riwayat Kolesterol Tinggi')
+      const leprosy = enumOf('Riwayat Kusta')
+      const leprosyNote = textOf('Keterangan Kusta', leprosy === 'Lainnya')
+      const skin = enumOf('Riwayat Penyakit Kulit')
+      const skinNote = textOf('Keterangan Penyakit Kulit', skin === 'Lainnya')
+      const tb = enumOf('Riwayat TB Baru')
+      const tbNote = textOf('Keterangan TB Baru', tb === 'Lainnya')
+      const ptmFamily = enumOf('Riwayat PTM Pada Keluarga')
+      const ptmSelf = enumOf('Riwayat PTM Diri Sendiri')
+
+      // ===== 6. Aktivitas Fisik Harian =====
+      const activityStatus = enumOf('Aktivitas Fisik')
+      const activityCodes = multiOf('Jenis Aktivitas', activityStatus === 'Ya')
+      const activityDays = numOf('Hari Aktivitas per Minggu', activityStatus === 'Ya')
+      const activityNote = textOf('Keterangan Aktivitas Fisik', activityStatus === 'Lainnya')
+
+      // ===== 7. Aktivitas Berjalan Kaki =====
+      const walking = enumOf('Berjalan Kaki')
+      const walkingFreq = numOf('Kali Berjalan per Minggu', walking === 'Ya')
+      const walkingNote = textOf('Keterangan Berjalan Kaki', walking === 'Lainnya')
+
+      // ===== 8. Aktivitas Olahraga =====
+      const exercise = enumOf('Olahraga')
+      const exerciseTypes = multiOf('Jenis Olahraga', exercise === 'Ya')
+      const exerciseDays = numOf('Hari Olahraga per Minggu', exercise === 'Ya')
+      const exerciseNote = textOf('Keterangan Olahraga', exercise === 'Lainnya' || exerciseTypes.includes('Lainnya'))
+
+      // ===== 9. Pemeriksaan Kesehatan Gigi =====
+      const caries = enumOf('Karies Gigi')
+      const cariesCount = numOf('Jumlah Karies', caries === 'Ya')
+      const cariesNote = textOf('Keterangan Karies', caries === 'Lainnya')
+      const missing = enumOf('Gigi Hilang/Dicabut')
+      const missingCount = numOf('Jumlah Gigi Hilang', missing === 'Ya')
+      const missingNote = textOf('Keterangan Gigi Hilang', missing === 'Lainnya')
+      const loose = enumOf('Gigi Goyang')
+      const looseCount = numOf('Jumlah Gigi Goyang', loose === 'Ya')
+      const looseNote = textOf('Keterangan Gigi Goyang', loose === 'Lainnya')
+
+      // ===== 10. Pola Hidup dan Faktor Risiko =====
+      const excessSugar = enumOf('Gula Berlebih')
+      const excessSalt = enumOf('Garam Berlebih')
+      const excessFat = enumOf('Lemak Berlebih')
+      const lowFruitVeg = enumOf('Kurang Makan Buah dan Sayur')
+      const alcohol = enumOf('Konsumsi Alkohol')
+
+      // ===== 11. Penglihatan, Pendengaran dan Edukasi =====
+      const usesGlasses = enumOf('Menggunakan Kacamata')
+      const glassesType = enumOf('Jenis Kacamata', usesGlasses === 'Ya')
+      const glassesPower = numOf('Ukuran Kacamata', usesGlasses === 'Ya')
+      const hearingLeft = enumOf('Gangguan Pendengaran Telinga Kiri')
+      const hearingRight = enumOf('Gangguan Pendengaran Telinga Kanan')
+      const educationGiven = enumOf('Edukasi')
+
+      // ===== 12. Pemeriksaan Lansia (mengikuti aturan usia pada form) =====
+      let independence = enumOf('Tingkat Kemandirian')
+      let screening = enumOf('Hasil Skrining Sekilas')
+      if (ageParts) {
+        if (ageParts.years < 60) {
+          if (independence && independence !== 'D') warnings.push(`${prefix} usia < 60 tahun — Tingkat Kemandirian otomatis D (nilai "${independence}" diabaikan).`)
+          independence = 'D'
+        } else if (independence === 'D') {
+          warnings.push(`${prefix} pilihan D hanya untuk usia < 60 tahun — Tingkat Kemandirian dikosongkan.`)
+          independence = ''
+        }
+        if (screening && ageParts.years < 60) {
+          warnings.push(`${prefix} Hasil Skrining Sekilas hanya untuk usia ≥ 60 tahun — nilai diabaikan.`)
+          screening = ''
+        }
+      } else if (screening) {
+        warnings.push(`${prefix} Hasil Skrining Sekilas diabaikan karena Tanggal Lahir tidak diisi (usia tidak diketahui).`)
+        screening = ''
       }
 
-      // Enum divalidasi agar tidak melanggar CHECK di database.
-      const enumOf = (name: string, options: readonly string[], label: string): string => {
-        const raw = cleanImportText(cell(rowArray, name))
-        if (!raw) return ''
-        const match = options.find((o) => o.toLowerCase() === raw.toLowerCase())
-        if (!match) { errors.push(`${prefix} ${label} "${raw}" tidak dikenal. Pilihan: ${options.join(', ')}.`); rowError = true; return '' }
-        return match
-      }
-      const patientTarget = enumOf('Sasaran Pasien', POSYANDU_PATIENT_TARGET_OPTIONS, 'Sasaran Pasien')
-      const gender = enumOf('Jenis Kelamin', POSYANDU_GENDER_OPTIONS, 'Jenis Kelamin')
-      const education = enumOf('Status Pendidikan', POSYANDU_EDUCATION_OPTIONS, 'Status Pendidikan')
-      const occupation = enumOf('Pekerjaan', POSYANDU_OCCUPATION_OPTIONS, 'Pekerjaan')
-      const bloodType = enumOf('Golongan Darah', POSYANDU_BLOOD_TYPE_OPTIONS, 'Golongan Darah')
-
-      // Angka; desimal memakai koma atau titik, Sistolik/Diastolik harus bulat.
-      const numOf = (name: string, label: string, opts: { integer?: boolean; min?: number } = {}): number | null => {
-        const raw = cleanImportText(cell(rowArray, name))
-        if (!raw) return null
-        const value = posyanduNumber(raw)
-        if (value === null) { errors.push(`${prefix} ${label} harus berupa angka.`); rowError = true; return null }
-        if (opts.integer && !Number.isInteger(value)) { errors.push(`${prefix} ${label} harus bilangan bulat.`); rowError = true; return null }
-        if (opts.min !== undefined && value < opts.min) { errors.push(`${prefix} ${label} tidak boleh kurang dari ${opts.min}.`); rowError = true; return null }
-        return value
-      }
-      const weight = numOf('Berat Badan (kg)', 'Berat Badan')
-      const height = numOf('Tinggi Badan (cm)', 'Tinggi Badan')
-      const waist = numOf('Lingkar Perut (cm)', 'Lingkar Perut')
-      const lila = numOf('LILA (cm)', 'LILA', { min: 0 })
-      const syst = numOf('Sistolik (mmHg)', 'Sistolik', { integer: true })
-      const diast = numOf('Diastolik (mmHg)', 'Diastolik', { integer: true })
-      const sugar = numOf('Gula Darah (mg/dL)', 'Gula Darah')
-      const cholesterol = numOf('Kolesterol (mg/dL)', 'Kolesterol')
-      const uric = numOf('Asam Urat (mg/dL)', 'Asam Urat')
+      // Satu baris dibuang bila ada kesalahan apa pun (semua error baris terkumpul).
       if (rowError) return
 
-      const ageParts = birthDate ? posyanduAgeParts(birthDate, examDate) : null
       const form: PosyanduForm = {
         ...emptyPosyanduForm(),
+        // 1. Identitas & Lokasi
         exam_date: examDate,
         patient_target: patientTarget,
         kelurahan_id: kel.id,
@@ -8899,27 +9147,93 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         rw_id: rwId,
         rt_id: rtId,
         posyandu_id: pos.id,
-        address: cleanImportText(cell(rowArray, 'Alamat')),
+        address,
         nik,
         full_name: fullName,
         birth_date: birthDate,
-        phone: cleanImportText(cell(rowArray, 'No. Telp')),
+        phone,
         gender,
         education_level: education,
         occupation,
         blood_type: bloodType,
+        age_years: ageParts?.years ?? '',
+        age_months: ageParts?.months ?? '',
+        age_days: ageParts?.days ?? '',
+        // 2. Pemeriksaan Kesehatan
         weight_kg: weight ?? '',
         height_cm: height ?? '',
         waist_cm: waist ?? '',
         arm_cm: lila ?? '',
         bp_sistolik: syst ?? '',
         bp_diastolik: diast ?? '',
-        blood_sugar_result: sugar ?? '',
+        blood_sugar_type: sugarType,
+        blood_sugar_note: sugarNote,
+        blood_sugar_result: sugarResult ?? '',
         cholesterol: cholesterol ?? '',
         uric_acid: uric ?? '',
-        age_years: ageParts?.years ?? '',
-        age_months: ageParts?.months ?? '',
-        age_days: ageParts?.days ?? '',
+        // 3. Perkawinan & Kehamilan
+        marital_status: marital,
+        is_pregnant: pregnant,
+        pregnancy_plan: pregnancyPlan,
+        kb_usage: kb,
+        kb_note: kbNote,
+        // 4. Riwayat Merokok
+        smoking_status: smoke,
+        cigarettes_per_day: cigs ?? '',
+        cigarette_type: cigType,
+        household_smoker: household,
+        smoking_location: smokeLoc,
+        // 5. Riwayat Penyakit
+        cough_history: cough,
+        high_cholesterol: highChol,
+        leprosy,
+        leprosy_note: leprosyNote,
+        skin_disease: skin,
+        skin_disease_note: skinNote,
+        new_tb: tb,
+        new_tb_note: tbNote,
+        ptm_family_history: ptmFamily,
+        ptm_self_history: ptmSelf,
+        // 6. Aktivitas Fisik Harian
+        physical_activity_status: activityStatus,
+        physical_activity_codes: activityCodes,
+        physical_activity_days: activityDays ?? '',
+        physical_activity_note: activityNote,
+        // 7. Berjalan Kaki
+        walking,
+        walking_freq: walkingFreq ?? '',
+        walking_note: walkingNote,
+        // 8. Olahraga
+        exercise,
+        exercise_types: exerciseTypes,
+        exercise_days: exerciseDays ?? '',
+        exercise_note: exerciseNote,
+        // 9. Gigi
+        dental_caries: caries,
+        caries_count: cariesCount ?? '',
+        caries_note: cariesNote,
+        missing_teeth: missing,
+        missing_count: missingCount ?? '',
+        missing_note: missingNote,
+        loose_teeth: loose,
+        loose_count: looseCount ?? '',
+        loose_note: looseNote,
+        // 10. Pola Hidup
+        excess_sugar: excessSugar,
+        excess_salt: excessSalt,
+        excess_fat: excessFat,
+        low_fruit_veg: lowFruitVeg,
+        alcohol_consumption: alcohol,
+        // 11. Penglihatan, Pendengaran & Edukasi
+        uses_glasses: usesGlasses,
+        glasses_type: glassesType,
+        glasses_power: glassesPower ?? '',
+        hearing_left: hearingLeft,
+        hearing_right: hearingRight,
+        education_given: educationGiven,
+        // 12. Pemeriksaan Lansia
+        independence_level: independence,
+        elderly_screening_result: screening,
       }
 
       const prevRow = seenNik.get(nik)
@@ -9035,8 +9349,20 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             if (!created) throw new Error('Gagal menyimpan peserta.')
             participantId = created.id
           }
+          const activityStatus = String(row.form.physical_activity_status ?? '')
+          const activityCodes = Array.isArray(row.form.physical_activity_codes) ? (row.form.physical_activity_codes as string[]) : []
           const examPayload = {
             ...pickPosyanduFields(row.form, POSYANDU_EXAM_COLUMNS),
+            // Rincian aktivitas disimpan sebagai JSONB — pola sama dengan form.
+            physical_activities: activityStatus
+              ? [{
+                  codes: activityStatus === 'Ya' ? activityCodes : [],
+                  code: activityStatus === 'Ya' ? (activityCodes[0] ?? '') : '',
+                  status: activityStatus,
+                  days: activityStatus === 'Ya' ? String(row.form.physical_activity_days ?? '') : '',
+                  note: activityStatus === 'Lainnya' ? String(row.form.physical_activity_note ?? '') : '',
+                }]
+              : [],
             participant_id: participantId,
             created_by: profile.id,
           }

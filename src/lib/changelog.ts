@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-ckg-import-massal',
+    date: '2026-12-23',
+    title: 'Import data massal di CKG dan POSBINDU',
+    items: [
+      'Tombol "Download Template" menyediakan template Excel (sheet Data, Contoh, Panduan) berisi identitas, lokasi, dan pemeriksaan dasar (Seksi 1–2).',
+      'Tombol "Import Excel" membaca .xlsx/.xls/.csv: kesalahan per baris ditampilkan dulu sebelum ada data tersimpan, lalu konfirmasi simpan massal dengan progres.',
+      'NIK baru otomatis membuat peserta baru; NIK yang sudah ada memakai data peserta lama. Kader tetap terkunci pada wilayahnya, sama seperti form manual.',
+    ],
+  },
+  {
     id: '2026-12-23-master-posyandu-akses-terpisah',
     date: '2026-12-23',
     title: 'Akses Master Posyandu kini terpisah (modul Pengguna)',

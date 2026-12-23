@@ -7773,6 +7773,71 @@ const POSYANDU_FORM_SECTIONS = [
   { id: 'lansia', number: 12, label: 'Lansia' },
 ] as const
 
+// ==================== Import massal CKG dan POSBINDU ====================
+// Cakupan: Identitas & Lokasi + Pemeriksaan dasar (Seksi 1–2). Riwayat,
+// pola hidup, dan pemeriksaan lansia diisi lewat tombol Edit per baris.
+const POSYANDU_IMPORT_HEADERS = [
+  'Tanggal Pemeriksaan', 'Sasaran Pasien', 'Kelurahan', 'RW', 'RT', 'Nama Posyandu',
+  'Nama Lengkap', 'NIK', 'Tanggal Lahir', 'No. Telp', 'Alamat', 'Jenis Kelamin',
+  'Status Pendidikan', 'Pekerjaan', 'Golongan Darah',
+  'Berat Badan (kg)', 'Tinggi Badan (cm)', 'Lingkar Perut (cm)', 'LILA (cm)',
+  'Sistolik (mmHg)', 'Diastolik (mmHg)', 'Gula Darah (mg/dL)', 'Kolesterol (mg/dL)', 'Asam Urat (mg/dL)',
+] as const
+
+type PosyanduImportRow = {
+  rowNum: number
+  nik: string
+  fullName: string
+  form: PosyanduForm
+}
+
+function downloadPosyanduImportTemplate() {
+  const header = [...POSYANDU_IMPORT_HEADERS]
+  const exampleA: (string | number)[] = [
+    '2026-12-23', 'Baru', 'PADASUKA', '21', '5', 'Melati 21B',
+    'Contoh Peserta Satu', '3273010101010001', '1980-05-12', '081234567890',
+    'Jl. Contoh No. 1', 'Laki-Laki', 'SMA/SMK/Sederajat', 'Pedagang/Wiraswasta', 'O',
+    62.5, 160, 80, 25, 120, 80, 100, 180, 4.5,
+  ]
+  const exampleB: (string | number)[] = [
+    '2026-12-23', 'Lama', 'SETIAMANAH', '', '', '(2) Sedap Malam',
+    'Contoh Peserta Dua', '3273010101020002', '1990-03-05', '',
+    'Jl. Contoh No. 2', 'Perempuan', 'D3', 'Karyawan/Pegawai', 'A',
+    55, 155, 72, 23, 110, 70, 90, 160, 3.8,
+  ]
+  const dataWs = XLSX.utils.aoa_to_sheet([header])
+  dataWs['!cols'] = header.map(() => ({ wch: 21 }))
+  const exampleWs = XLSX.utils.aoa_to_sheet([header, exampleA, exampleB])
+  exampleWs['!cols'] = dataWs['!cols']
+  const panduanHeader = ['Kolom', 'Wajib?', 'Cara Isi']
+  const panduanRows: string[][] = [
+    ['Tanggal Pemeriksaan', 'Wajib', 'Format YYYY-MM-DD, mis. 2026-12-23'],
+    ['Sasaran Pasien', 'Opsional', 'Baru / Lama (boleh dikosongkan)'],
+    ['Kelurahan', 'Wajib', 'Nama persis seperti di menu Wilayah, mis. PADASUKA — harus termasuk wilayah posyandu (Padasuka/Setiamanah)'],
+    ['RW', 'Opsional', 'Nomor RW pada kelurahan tsb. Kosongkan bila tidak diketahui. Format sel: Teks (nol depan "01" tetap diterima)'],
+    ['RT', 'Opsional', 'Nomor RT pada RW tsb. Kosongkan bila tidak diketahui'],
+    ['Nama Posyandu', 'Wajib', 'Harus ada di tab Master Posyandu dan sesuai wilayah kelurahan (pencocokan tidak peka huruf besar/kecil)'],
+    ['Nama Lengkap', 'Wajib', 'Sesuai KTP'],
+    ['NIK', 'Wajib', '16 digit angka. Bila sudah ada di master peserta, data peserta lama akan dipakai ulang'],
+    ['Tanggal Lahir', 'Opsional', 'Format YYYY-MM-DD; tidak boleh melebihi tanggal pemeriksaan'],
+    ['No. Telp', 'Opsional', 'Bebas, mis. 081234567890'],
+    ['Alamat', 'Opsional', 'Alamat rumah peserta'],
+    ['Jenis Kelamin', 'Opsional', 'Laki-Laki / Perempuan'],
+    ['Status Pendidikan', 'Opsional', 'SD/Sederajat, SMP/Sederajat, SMA/SMK/Sederajat, D1, D3, D4, S1, S2, S3, > S3'],
+    ['Pekerjaan', 'Opsional', 'Belum Bekerja, Buruh, Dokter/Bidan, Dosen/Guru, Ibu Rumah Tangga, Karyawan/Pegawai, Pedagang/Wiraswasta, Pelajar, Pengemudi, Pensiunan, PNS, TNI/POLRI, BUMN, Lainnya'],
+    ['Golongan Darah', 'Opsional', 'A / B / O / AB'],
+    ['Berat Badan s.d. Asam Urat', 'Opsional', 'Angka; desimal boleh memakai koma (mis. 62,5). Sistolik & Diastolik harus bilangan bulat; LILA tidak boleh negatif. Kosongkan bila belum diperiksa'],
+    ['Riwayat / pola hidup / lansia', '-', 'Tidak ada di template ini — isi lewat tombol Edit setelah data tersimpan'],
+  ]
+  const panduanWs = XLSX.utils.aoa_to_sheet([panduanHeader, ...panduanRows])
+  panduanWs['!cols'] = [{ wch: 34 }, { wch: 12 }, { wch: 96 }]
+  const wb = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(wb, dataWs, 'Data')
+  XLSX.utils.book_append_sheet(wb, exampleWs, 'Contoh')
+  XLSX.utils.book_append_sheet(wb, panduanWs, 'Panduan')
+  XLSX.writeFile(wb, 'template_import_ckg_posbindu.xlsx')
+}
+
 /**
  * Combobox pencarian untuk pilih satu dari daftar — ketik untuk mencari,
  * lalu pilih dari saran yang muncul (pola sama seperti pencarian Lokasi).
@@ -8002,6 +8067,14 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   // Ref form master: dipakai untuk langsung melompat ke form saat Edit/Tambah diklik
   // (form berada di atas halaman, sedangkan user biasanya sedang di posisi tabel).
   const masterFormRef = useRef<HTMLFormElement>(null)
+
+  // Import massal CKG dan POSBINDU (template Excel).
+  const [importErrors, setImportErrors] = useState<string[]>([])
+  const [importWarnings, setImportWarnings] = useState<string[]>([])
+  const [pendingImport, setPendingImport] = useState<PosyanduImportRow[] | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [importProgress, setImportProgress] = useState('')
+  const posyanduImportRef = useRef<HTMLInputElement>(null)
 
   // Master Posyandu punya akses TERPISAH dari modul CKG dan POSBINDU:
   // admin perlu dicentang "Master Posyandu" di modul Pengguna, selain modul
@@ -8697,6 +8770,298 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     })
   }
 
+  // ---------- Import massal (template Excel) ----------
+  // Parse baris Excel menjadi data siap simpan. Semua referensi (kelurahan, RW,
+  // RT, nama posyandu, enum) divalidasi di sini agar kesalahan tampil SEBELUM
+  // ada data tersimpan — pola sama dengan import Entry Data.
+  async function parsePosyanduImportRows(rows: unknown[][]): Promise<{ parsed: PosyanduImportRow[]; errors: string[]; warnings: string[] }> {
+    const errors: string[] = []
+    const warnings: string[] = []
+    const header = (rows[0] ?? []).map((h) => String(h ?? '').trim())
+    const colIndex: Record<string, number> = {}
+    header.forEach((h, i) => { if (h && colIndex[h] === undefined) colIndex[h] = i })
+    const missing = POSYANDU_IMPORT_HEADERS.filter((h) => colIndex[h] === undefined)
+    if (missing.length > 0) return { parsed: [], errors: [`Header wajib tidak ditemukan: ${missing.join(', ')}. Unduh template terbaru.`], warnings }
+    const unknown = header.filter((h) => h && !(POSYANDU_IMPORT_HEADERS as readonly string[]).includes(h))
+    if (unknown.length > 0) return { parsed: [], errors: [`Header tidak dikenal: ${unknown.join(', ')}. Hapus kolom ini atau gunakan template terbaru.`], warnings }
+    const cell = (r: unknown[], name: string): unknown => {
+      const v = r[colIndex[name]]
+      return v === null || v === undefined ? '' : v
+    }
+
+    const parsed: PosyanduImportRow[] = []
+    const seenNik = new Map<string, number>()
+    rows.slice(1).forEach((r, i) => {
+      const rowArray = r as unknown[]
+      if (rowArray.every((v) => String(v ?? '').trim() === '')) return
+      const prefix = `Baris ${i + 2}:`
+      let rowError = false
+
+      const examDate = parseImportDate(cell(rowArray, 'Tanggal Pemeriksaan'))
+      if (!examDate) { errors.push(`${prefix} Tanggal Pemeriksaan tidak valid (format YYYY-MM-DD).`); return }
+      const kelName = cleanImportText(cell(rowArray, 'Kelurahan'))
+      const kel = kelurahan.find((k) => cleanImportText(k.name).toLowerCase() === kelName.toLowerCase())
+      if (!kel) { errors.push(`${prefix} Kelurahan "${kelName || '-'}" tidak ditemukan.`); return }
+      const wilayah = wilayahFromKelurahan(kel.id)
+      if (!wilayah) { errors.push(`${prefix} ${kel.name} bukan wilayah posyandu (Padasuka/Setiamanah).`); return }
+      if (isKader && profile?.kelurahanId && kel.id !== profile.kelurahanId) { errors.push(`${prefix} di luar wilayah Anda.`); return }
+
+      // RW & RT opsional — kader otomatis memakai pemetaan wilayahnya bila kosong.
+      let rwId = ''
+      const rwName = cleanImportText(cell(rowArray, 'RW'))
+      if (rwName) {
+        const rwInKel = rw.filter((w) => w.kelurahanId === kel.id)
+        const rwItem = rwInKel.find((w) => cleanImportText(w.name) === rwName)
+          ?? rwInKel.find((w) => normalizeRegionNumber(w.name) === normalizeRegionNumber(rwName))
+        if (!rwItem) { errors.push(`${prefix} RW "${rwName}" tidak ditemukan di kelurahan ${kel.name}.`); return }
+        if (isKader && profile?.rwId && rwItem.id !== profile.rwId) { errors.push(`${prefix} di luar wilayah Anda.`); return }
+        rwId = rwItem.id
+      } else if (isKader && profile?.rwId) {
+        rwId = profile.rwId
+      }
+      let rtId = ''
+      const rtName = cleanImportText(cell(rowArray, 'RT'))
+      if (rtName) {
+        const rtScope = rwId
+          ? rt.filter((t) => t.rwId === rwId)
+          : rt.filter((t) => rw.find((w) => w.id === t.rwId)?.kelurahanId === kel.id)
+        const rtItem = rtScope.find((t) => cleanImportText(t.name) === rtName)
+          ?? rtScope.find((t) => normalizeRegionNumber(t.name) === normalizeRegionNumber(rtName))
+        if (!rtItem) { errors.push(`${prefix} RT "${rtName}" tidak ditemukan di ${rwId ? 'RW tersebut' : `kelurahan ${kel.name}`}.`); return }
+        if (kaderRtIdSet && kaderRtIdSet.size > 0 && !kaderRtIdSet.has(rtItem.id)) { errors.push(`${prefix} di luar wilayah Anda.`); return }
+        rtId = rtItem.id
+      } else if (isKader) {
+        rtId = kaderDefaultRtId
+      }
+
+      const posName = cleanImportText(cell(rowArray, 'Nama Posyandu'))
+      const pos = posyanduList.find((p) =>
+        p.wilayah === wilayah
+        && cleanImportText(p.name).toLowerCase() === posName.toLowerCase()
+        && kaderPosyanduVisible(p))
+      if (!pos) { errors.push(`${prefix} Nama Posyandu "${posName || '-'}" tidak ditemukan di wilayah ${wilayah}.`); return }
+
+      const fullName = cleanImportText(cell(rowArray, 'Nama Lengkap'))
+      if (!fullName) { errors.push(`${prefix} Nama Lengkap wajib diisi.`); return }
+      const nik = cleanImportText(cell(rowArray, 'NIK'))
+      if (!/^\d{16}$/.test(nik)) { errors.push(`${prefix} NIK harus 16 digit angka.`); return }
+
+      const birthRaw = cleanImportText(cell(rowArray, 'Tanggal Lahir'))
+      let birthDate = ''
+      if (birthRaw) {
+        birthDate = parseImportDate(birthRaw) ?? ''
+        if (!birthDate) { errors.push(`${prefix} Tanggal Lahir tidak valid (format YYYY-MM-DD).`); return }
+        if (posyanduAgeParts(birthDate, examDate) === null) { errors.push(`${prefix} Tanggal Lahir tidak boleh melebihi tanggal pemeriksaan.`); return }
+      }
+
+      // Enum divalidasi agar tidak melanggar CHECK di database.
+      const enumOf = (name: string, options: readonly string[], label: string): string => {
+        const raw = cleanImportText(cell(rowArray, name))
+        if (!raw) return ''
+        const match = options.find((o) => o.toLowerCase() === raw.toLowerCase())
+        if (!match) { errors.push(`${prefix} ${label} "${raw}" tidak dikenal. Pilihan: ${options.join(', ')}.`); rowError = true; return '' }
+        return match
+      }
+      const patientTarget = enumOf('Sasaran Pasien', POSYANDU_PATIENT_TARGET_OPTIONS, 'Sasaran Pasien')
+      const gender = enumOf('Jenis Kelamin', POSYANDU_GENDER_OPTIONS, 'Jenis Kelamin')
+      const education = enumOf('Status Pendidikan', POSYANDU_EDUCATION_OPTIONS, 'Status Pendidikan')
+      const occupation = enumOf('Pekerjaan', POSYANDU_OCCUPATION_OPTIONS, 'Pekerjaan')
+      const bloodType = enumOf('Golongan Darah', POSYANDU_BLOOD_TYPE_OPTIONS, 'Golongan Darah')
+
+      // Angka; desimal memakai koma atau titik, Sistolik/Diastolik harus bulat.
+      const numOf = (name: string, label: string, opts: { integer?: boolean; min?: number } = {}): number | null => {
+        const raw = cleanImportText(cell(rowArray, name))
+        if (!raw) return null
+        const value = posyanduNumber(raw)
+        if (value === null) { errors.push(`${prefix} ${label} harus berupa angka.`); rowError = true; return null }
+        if (opts.integer && !Number.isInteger(value)) { errors.push(`${prefix} ${label} harus bilangan bulat.`); rowError = true; return null }
+        if (opts.min !== undefined && value < opts.min) { errors.push(`${prefix} ${label} tidak boleh kurang dari ${opts.min}.`); rowError = true; return null }
+        return value
+      }
+      const weight = numOf('Berat Badan (kg)', 'Berat Badan')
+      const height = numOf('Tinggi Badan (cm)', 'Tinggi Badan')
+      const waist = numOf('Lingkar Perut (cm)', 'Lingkar Perut')
+      const lila = numOf('LILA (cm)', 'LILA', { min: 0 })
+      const syst = numOf('Sistolik (mmHg)', 'Sistolik', { integer: true })
+      const diast = numOf('Diastolik (mmHg)', 'Diastolik', { integer: true })
+      const sugar = numOf('Gula Darah (mg/dL)', 'Gula Darah')
+      const cholesterol = numOf('Kolesterol (mg/dL)', 'Kolesterol')
+      const uric = numOf('Asam Urat (mg/dL)', 'Asam Urat')
+      if (rowError) return
+
+      const ageParts = birthDate ? posyanduAgeParts(birthDate, examDate) : null
+      const form: PosyanduForm = {
+        ...emptyPosyanduForm(),
+        exam_date: examDate,
+        patient_target: patientTarget,
+        kelurahan_id: kel.id,
+        wilayah,
+        rw_id: rwId,
+        rt_id: rtId,
+        posyandu_id: pos.id,
+        address: cleanImportText(cell(rowArray, 'Alamat')),
+        nik,
+        full_name: fullName,
+        birth_date: birthDate,
+        phone: cleanImportText(cell(rowArray, 'No. Telp')),
+        gender,
+        education_level: education,
+        occupation,
+        blood_type: bloodType,
+        weight_kg: weight ?? '',
+        height_cm: height ?? '',
+        waist_cm: waist ?? '',
+        arm_cm: lila ?? '',
+        bp_sistolik: syst ?? '',
+        bp_diastolik: diast ?? '',
+        blood_sugar_result: sugar ?? '',
+        cholesterol: cholesterol ?? '',
+        uric_acid: uric ?? '',
+        age_years: ageParts?.years ?? '',
+        age_months: ageParts?.months ?? '',
+        age_days: ageParts?.days ?? '',
+      }
+
+      const prevRow = seenNik.get(nik)
+      if (prevRow) warnings.push(`${prefix} NIK ${nik} sama dengan baris ${prevRow} — satu peserta dipakai untuk ${prevRow === i + 1 ? 'dua' : 'beberapa'} pemeriksaan.`)
+      else seenNik.set(nik, i + 2)
+      parsed.push({ rowNum: i + 2, nik, fullName, form })
+    })
+
+    // NIK yang sudah ada di master peserta → pakai data lama (tampilkan peringatan).
+    if (parsed.length > 0 && supabase) {
+      const niks = [...new Set(parsed.map((p) => p.nik))]
+      try {
+        let query = supabase.from('posyandu_participants').select('nik, full_name').in('nik', niks)
+        if (isKader && profile?.kelurahanId) query = query.eq('kelurahan_id', profile.kelurahanId)
+        if (isKader && profile?.rwId) query = query.eq('rw_id', profile.rwId)
+        const { data } = await query
+        const existing = new Map<string, string>(((data ?? []) as Record<string, any>[]).map((r) => [String(r.nik), String(r.full_name ?? '')]))
+        niks.forEach((nik) => {
+          const name = existing.get(nik)
+          if (name) warnings.push(`NIK ${nik} sudah terdaftar (${name}) — data peserta lama akan dipakai ulang.`)
+        })
+      } catch {
+        // Peringatan bersifat pelengkap; kegagalan lookup tidak menggagalkan parse.
+      }
+    }
+    return { parsed, errors, warnings }
+  }
+
+  async function handlePosyanduImportFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setImportErrors([])
+    setImportWarnings([])
+    setPendingImport(null)
+    try {
+      const buf = await file.arrayBuffer()
+      // Dibaca dua kali: pass teks (raw:false) menjaga NIK/telepon tetap string
+      // (tanpa kehilangan nol depan/precision), pass cellDates menyediakan objek
+      // Date untuk kolom tanggal (SheetJS mengubah tanggal menjadi sel tanggal).
+      const wb = XLSX.read(buf, { type: 'array', cellDates: true })
+      const ws = wb.Sheets['Data'] ?? wb.Sheets[wb.SheetNames[0]]
+      if (!ws) { setImportErrors(['Sheet tidak ditemukan di file.']); return }
+      const stringRows = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '', raw: false }) as unknown[][]
+      const dateRows = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, defval: '', raw: true }) as unknown[][]
+      const DATE_HEADERS = new Set(['Tanggal Pemeriksaan', 'Tanggal Lahir'])
+      const rows = stringRows.map((row, ri) => row.map((value, ci) => {
+        const name = String(stringRows[0]?.[ci] ?? '').trim()
+        if (!DATE_HEADERS.has(name)) return value
+        const dateValue = dateRows[ri]?.[ci]
+        if (dateValue instanceof Date && !Number.isNaN(dateValue.getTime())) {
+          return `${dateValue.getUTCFullYear()}-${String(dateValue.getUTCMonth() + 1).padStart(2, '0')}-${String(dateValue.getUTCDate()).padStart(2, '0')}`
+        }
+        return dateValue ?? value
+      }))
+      const { parsed, errors, warnings } = await parsePosyanduImportRows(rows)
+      if (errors.length > 0) { setImportErrors(errors); return }
+      if (parsed.length === 0) { setImportErrors(['Tidak ada baris data pada file.']); return }
+      setImportWarnings(warnings)
+      setPendingImport(parsed)
+    } catch (err) {
+      setImportErrors([err instanceof Error ? `Gagal membaca file: ${err.message}` : 'Gagal membaca file.'])
+    } finally {
+      if (posyanduImportRef.current) posyanduImportRef.current.value = ''
+    }
+  }
+
+  async function executePosyanduImport() {
+    if (!supabase || !profile || !pendingImport || pendingImport.length === 0) return
+    setImporting(true)
+    setImportProgress('')
+    let saved = 0
+    const failed: string[] = []
+    try {
+      for (let i = 0; i < pendingImport.length; i++) {
+        const row = pendingImport[i]
+        setImportProgress(`Menyimpan baris ${i + 1} dari ${pendingImport.length}…`)
+        try {
+          const participantPayload = pickPosyanduFields(row.form, POSYANDU_PARTICIPANT_COLUMNS)
+          // Saat NIK sudah ada: hanya kolom TERISI yang ditimpa, supaya baris
+          // import berikutnya yang kosong tidak menghapus data peserta lama.
+          const patch: Record<string, unknown> = {}
+          Object.entries(participantPayload).forEach(([key, value]) => {
+            if (key === 'nik') return
+            if (value === null || value === undefined || value === '') return
+            patch[key] = value
+          })
+          let participantId = ''
+          // Cari peserta existing dengan lingkup yang sama seperti form (kader
+          // dibatasi kelurahan/RW-nya); kalau belum ada, buat baru.
+          let findQuery = supabase.from('posyandu_participants').select('id').eq('nik', participantPayload.nik)
+          if (isKader && profile.kelurahanId) findQuery = findQuery.eq('kelurahan_id', profile.kelurahanId)
+          if (isKader && profile.rwId) findQuery = findQuery.eq('rw_id', profile.rwId)
+          const { data: existing, error: findError } = await findQuery.limit(1)
+          if (findError) throw findError
+          const found = (existing as { id: string }[] | null)?.[0]
+          if (found) {
+            participantId = found.id
+            if (Object.keys(patch).length > 0) {
+              const { error: updateError } = await supabase.from('posyandu_participants').update(patch).eq('id', participantId)
+              if (updateError) throw updateError
+            }
+          } else {
+            const { data: created, error: insertError } = await supabase
+              .from('posyandu_participants')
+              .insert({ ...participantPayload, created_by: profile.id })
+              .select('id')
+              .single()
+            if (insertError) {
+              const message = String(insertError.message ?? '')
+              if (/unique|nik/i.test(message)) throw new Error('NIK sudah terdaftar di luar wilayah Anda — tidak bisa dipakai ulang.')
+              throw insertError
+            }
+            if (!created) throw new Error('Gagal menyimpan peserta.')
+            participantId = created.id
+          }
+          const examPayload = {
+            ...pickPosyanduFields(row.form, POSYANDU_EXAM_COLUMNS),
+            participant_id: participantId,
+            created_by: profile.id,
+          }
+          const { error: examError } = await supabase.from('posyandu_examinations').insert(examPayload)
+          if (examError) throw examError
+          saved++
+        } catch (rowError) {
+          const message = rowError instanceof Error ? rowError.message : 'gagal menyimpan'
+          failed.push(`Baris ${row.rowNum} (${row.fullName}${row.nik ? `, NIK ${row.nik}` : ''}): ${message}`)
+        }
+      }
+      await loadAll()
+      setPendingImport(null)
+      setImportWarnings([])
+      if (failed.length > 0) {
+        setImportErrors([`Import selesai: ${saved} pemeriksaan tersimpan, ${failed.length} baris gagal.`, ...failed])
+      } else {
+        window.alert(`Import selesai: ${saved} pemeriksaan tersimpan.`)
+      }
+    } finally {
+      setImporting(false)
+      setImportProgress('')
+    }
+  }
+
   const filteredExams = exams.filter((item) => {
     if (filterKelurahanId && item.kelurahan_id !== filterKelurahanId) return false
     if (filterRwId && item.rw_id !== filterRwId) return false
@@ -9210,8 +9575,15 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       </div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         <button className="secondary" onClick={exportExcel} type="button" disabled={filteredExams.length === 0}>Export Excel</button>
-        {(tab === 'daftar' || !showMasterTab) && <button className="primary" onClick={() => openForm()} type="button">+ Pemeriksaan Baru</button>}
+        {(tab === 'daftar' || !showMasterTab) && (
+          <>
+            <button className="secondary" onClick={downloadPosyanduImportTemplate} type="button">Download Template</button>
+            <button className="secondary" onClick={() => posyanduImportRef.current?.click()} type="button" disabled={importing}>Import Excel</button>
+            <button className="primary" onClick={() => openForm()} type="button">+ Pemeriksaan Baru</button>
+          </>
+        )}
       </div>
+      <input ref={posyanduImportRef} accept=".xlsx,.xls,.csv" onChange={handlePosyanduImportFile} style={{ display: 'none' }} type="file" />
     </div>
 
     {showMasterTab && (
@@ -9225,6 +9597,40 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
 
     {(tab === 'daftar' || !showMasterTab) && (
       <>
+        {importErrors.length > 0 && (
+          <div className="form-section" style={{ borderColor: '#fecaca', marginBottom: '14px' }}>
+            <h2>Import dibatalkan — perbaiki dulu ({importErrors.length} masalah)</h2>
+            <ul style={{ margin: '12px 0', paddingLeft: '18px', fontSize: '13px', maxHeight: '240px', overflow: 'auto', display: 'grid', gap: '4px' }}>
+              {importErrors.slice(0, 30).map((msg, i) => <li key={i} style={{ color: '#b91c1c' }}>{msg}</li>)}
+            </ul>
+            {importErrors.length > 30 && <p style={{ fontSize: '12px', color: 'var(--muted)', margin: 0 }}>…dan {importErrors.length - 30} masalah lainnya.</p>}
+            <button className="secondary" onClick={() => setImportErrors([])} type="button">Tutup</button>
+          </div>
+        )}
+
+        {pendingImport && (
+          <div className="form-section" style={{ borderColor: 'var(--line)', marginBottom: '14px' }}>
+            <h2>Siap menyimpan {pendingImport.length} pemeriksaan</h2>
+            <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '4px 0' }}>
+              Satu baris = satu pemeriksaan. NIK yang sudah ada di master peserta akan memakai data peserta lama;
+              NIK baru otomatis membuat peserta baru.
+            </p>
+            {importWarnings.length > 0 && (
+              <ul style={{ margin: '8px 0', paddingLeft: '18px', fontSize: '12.5px', color: '#b45309', maxHeight: '160px', overflow: 'auto', display: 'grid', gap: '3px' }}>
+                {importWarnings.slice(0, 10).map((w, i) => <li key={i}>{w}</li>)}
+              </ul>
+            )}
+            {importWarnings.length > 10 && <p style={{ fontSize: '12px', color: 'var(--muted)', margin: 0 }}>…dan {importWarnings.length - 10} peringatan lainnya.</p>}
+            <div style={{ display: 'flex', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
+              <button className="secondary" onClick={() => { setPendingImport(null); setImportWarnings([]) }} disabled={importing} type="button">Batal</button>
+              <button className="primary" onClick={() => void executePosyanduImport()} disabled={importing} type="button">
+                {importing ? 'Menyimpan…' : `Simpan ${pendingImport.length} Pemeriksaan`}
+              </button>
+            </div>
+            {importing && <p style={{ fontSize: '13px', color: 'var(--accent)', margin: '8px 0 0', fontWeight: 600 }}>{importProgress}</p>}
+          </div>
+        )}
+
         <div className="form-section filter-panel--compact">
           <div className="filter-grid cols-4 filter-grid--compact">
             <label>Wilayah Posyandu/Kelurahan

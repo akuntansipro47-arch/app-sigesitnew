@@ -7907,7 +7907,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
   const [bulkConfirmText, setBulkConfirmText] = useState('')
   const [notice, setNotice] = useState<{ kind: 'info' | 'warn'; text: string } | null>(null)
-  const [expandedExamId, setExpandedExamId] = useState<string | null>(null)
+  const [viewExam, setViewExam] = useState<Record<string, any> | null>(null)
   const [duplicateSourceLabel, setDuplicateSourceLabel] = useState('')
   const [focusExamDate, setFocusExamDate] = useState(false)
   const examDateRef = useRef<HTMLInputElement>(null)
@@ -8038,7 +8038,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     setBulkConfirmOpen(false)
     setBulkConfirmText('')
     setNotice(null)
-    setExpandedExamId(null)
+    setViewExam(null)
   }, [searchQuery, filterStart, filterEnd, filterWilayah, filterPosyandu, filterKelurahanId, filterRwId, filterRtId])
 
   // Mode Duplicate: fokuskan Tanggal Pemeriksaan setelah form terbuka.
@@ -8336,7 +8336,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       const { error: deleteError } = await supabase.from('posyandu_examinations').delete().eq('id', item.id)
       if (deleteError) throw deleteError
       setSelectedExamIds((prev) => prev.filter((id) => id !== item.id))
-      setExpandedExamId((prev) => (prev === item.id ? null : prev))
+      setViewExam((prev) => (prev?.id === item.id ? null : prev))
       await loadAll()
     } catch (err) {
       window.alert(`Gagal menghapus: ${err instanceof Error ? err.message : 'koneksi bermasalah'}`)
@@ -8443,7 +8443,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       setBulkDeleting(false)
     }
     setSelectedExamIds([])
-    setExpandedExamId(null)
+    setViewExam(null)
     if (failures.length > 0) window.alert(`Sebagian gagal menghapus: ${failures.join('; ')}`)
     await loadAll()
   }
@@ -9270,50 +9270,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 const kelurahanName = item.kelurahan_id ? kelurahan.find((k) => k.id === item.kelurahan_id)?.name : undefined
                 const rwName = item.rw_id ? rw.find((r) => r.id === item.rw_id)?.name : undefined
                 const rtName = item.rt_id ? rt.find((r) => r.id === item.rt_id)?.name : undefined
-                const isExpanded = expandedExamId === item.id
                 const dash = (value: unknown) => (value === null || value === undefined || value === '' ? '-' : String(value))
-                const withNote = (value: unknown, note: unknown) => [dash(value), note ? `(${note})` : ''].filter(Boolean).join(' ')
-                const activity = Array.isArray(item.physical_activities) ? item.physical_activities[0] : null
-                const activityLabels = posyanduActivityCodes(activity)
-                  .map((code) => POSYANDU_ACTIVITY_ITEMS.find((a) => a.code === code)?.label ?? code)
-                const activityLabel = activityLabels.join(', ')
-                const activityText = !activity?.status
-                  ? '-'
-                  : activity.status === 'Ya'
-                    ? `${activityLabel || 'Aktivitas'} — Ya, ${dash(activity.days)} hari/minggu`
-                    : activity.status === 'Lainnya'
-                      ? `Lainnya — ${dash(activity.note)}`
-                      : 'Tidak melakukan aktivitas sehari-hari'
-                const exerciseText = !item.exercise
-                  ? '-'
-                  : item.exercise === 'Ya'
-                    ? `${Array.isArray(item.exercise_types) && item.exercise_types.length ? item.exercise_types.join(', ') : '-'} — ${dash(item.exercise_days)} hari/minggu${item.exercise_note ? ` (${item.exercise_note})` : ''}`
-                    : item.exercise === 'Lainnya'
-                      ? `Lainnya — ${dash(item.exercise_note)}`
-                      : 'Tidak'
-                const smokingText = !item.smoking_status
-                  ? '-'
-                  : item.smoking_status === 'Merokok'
-                    ? `${dash(item.cigarettes_per_day)} batang/hari · ${dash(item.cigarette_type)}${item.household_smoker === 'Ya' ? ` · di rumah: ${dash(item.smoking_location)}` : ''}`
-                    : item.smoking_status
-                const pregnancyText = [
-                  item.marital_status ? `Kawin: ${item.marital_status}` : '',
-                  item.is_pregnant ? `Hamil: ${item.is_pregnant}` : '',
-                  item.is_pregnant === 'Tidak' && item.pregnancy_plan ? `Rencana hamil: ${item.pregnancy_plan}` : '',
-                  item.is_pregnant === 'Tidak' && item.kb_usage ? `KB: ${withNote(item.kb_usage, item.kb_note)}` : '',
-                ].filter(Boolean).join(' · ') || '-'
-                const diseaseText = [
-                  item.cough_history ? `Batuk: ${item.cough_history}` : '',
-                  item.high_cholesterol ? `Kolesterol tinggi: ${item.high_cholesterol}` : '',
-                  item.leprosy ? `Kusta: ${withNote(item.leprosy, item.leprosy_note)}` : '',
-                  item.skin_disease ? `Kulit: ${withNote(item.skin_disease, item.skin_disease_note)}` : '',
-                  item.new_tb ? `TB baru: ${withNote(item.new_tb, item.new_tb_note)}` : '',
-                ].filter(Boolean).join(' · ') || '-'
-                const dentalText = [
-                  `Karies: ${item.dental_caries === 'Ya' ? `${dash(item.caries_count)} gigi` : withNote(item.dental_caries, item.caries_note)}`,
-                  `Hilang: ${item.missing_teeth === 'Ya' ? `${dash(item.missing_count)} gigi` : withNote(item.missing_teeth, item.missing_note)}`,
-                  `Goyang: ${item.loose_teeth === 'Ya' ? `${dash(item.loose_count)} gigi` : withNote(item.loose_teeth, item.loose_note)}`,
-                ].join(' · ')
 
                 return (
                   <Fragment key={item.id}>
@@ -9333,9 +9290,6 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                         <small style={{ color: 'var(--muted)', fontSize: '11px' }}>
                           NIK: {participant?.nik || '-'}
                         </small>
-                        <button className="text-button" onClick={() => setExpandedExamId(isExpanded ? null : item.id)} type="button" style={{ display: 'block', marginTop: '4px' }}>
-                          {isExpanded ? 'Sembunyikan' : 'Lihat detail'}
-                        </button>
                       </td>
                       <td>
                         <div style={{ fontWeight: 500 }}>{posyanduName(item.posyandu_id)}</div>
@@ -9353,58 +9307,13 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                       <td style={{ textAlign: 'center' }}>{dash(item.blood_sugar_result)}</td>
                       <td>
                         <div className="entry-actions">
+                          <button className="text-button btn-detail" onClick={() => setViewExam(item)} type="button">Detail</button>
                           <button className="text-button btn-edit" onClick={() => openForm(item)} type="button">Edit</button>
                           <button className="text-button btn-delete" onClick={() => void deleteExam(item)} type="button">Hapus</button>
                         </div>
                       </td>
                     </tr>
-                    {isExpanded && (
-                      <tr className="sub-kk-row">
-                        <td colSpan={11}>
-                          <div className="posyandu-detail-grid">
-                            <div className="posyandu-detail-card">
-                              <strong>Identitas & Lokasi</strong>
-                              <span>Sasaran pasien: {dash(item.patient_target)}</span>
-                              <span>Tanggal lahir: {dash(participant?.birth_date)}</span>
-                              <span>Umur: {dash(item.age_years !== null && item.age_years !== undefined && item.age_years !== '' ? `${item.age_years} Tahun ${dash(item.age_months)} Bulan ${dash(item.age_days)} Hari` : posyanduAgeText(posyanduAgeParts(participant?.birth_date ?? '', item.exam_date ?? '')))}</span>
-                              <span>Jenis kelamin: {dash(participant?.gender)} · Gol. darah: {dash(participant?.blood_type)}</span>
-                              <span>Pendidikan: {dash(participant?.education_level)}</span>
-                              <span>Pekerjaan: {dash(participant?.occupation)}</span>
-                              <span>No. Telp/HP: {dash(participant?.phone)}</span>
-                              <span>Alamat: {dash(item.address || participant?.address)}</span>
-                              <span>Posyandu: {posyanduName(item.posyandu_id)} · {dash(item.wilayah)}</span>
-                              <span>Wilayah: {[kelurahanName || '-', rwName ? `RW ${rwName}` : '', rtName ? `RT ${rtName}` : ''].filter(Boolean).join(' · ')}</span>
-                            </div>
-                            <div className="posyandu-detail-card">
-                              <strong>Pemeriksaan Kesehatan</strong>
-                              <span>BB/TB/LP/LiLA: {dash(item.weight_kg)} kg · {dash(item.height_cm)} cm · {dash(item.waist_cm)} cm · {dash(item.arm_cm)} cm</span>
-                              <span>Tekanan darah: {item.bp_sistolik && item.bp_diastolik ? `${item.bp_sistolik}/${item.bp_diastolik} mmHg` : '-'}</span>
-                              <span>Gula darah: {dash(item.blood_sugar_result)} mg/dL{item.blood_sugar_type ? ` (${item.blood_sugar_type}${item.blood_sugar_note ? `: ${item.blood_sugar_note}` : ''})` : ''}</span>
-                              <span>Kolesterol: {dash(item.cholesterol)} mg/dL · Asam urat: {dash(item.uric_acid)} mg/dL</span>
-                              <span>Kacamata: {!item.uses_glasses ? '-' : item.uses_glasses === 'Ya' ? `Ya${item.glasses_type ? ` - ${item.glasses_type}` : ''}${item.glasses_power !== null && item.glasses_power !== undefined && item.glasses_power !== '' ? ` (${dash(item.glasses_power)})` : ''}` : 'Tidak'}</span>
-                              <span>Pendengaran: kiri {dash(item.hearing_left)} · kanan {dash(item.hearing_right)}</span>
-                              <span>Edukasi: {dash(item.education_given)}</span>
-                            </div>
-                            <div className="posyandu-detail-card">
-                              <strong>Kondisi & Riwayat</strong>
-                              <span>{pregnancyText}</span>
-                              <span>Merokok: {smokingText}</span>
-                              <span>Penyakit: {diseaseText}</span>
-                              <span>PTM keluarga: {dash(item.ptm_family_history)} · PTM diri sendiri: {dash(item.ptm_self_history)}</span>
-                              <span>Pola hidup: gula {dash(item.excess_sugar)} · garam {dash(item.excess_salt)} · lemak {dash(item.excess_fat)} · buah/sayur kurang {dash(item.low_fruit_veg)} · alkohol {dash(item.alcohol_consumption)}</span>
-                              <span>Lansia: kemandirian {item.independence_level ? (POSYANDU_INDEPENDENCE_LABELS[String(item.independence_level)] || dash(item.independence_level)) : '-'} · skrining {dash(item.elderly_screening_result)}</span>
-                            </div>
-                            <div className="posyandu-detail-card">
-                              <strong>Aktivitas & Gigi</strong>
-                              <span>Aktivitas fisik: {activityText}</span>
-                              <span>Berjalan kaki: {!item.walking ? '-' : item.walking === 'Ya' ? `Ya, ${dash(item.walking_freq)} kali/minggu` : item.walking === 'Lainnya' ? `Lainnya — ${dash(item.walking_note)}` : 'Tidak'}</span>
-                              <span>Olahraga: {exerciseText}</span>
-                              <span>Gigi: {dentalText}</span>
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
+
                   </Fragment>
                 )
               })}
@@ -9418,6 +9327,168 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             </div>
           )}
         </div>
+        {viewExam && (() => {
+          const item = viewExam
+          const participant = participantsById.get(item.participant_id)
+          const kelName = item.kelurahan_id ? kelurahan.find((k) => k.id === item.kelurahan_id)?.name : undefined
+          const rwName = item.rw_id ? rw.find((r) => r.id === item.rw_id)?.name : undefined
+          const rtName = item.rt_id ? rt.find((r) => r.id === item.rt_id)?.name : undefined
+          const dash = (value: unknown) => (value === null || value === undefined || value === '' ? '-' : String(value))
+          const withNote = (value: unknown, note: unknown) => [dash(value), note ? `(${note})` : ''].filter(Boolean).join(' ')
+          const activity = Array.isArray(item.physical_activities) ? item.physical_activities[0] : null
+          const activityLabels = posyanduActivityCodes(activity)
+            .map((code) => POSYANDU_ACTIVITY_ITEMS.find((a) => a.code === code)?.label ?? code)
+          const activityText = !activity?.status
+            ? '-'
+            : activity.status === 'Ya'
+              ? `${activityLabels.join(', ') || 'Aktivitas'} — Ya, ${dash(activity.days)} hari/minggu`
+              : activity.status === 'Lainnya'
+                ? `Lainnya — ${dash(activity.note)}`
+                : 'Tidak melakukan aktivitas sehari-hari'
+          const exerciseText = !item.exercise
+            ? '-'
+            : item.exercise === 'Ya'
+              ? `${Array.isArray(item.exercise_types) && item.exercise_types.length ? item.exercise_types.join(', ') : '-'} — ${dash(item.exercise_days)} hari/minggu${item.exercise_note ? ` (${item.exercise_note})` : ''}`
+              : item.exercise === 'Lainnya'
+                ? `Lainnya — ${dash(item.exercise_note)}`
+                : 'Tidak'
+          const walkingText = !item.walking
+            ? '-'
+            : item.walking === 'Ya'
+              ? `Ya, ${dash(item.walking_freq)} kali/minggu`
+              : item.walking === 'Lainnya'
+                ? `Lainnya — ${dash(item.walking_note)}`
+                : 'Tidak'
+          const umurText = item.age_years !== null && item.age_years !== undefined && item.age_years !== ''
+            ? `${item.age_years} Tahun ${dash(item.age_months)} Bulan ${dash(item.age_days)} Hari`
+            : dash(posyanduAgeText(posyanduAgeParts(participant?.birth_date ?? '', item.exam_date ?? '')))
+          const Field = ({ label, value }: any) => (
+            <div><span style={{ color: 'var(--muted)', fontSize: '12px' }}>{label}</span><div style={{ fontWeight: 600, fontSize: '13px' }}>{value}</div></div>
+          )
+          const Section = ({ title, children }: any) => (
+            <div style={{ border: '1px solid var(--line)', borderRadius: '10px', padding: '14px', marginBottom: '12px', background: '#fff' }}>
+              <strong style={{ display: 'block', marginBottom: '10px' }}>{title}</strong>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px 14px' }}>{children}</div>
+            </div>
+          )
+          return (
+            <div className="modal-overlay" onClick={() => setViewExam(null)} role="presentation">
+              <div
+                className="modal-content"
+                onClick={(event) => event.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                style={{ maxWidth: '900px', width: '96%', margin: '40px auto', background: 'var(--paper)', borderRadius: '14px', padding: '22px 24px', maxHeight: '86vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'flex-start', marginBottom: '14px' }}>
+                  <div>
+                    <p className="eyebrow" style={{ margin: 0 }}>DETAIL DATA (VIEW ONLY)</p>
+                    <h3 style={{ margin: '4px 0 4px' }}>{participant?.full_name || '-'} — {item.exam_date || '-'}</h3>
+                    <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
+                      NIK: <strong>{participant?.nik || '-'}</strong> · Sasaran: {dash(item.patient_target)} · Posyandu: {posyanduName(item.posyandu_id)} · Lokasi: {kelName || '-'}{rwName ? ` / RW ${rwName}` : ''}{rtName ? ` / RT ${rtName}` : ''}
+                    </p>
+                  </div>
+                  <button className="secondary" onClick={() => setViewExam(null)} type="button">Tutup</button>
+                </div>
+
+                <Section title="1. Data Identitas dan Lokasi">
+                  <Field label="Sasaran Pasien" value={dash(item.patient_target)} />
+                  <Field label="Nama Lengkap" value={dash(participant?.full_name)} />
+                  <Field label="NIK" value={dash(participant?.nik)} />
+                  <Field label="Tanggal Lahir" value={dash(participant?.birth_date)} />
+                  <Field label="Umur" value={umurText} />
+                  <Field label="Jenis Kelamin" value={dash(participant?.gender)} />
+                  <Field label="Golongan Darah" value={dash(participant?.blood_type)} />
+                  <Field label="Status Pendidikan" value={dash(participant?.education_level)} />
+                  <Field label="Pekerjaan" value={dash(participant?.occupation)} />
+                  <Field label="No. Telp/HP" value={dash(participant?.phone)} />
+                  <Field label="Alamat" value={dash(item.address || participant?.address)} />
+                  <Field label="Posyandu" value={`${posyanduName(item.posyandu_id)} · ${dash(item.wilayah)}`} />
+                  <Field label="Wilayah" value={[kelName || '-', rwName ? `RW ${rwName}` : '', rtName ? `RT ${rtName}` : ''].filter(Boolean).join(' · ')} />
+                </Section>
+
+                <Section title="2. Pemeriksaan Kesehatan">
+                  <Field label="Berat Badan (kg)" value={dash(item.weight_kg)} />
+                  <Field label="Tinggi Badan (cm)" value={dash(item.height_cm)} />
+                  <Field label="Lingkar Perut (cm)" value={dash(item.waist_cm)} />
+                  <Field label="Lingkar Lengan Atas / LILA (cm)" value={dash(item.arm_cm)} />
+                  <Field label="Tekanan Darah Sistolik (mmHg)" value={dash(item.bp_sistolik)} />
+                  <Field label="Tekanan Darah Diastolik (mmHg)" value={dash(item.bp_diastolik)} />
+                  <Field label="Jenis Pemeriksaan Gula Darah" value={withNote(item.blood_sugar_type, item.blood_sugar_note)} />
+                  <Field label="Hasil Gula Darah (mg/dL)" value={dash(item.blood_sugar_result)} />
+                  <Field label="Kolesterol (mg/dL)" value={dash(item.cholesterol)} />
+                  <Field label="Asam Urat (mg/dL)" value={dash(item.uric_acid)} />
+                </Section>
+
+                <Section title="3. Status Perkawinan dan Kehamilan">
+                  <Field label="Status Perkawinan" value={dash(item.marital_status)} />
+                  <Field label="Sedang Hamil" value={dash(item.is_pregnant)} />
+                  <Field label="Ada Rencana Hamil" value={dash(item.pregnancy_plan)} />
+                  <Field label="Menggunakan KB" value={withNote(item.kb_usage, item.kb_note)} />
+                </Section>
+
+                <Section title="4. Riwayat Merokok">
+                  <Field label="Status Merokok" value={dash(item.smoking_status)} />
+                  <Field label="Batang per Hari" value={dash(item.cigarettes_per_day)} />
+                  <Field label="Jenis Rokok" value={dash(item.cigarette_type)} />
+                  <Field label="Di Rumah Ada yang Merokok" value={dash(item.household_smoker)} />
+                  <Field label="Lokasi Merokok di Rumah" value={dash(item.smoking_location)} />
+                </Section>
+
+                <Section title="5. Riwayat Penyakit">
+                  <Field label="Riwayat Batuk" value={dash(item.cough_history)} />
+                  <Field label="Riwayat Kolesterol Tinggi" value={dash(item.high_cholesterol)} />
+                  <Field label="Riwayat Kusta" value={withNote(item.leprosy, item.leprosy_note)} />
+                  <Field label="Riwayat Penyakit Kulit" value={withNote(item.skin_disease, item.skin_disease_note)} />
+                  <Field label="Riwayat TB Baru" value={withNote(item.new_tb, item.new_tb_note)} />
+                  <Field label="Riwayat PTM pada Keluarga" value={dash(item.ptm_family_history)} />
+                  <Field label="Riwayat PTM Diri Sendiri" value={dash(item.ptm_self_history)} />
+                </Section>
+
+                <Section title="6. Aktivitas Fisik Harian">
+                  <Field label="Aktivitas Sehari-hari" value={activityText} />
+                </Section>
+
+                <Section title="7. Aktivitas Berjalan Kaki">
+                  <Field label="Berjalan Kaki" value={walkingText} />
+                </Section>
+
+                <Section title="8. Aktivitas Olahraga">
+                  <Field label="Olahraga" value={exerciseText} />
+                </Section>
+
+                <Section title="9. Pemeriksaan Kesehatan Gigi">
+                  <Field label="Karies Gigi" value={item.dental_caries === 'Ya' ? `${dash(item.caries_count)} gigi` : withNote(item.dental_caries, item.caries_note)} />
+                  <Field label="Gigi Hilang/Dicabut" value={item.missing_teeth === 'Ya' ? `${dash(item.missing_count)} gigi` : withNote(item.missing_teeth, item.missing_note)} />
+                  <Field label="Gigi Goyang" value={item.loose_teeth === 'Ya' ? `${dash(item.loose_count)} gigi` : withNote(item.loose_teeth, item.loose_note)} />
+                </Section>
+
+                <Section title="10. Pola Hidup & Faktor Risiko">
+                  <Field label="Gula Berlebih" value={dash(item.excess_sugar)} />
+                  <Field label="Garam Berlebih" value={dash(item.excess_salt)} />
+                  <Field label="Lemak Berlebih" value={dash(item.excess_fat)} />
+                  <Field label="Kurang Makan Buah dan Sayur" value={dash(item.low_fruit_veg)} />
+                  <Field label="Konsumsi Alkohol" value={dash(item.alcohol_consumption)} />
+                </Section>
+
+                <Section title="11. Penglihatan, Pendengaran & Edukasi">
+                  <Field label="Menggunakan Kacamata" value={withNote(item.uses_glasses, item.uses_glasses === 'Ya' ? item.glasses_type : '')} />
+                  <Field label="Jenis Kacamata" value={item.uses_glasses === 'Ya' ? dash(item.glasses_type) : '-'} />
+                  <Field label="Ukuran Kacamata" value={item.uses_glasses === 'Ya' ? dash(item.glasses_power) : '-'} />
+                  <Field label="Gangguan Pendengaran Telinga Kiri" value={dash(item.hearing_left)} />
+                  <Field label="Gangguan Pendengaran Telinga Kanan" value={dash(item.hearing_right)} />
+                  <Field label="Edukasi" value={dash(item.education_given)} />
+                </Section>
+
+                <Section title="12. Pemeriksaan Lansia">
+                  <Field label="Tingkat Kemandirian" value={item.independence_level ? (POSYANDU_INDEPENDENCE_LABELS[String(item.independence_level)] || dash(item.independence_level)) : '-'} />
+                  <Field label="Hasil Skrining Sekilas" value={dash(item.elderly_screening_result)} />
+                  <Field label="Umur Saat Pemeriksaan" value={umurText} />
+                </Section>
+              </div>
+            </div>
+          )
+        })()}
       </>
     )}
 

@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-ckg-detail-modal',
+    date: '2026-12-23',
+    title: 'Detail CKG dan POSBINDU mengikuti pola Entry Data',
+    items: [
+      'Daftar CKG dan POSBINDU kini punya tombol "Detail" (view only) di kolom Aksi, seperti modul Entry Data.',
+      'Detail dibuka sebagai pop-up berisi seluruh isi record: identitas & lokasi, pemeriksaan kesehatan, perkawinan, merokok, riwayat penyakit/PTM, aktivitas, gigi, pola hidup, penglihatan/pendengaran/edukasi, dan pemeriksaan lansia.',
+      'Tampilan detail baris lama (Lihat detail) digantikan pop-up agar konsisten di kedua modul.',
+    ],
+  },
+  {
     id: '2026-12-23-ckg-posbindu-field-baru',
     date: '2026-12-23',
     title: 'Field baru CKG dan POSBINDU (identitas, PTM, pola hidup, lansia)',

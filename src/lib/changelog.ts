@@ -24,6 +24,15 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-perbaikan-akses-modul-posyandu',
+    date: '2026-12-23',
+    title: 'Perbaikan akses modul CKG dan POSBINDU untuk user Admin',
+    items: [
+      'Diperbaiki penyebab menu yang diberikan Super Admin tidak muncul: modul CKG dan POSBINDU kini ikut tersimpan saat membuat/mengubah pengguna.',
+      'Akses CKG dan POSBINDU pada akun yang baru dibuat kini langsung dapat dibuka setelah login.',
+    ],
+  },
+  {
     id: '2026-12-23-master-posyandu-rw-rt',
     date: '2026-12-23',
     title: 'Field RW & RT di Master Posyandu',

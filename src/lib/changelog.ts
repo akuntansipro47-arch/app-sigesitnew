@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-master-posyandu-nama-kader',
+    date: '2026-12-23',
+    title: 'Master Posyandu: kolom RW/RT diganti Nama Kader',
+    items: [
+      'Kolom RW dan RT pada Master Posyandu dihilangkan; sebagai gantinya ada kolom Nama Kader.',
+      'Setiap posyandu kini dipetakan ke kader penanggung jawabnya (form master: pilih Nama Kader).',
+      'Untuk kader, dropdown Nama Posyandu otomatis hanya menampilkan posyandu yang dipetakan ke dirinya (yang belum dipetakan tetap tampil).',
+      'Pencarian bebas Master Posyandu dapat mencari berdasarkan nama/username kader.',
+    ],
+  },
+  {
     id: '2026-12-23-ckg-kader-mapping-wilayah',
     date: '2026-12-23',
     title: 'Input CKG dan POSBINDU kader mengikuti mapping wilayah Pengguna',

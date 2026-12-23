@@ -12,6 +12,8 @@ export type ModuleAccess = {
   pangan: boolean
   group_tpp: boolean
   posyandu: boolean
+  /** Akses terpisah untuk mengelola Master Posyandu (bukan sekadar memakai modulnya). */
+  posyandu_master: boolean
 }
 
 export type UserProfile = {

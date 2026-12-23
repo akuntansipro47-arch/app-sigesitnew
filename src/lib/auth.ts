@@ -12,6 +12,7 @@ export const MODULES: ReadonlyArray<{ key: keyof ModuleAccess; label: string; ic
   { key: 'pangan', label: 'Pangan', icon: '🍱' },
   { key: 'group_tpp', label: 'Group TPP', icon: '📋' },
   { key: 'posyandu', label: 'CKG dan POSBINDU', icon: '🩺' },
+  { key: 'posyandu_master', label: 'Master Posyandu', icon: '🗂️' },
 ]
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -118,6 +119,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         pangan: true,
         group_tpp: true,
         posyandu: true,
+        posyandu_master: true,
       }
     case 'admin':
       return {
@@ -130,6 +132,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         pangan: false,
         group_tpp: false,
         posyandu: false,
+        posyandu_master: false,
       }
     case 'kader':
       return {
@@ -142,6 +145,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         pangan: false,
         group_tpp: false,
         posyandu: true,
+        posyandu_master: false,
       }
   }
 }

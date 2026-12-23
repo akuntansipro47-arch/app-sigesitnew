@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-master-posyandu-akses-terpisah',
+    date: '2026-12-23',
+    title: 'Akses Master Posyandu kini terpisah (modul Pengguna)',
+    items: [
+      'Di modul Pengguna muncul akses baru "Master Posyandu", terpisah dari "CKG dan POSBINDU": admin yang hanya diberi CKG dan POSBINDU dapat memakai modul pemeriksaan tetapi TIDAK dapat membuka Master Posyandu.',
+      'Centang "Master Posyandu" otomatis menyalakan modul CKG dan POSBINDU (karena master adalah bagian modul tersebut).',
+      'Super Admin selalu bisa; Kader tetap tidak dapat mengakses Master Posyandu.',
+      'Kebijakan database (RLS) ikut diperketat — hanya pemegang akses Master Posyandu yang boleh menambah/mengubah/menghapus daftar posyandu.',
+    ],
+  },
+  {
     id: '2026-12-23-ckg-kader-lihat-data-posyandu-mapping',
     date: '2026-12-23',
     title: 'Kader melihat data posyandu miliknya (termasuk input admin)',

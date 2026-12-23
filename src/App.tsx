@@ -19,7 +19,7 @@ function extractRegionNumber(name?: string): number | null {
   return match ? Number.parseInt(match[0], 10) : null
 }
 type UserRole = 'super_admin' | 'admin' | 'kader'
-type ModuleAccess = { entry: boolean; wilayah: boolean; pengguna: boolean; lokasi: boolean; uji_air: boolean; uji_udara: boolean; pangan: boolean; group_tpp: boolean; posyandu: boolean }
+type ModuleAccess = { entry: boolean; wilayah: boolean; pengguna: boolean; lokasi: boolean; uji_air: boolean; uji_udara: boolean; pangan: boolean; group_tpp: boolean; posyandu: boolean; posyandu_master: boolean }
 type UserProfile = {
   id: string
   fullName: string
@@ -1260,6 +1260,7 @@ function App() {
     pangan: demoMode || canAccessModule(profile, 'pangan'),
     group_tpp: demoMode || canAccessModule(profile, 'group_tpp'),
     posyandu: demoMode || canAccessModule(profile, 'posyandu'),
+    posyandu_master: demoMode || canAccessModule(profile, 'posyandu_master'),
     laporan: true,
     laporan_dbd: true,
   }
@@ -6973,11 +6974,25 @@ function PenggunaPage({ kelurahan, rw, rt, currentUserId }: { kelurahan: Region[
           {role === 'admin' && <div className="module-grid">
             {adminModules.map((m) => (
               <label className="checkbox-label" key={m.key}>
-                <input checked={moduleAccess[m.key]} onChange={(e) => setModuleAccess({ ...moduleAccess, [m.key]: e.target.checked } as ModuleAccess)} type="checkbox" />
+                <input
+                  checked={moduleAccess[m.key]}
+                  onChange={(e) => {
+                    const next = { ...moduleAccess, [m.key]: e.target.checked } as ModuleAccess
+                    // Master Posyandu adalah bagian dari modul CKG dan POSBINDU:
+                    // memberi akses master otomatis menyalakan modul utamanya.
+                    if (m.key === 'posyandu_master' && e.target.checked) next.posyandu = true
+                    setModuleAccess(next)
+                  }}
+                  type="checkbox"
+                />
                 <span>{m.icon} {m.label}</span>
               </label>
             ))}
           </div>}
+          {role === 'admin' && <p className="access-note" style={{ marginTop: '8px' }}>
+            Centang <strong>CKG dan POSBINDU</strong> untuk memakai modul pemeriksaan.
+            <strong> Master Posyandu</strong> adalah akses <strong>terpisah</strong> — tanpa dicentang, admin hanya dapat melihat daftar pemeriksaan, bukan mengelola daftar nama posyandu.
+          </p>}
         </div>
         {!editing && <div className="generated-info wide">
           <p><strong>Username:</strong> Akan digenerate otomatis (5 digit terakhir NIK + 3 huruf unik)</p>
@@ -7988,10 +8003,10 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   // (form berada di atas halaman, sedangkan user biasanya sedang di posisi tabel).
   const masterFormRef = useRef<HTMLFormElement>(null)
 
-  // Master Posyandu hanya dapat diakses super_admin dan admin yang DIBERIKAN
-  // akses modul CKG dan POSBINDU. Level kader tidak dapat mengakses sub-tab
-  // Master sama sekali (hanya Daftar Pemeriksaan).
-  const canManageMaster = profile?.role === 'super_admin' || (profile?.role === 'admin' && profile.moduleAccess.posyandu === true)
+  // Master Posyandu punya akses TERPISAH dari modul CKG dan POSBINDU:
+  // admin perlu dicentang "Master Posyandu" di modul Pengguna, selain modul
+  // CKG dan POSBINDU itu sendiri. Kader tidak pernah mendapat akses ini.
+  const canManageMaster = canAccessModule(profile, 'posyandu') && canAccessModule(profile, 'posyandu_master')
   const showMasterTab = canManageMaster
   const isKader = profile?.role === 'kader'
   // Skema kader mengikuti Entry Data: terkunci pada wilayah posyandu sendiri

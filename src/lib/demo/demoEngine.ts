@@ -770,12 +770,12 @@ function normalizeRtIds(rtIds: unknown, rtId?: unknown): string[] | null {
 
 function normalizeModuleAccess(role: 'super_admin' | 'admin' | 'kader', value: unknown): Record<string, boolean> {
   const source = value && typeof value === 'object' ? (value as Record<string, boolean>) : {}
-  const keys = ['entry', 'wilayah', 'pengguna', 'lokasi', 'uji_air', 'uji_udara', 'pangan', 'group_tpp', 'posyandu']
+  const keys = ['entry', 'wilayah', 'pengguna', 'lokasi', 'uji_air', 'uji_udara', 'pangan', 'group_tpp', 'posyandu', 'posyandu_master']
   const access: Record<string, boolean> = {}
   keys.forEach((key) => { access[key] = source[key] === true })
   if (role === 'super_admin') keys.forEach((key) => { access[key] = true })
   else if (role === 'admin') access.pengguna = false
-  else return { entry: true, wilayah: false, pengguna: false, lokasi: false, uji_air: false, uji_udara: false, pangan: false, group_tpp: false, posyandu: true }
+  else return { entry: true, wilayah: false, pengguna: false, lokasi: false, uji_air: false, uji_udara: false, pangan: false, group_tpp: false, posyandu: true, posyandu_master: false }
   return access
 }
 

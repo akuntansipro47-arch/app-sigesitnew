@@ -7980,7 +7980,16 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     return 'identitas'
   }
 
-  const posyanduOptions = posyanduList.filter((item) => !formData.wilayah || item.wilayah === formData.wilayah)
+  // Kader: master posyandu yang kompatibel dengan mapping Pengguna.
+  // Master tanpa RW/RT tetap ditampilkan (kompatibel data lama); master yang
+  // sudah dipetakan ke RW/RT lain disembunyikan dari kader ini.
+  const kaderPosyanduVisible = (item: Record<string, any>) => {
+    if (!isKader) return true
+    if (profile?.rwId && item.rw_id && item.rw_id !== profile.rwId) return false
+    if (item.rt_id && kaderRtIdSet && kaderRtIdSet.size > 0 && !kaderRtIdSet.has(item.rt_id)) return false
+    return true
+  }
+  const posyanduOptions = posyanduList.filter((item) => (!formData.wilayah || item.wilayah === formData.wilayah) && kaderPosyanduVisible(item))
   const posyanduName = (id: string) => posyanduList.find((item) => item.id === id)?.name || '-'
   const kelName = (id: string) => kelurahan.find((item) => item.id === id)?.name || '-'
   // Kelurahan di master wilayah = wilayah posyandu (Padasuka / Setiamanah).
@@ -8103,6 +8112,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             .order('full_name')
             .limit(8)
           if (isKader && profile?.kelurahanId) query = query.eq('kelurahan_id', profile.kelurahanId)
+          if (isKader && profile?.rwId) query = query.eq('rw_id', profile.rwId)
+          if (isKader && kaderRtIdSet && kaderRtIdSet.size > 0) query = query.in('rt_id', [...kaderRtIdSet])
           const { data, error: searchError } = await query
           if (searchError) throw searchError
           if (!cancelled) setParticipantResults((data as Record<string, any>[]) ?? [])
@@ -8146,11 +8157,13 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     setNikInfo('')
     if (!/^\d{16}$/.test(nik) || !supabase) return
     try {
-      const { data, error: nikError } = await supabase
+      let nikQuery = supabase
         .from('posyandu_participants')
         .select('id, full_name')
         .eq('nik', nik)
-        .limit(1)
+      if (isKader && profile?.kelurahanId) nikQuery = nikQuery.eq('kelurahan_id', profile.kelurahanId)
+      if (isKader && profile?.rwId) nikQuery = nikQuery.eq('rw_id', profile.rwId)
+      const { data, error: nikError } = await nikQuery.limit(1)
       if (nikError) throw nikError
       const found = (data as Record<string, any> | undefined)?.[0]
       if (!found || found.id === formData.participant_id) return
@@ -8250,8 +8263,11 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
           .from('posyandu_participants').update(participantPayload).eq('id', participantId)
         if (updateParticipantError) throw updateParticipantError
       } else {
-        const { data: existing, error: findError } = await supabase
-          .from('posyandu_participants').select('id').eq('nik', participantPayload.nik).limit(1)
+        let existingQuery = supabase
+          .from('posyandu_participants').select('id').eq('nik', participantPayload.nik)
+        if (isKader && profile?.kelurahanId) existingQuery = existingQuery.eq('kelurahan_id', profile.kelurahanId)
+        if (isKader && profile?.rwId) existingQuery = existingQuery.eq('rw_id', profile.rwId)
+        const { data: existing, error: findError } = await existingQuery.limit(1)
         if (findError) throw findError
         const found = (existing as { id: string }[] | null)?.[0]
         if (found) {
@@ -8642,13 +8658,19 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const filterWilayahName = filterKelurahanId
     ? (kelurahan.find((item) => item.id === filterKelurahanId)?.name ?? '')
     : ''
-  const filterPosyanduOptions = posyanduList.filter((item) => !filterWilayahName || item.wilayah.toLowerCase() === filterWilayahName.toLowerCase())
+  const filterPosyanduOptions = posyanduList.filter((item) => (!filterWilayahName || item.wilayah.toLowerCase() === filterWilayahName.toLowerCase()) && kaderPosyanduVisible(item))
 
   // Pencarian bebas master posyandu: menyaring langsung saat mengetik
   // berdasarkan nama, wilayah, RW, atau RT (tanpa tombol/trigger tambahan).
   const masterKeyword = masterSearch.trim().toLowerCase()
   const filteredPosyanduList = posyanduList.filter((item) => {
     if (masterWilayahFilter && item.wilayah !== masterWilayahFilter) return false
+    // Kader hanya melihat master posyandu di wilayah/RW/RT mapping-nya.
+    if (isKader && profile?.kelurahanId) {
+      const kaderWilayahName = wilayahFromKelurahan(profile.kelurahanId)
+      if (kaderWilayahName && item.wilayah !== kaderWilayahName) return false
+    }
+    if (!kaderPosyanduVisible(item)) return false
     if (!masterKeyword) return true
     const rwName = item.rw_id ? rw.find((r) => r.id === item.rw_id)?.name ?? '' : ''
     const rtName = item.rt_id ? rt.find((r) => r.id === item.rt_id)?.name ?? '' : ''

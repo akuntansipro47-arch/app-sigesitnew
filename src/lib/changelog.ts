@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-ckg-kader-mapping-wilayah',
+    date: '2026-12-23',
+    title: 'Input CKG dan POSBINDU kader mengikuti mapping wilayah Pengguna',
+    items: [
+      'Level Kader: Kelurahan & RW terkunci sesuai mapping akun; RT hanya dapat dipilih dari RT yang dipetakan (boleh lebih dari satu).',
+      'Pilihan Nama Posyandu di form dan filter daftar dibatasi ke master posyandu pada wilayah/RW/RT mapping kader (master tanpa RW/RT tetap tampil).',
+      'Pencarian & pemakaian ulang peserta mengikuti kelurahan/RW/RT mapping kader; daftar Master Posyandu kader juga dibatasi ke wilayahnya.',
+    ],
+  },
+  {
     id: '2026-12-23-perbaikan-akses-modul-posyandu',
     date: '2026-12-23',
     title: 'Perbaikan akses modul CKG dan POSBINDU untuk user Admin',

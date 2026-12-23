@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-ckg-kader-lihat-data-posyandu-mapping',
+    date: '2026-12-23',
+    title: 'Kader melihat data posyandu miliknya (termasuk input admin)',
+    items: [
+      'Kader kini melihat data pemeriksaan pada posyandu yang dipetakan ke dirinya di Master Posyandu — termasuk data yang diinput Super Admin/Admin untuk kader tersebut (sebelumnya hanya data yang ia input sendiri).',
+      'Data kader lain tetap tidak terlihat: kader hanya melihat data miliknya sendiri dan data pada posyandu miliknya.',
+      'Kader dapat mengubah/menghapus data pada posyandu miliknya (mengikuti pola Entry Data).',
+    ],
+  },
+  {
     id: '2026-12-23-master-posyandu-akses-terbatas',
     date: '2026-12-23',
     title: 'Akses Master Posyandu dibatasi',

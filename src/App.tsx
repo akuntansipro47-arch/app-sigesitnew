@@ -8073,12 +8073,10 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       const kaderScope = profile?.role === 'kader'
       const [posyanduRows, examRows, participantRows, kaderRows] = await Promise.all([
         fetchAllRows<Record<string, any>>('posyandu', '*', undefined, { column: 'name', ascending: true }),
-        fetchAllRows<Record<string, any>>(
-          'posyandu_examinations',
-          '*',
-          kaderScope && profile ? (q) => q.eq('created_by', profile.id) : undefined,
-          { column: 'exam_date', ascending: false },
-        ),
+        // Kader tidak difilter di sisi klien: RLS sudah menampilkan data miliknya
+        // sendiri DAN data pada posyandu yang dipetakan ke dirinya lewat Master
+        // Posyandu (termasuk data yang diinput super_admin/admin untuk kader tsb).
+        fetchAllRows<Record<string, any>>('posyandu_examinations', '*', undefined, { column: 'exam_date', ascending: false }),
         fetchAllRows<Record<string, any>>('posyandu_participants', '*', undefined, { column: 'full_name', ascending: true }),
         fetchAllRows<Record<string, any>>('profiles', 'id, full_name, username, role', (q) => q.eq('role', 'kader'), { column: 'full_name', ascending: true })
           .catch(() => [] as Record<string, any>[]),

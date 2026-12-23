@@ -9175,7 +9175,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       </div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         <button className="secondary" onClick={exportExcel} type="button" disabled={filteredExams.length === 0}>Export Excel</button>
-        <button className="primary" onClick={() => openForm()} type="button">+ Pemeriksaan Baru</button>
+        {tab === 'daftar' && <button className="primary" onClick={() => openForm()} type="button">+ Pemeriksaan Baru</button>}
       </div>
     </div>
 

@@ -24,6 +24,14 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-posyandu-tombol-daftar-saja',
+    date: '2026-12-23',
+    title: 'Tombol + Pemeriksaan Baru hanya di tab Daftar',
+    items: [
+      'Tombol "+ Pemeriksaan Baru" tidak lagi muncul di tab Master Posyandu — hanya ada di tab Daftar Pemeriksaan.',
+    ],
+  },
+  {
     id: '2026-12-23-master-posyandu-kader-ketik-cari',
     date: '2026-12-23',
     title: 'Nama Kader di Master Posyandu bisa diketik & dicari',

@@ -7752,6 +7752,62 @@ const POSYANDU_FORM_SECTIONS = [
 ] as const
 
 /**
+ * Combobox pencarian untuk pilih satu dari daftar — ketik untuk mencari,
+ * lalu pilih dari saran yang muncul (pola sama seperti pencarian Lokasi).
+ * `kaders` berupa baris profil (id, full_name, username).
+ */
+function KaderSelect({ kaders, value, onChange, inputId }: {
+  kaders: Record<string, any>[]
+  value: string
+  onChange: (id: string) => void
+  inputId: string
+}) {
+  const labelFor = (k: Record<string, any>) => {
+    const name = String(k.full_name ?? k.username ?? '').trim()
+    const username = String(k.username ?? '').trim()
+    return username && name && username.toLowerCase() !== name.toLowerCase() ? `${name} (${username})` : (name || username)
+  }
+  const selected = kaders.find((k) => k.id === value)
+  const [query, setQuery] = useState(selected ? labelFor(selected) : '')
+  // Sinkronkan teks input hanya saat nilai berubah DARI LUAR (edit/simpan).
+  const lastValue = useRef(value)
+  useEffect(() => {
+    if (lastValue.current === value) return
+    lastValue.current = value
+    const sel = kaders.find((k) => k.id === value)
+    setQuery(sel ? labelFor(sel) : '')
+  }, [value, kaders])
+  return (
+    <>
+      <input
+        autoComplete="off"
+        list={inputId}
+        type="text"
+        value={query}
+        placeholder="Ketik nama atau username kader…"
+        onChange={(e) => {
+          const text = e.target.value
+          setQuery(text)
+          const norm = text.trim().toLowerCase()
+          // Cocokkan label lengkap, nama, atau username → pilih id; selain itu kosongkan.
+          const match = kaders.find((k) =>
+            norm === labelFor(k).toLowerCase()
+            || norm === String(k.full_name ?? '').trim().toLowerCase()
+            || norm === String(k.username ?? '').trim().toLowerCase()
+          )
+          const nextId = match ? match.id : ''
+          lastValue.current = nextId
+          if (nextId !== value) onChange(nextId)
+        }}
+      />
+      <datalist id={inputId}>
+        {kaders.map((k) => <option key={k.id} value={labelFor(k)} />)}
+      </datalist>
+    </>
+  )
+}
+
+/**
  * Urutkan nama posyandu secara alami (natural sort), bukan abjad biasa:
  * "Melati 1, Melati 2, Melati 2A, …, Melati 10, Melati 10A" — bukan
  * "Melati 1, Melati 10, Melati 11, Melati 2".
@@ -9555,10 +9611,13 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                   </select>
                 </label>
                 <label>Nama Kader
-                  <select value={masterKaderId} onChange={(e) => setMasterKaderId(e.target.value)}>
-                    <option value="">— pilih kader (boleh kosong) —</option>
-                    {kaderList.map((item) => <option key={item.id} value={item.id}>{item.full_name || item.username}{item.username ? ` (${item.username})` : ''}</option>)}
-                  </select>
+                  <KaderSelect
+                    kaders={kaderList}
+                    value={masterKaderId}
+                    onChange={setMasterKaderId}
+                    inputId="posyandu-master-kader"
+                  />
+                  <small className="auth-info">Ketik untuk mencari kader, lalu pilih dari saran yang muncul.</small>
                 </label>
               </div>
               <div className="form-actions" style={{ marginTop: '16px' }}>

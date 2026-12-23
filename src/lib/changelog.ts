@@ -24,6 +24,15 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-23-master-posyandu-kader-ketik-cari',
+    date: '2026-12-23',
+    title: 'Nama Kader di Master Posyandu bisa diketik & dicari',
+    items: [
+      'Kolom Nama Kader pada form Master Posyandu kini berformat ketik–cari–pilih: ketik nama atau username kader, saran otomatis muncul, lalu pilih.',
+      'Bila teks diketik tidak cocok dengan kader mana pun, pemetaan otomatis dikosongkan agar tidak salah sambung.',
+    ],
+  },
+  {
     id: '2026-12-23-master-posyandu-nama-kader',
     date: '2026-12-23',
     title: 'Master Posyandu: kolom RW/RT diganti Nama Kader',

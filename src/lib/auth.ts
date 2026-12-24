@@ -11,7 +11,7 @@ export const MODULES: ReadonlyArray<{ key: keyof ModuleAccess; label: string; ic
   { key: 'uji_udara', label: 'Uji Udara', icon: '🌬️' },
   { key: 'pangan', label: 'Pangan', icon: '🍱' },
   { key: 'group_tpp', label: 'Group TPP', icon: '📋' },
-  { key: 'posyandu', label: 'CKG dan POSBINDU', icon: '🩺' },
+  { key: 'posyandu', label: 'CKG & POSBINDU', icon: '🩺' },
   { key: 'posyandu_master', label: 'Master Posyandu', icon: '🗂️' },
   { key: 'ckg_posyandu', label: 'CKG & POSYANDU (Anak)', icon: '🧒' },
 ]
@@ -53,7 +53,7 @@ export function canAccessModule(
   if (!profile) return false
   if (profile.role === 'super_admin') return true
   if (profile.role === 'kader') {
-    // Kader dapat mengakses Entry Data dan CKG dan POSBINDU (seperti Entry Data:
+    // Kader dapat mengakses Entry Data dan CKG & POSBINDU (seperti Entry Data:
     // dibatasi ke wilayah & data sendiri). Modul lain tidak untuk kader.
     if (module === 'entry') return true
     if (module === 'posyandu') return true

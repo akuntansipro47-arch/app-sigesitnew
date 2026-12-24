@@ -1407,7 +1407,7 @@ function App() {
             {access.uji_air && <button className={view === 'uji_air' ? 'active' : ''} onClick={() => { setView('uji_air'); void reloadWaterTests(); }} type="button"><span>💧</span> Uji Air</button>}
             {access.uji_udara && <button className={view === 'uji_udara' ? 'active' : ''} onClick={() => { setView('uji_udara'); void reloadAirTests(); }} type="button"><span>🌬️</span> Uji Udara</button>}
             {access.pangan && <button className={view === 'pangan' ? 'active' : ''} onClick={() => setView('pangan')} type="button"><span>🍱</span> Hasil Pangan/Makanan</button>}
-            {access.posyandu && <button className={view === 'posyandu' ? 'active' : ''} onClick={() => setView('posyandu')} type="button"><span>🩺</span> CKG dan POSBINDU</button>}
+            {access.posyandu && <button className={view === 'posyandu' ? 'active' : ''} onClick={() => setView('posyandu')} type="button"><span>🩺</span> CKG & POSBINDU</button>}
             {access.ckg_posyandu && <button className={view === 'ckg_posyandu' ? 'active' : ''} onClick={() => setView('ckg_posyandu')} type="button"><span>🧒</span> CKG &amp; POSYANDU</button>}
           </nav>
         </>}
@@ -2033,7 +2033,7 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
         }
       })())
 
-      // 4b) CKG dan POSBINDU — tanpa filter created_by di klien: RLS yang membatasi
+      // 4b) CKG & POSBINDU — tanpa filter created_by di klien: RLS yang membatasi
       // (kader melihat data miliknya + data pada posyandu yang dipetakan ke dirinya).
       jobs.push((async () => {
         try {
@@ -2067,7 +2067,7 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
             kaderId: String(row.kader_id ?? ''),
           }))
         } catch {
-          failed.push('CKG dan POSBINDU')
+          failed.push('CKG & POSBINDU')
         }
       })())
 
@@ -2345,7 +2345,7 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
     ? { cls: 'neutral', label: 'BELUM ADA KASUS' }
     : { cls: 'warn', label: `${dbdTotal} KASUS TAHUN INI` }
 
-  // --- Analisa CKG dan POSBINDU ---
+  // --- Analisa CKG & POSBINDU ---
   const ckgBirthById = new Map(raw.ckgParticipants.map((p) => [p.id, p.birthDate]))
   const ckgAgeYears = (item: DashCkgExam): number | null => {
     if (item.ageYears !== null) return item.ageYears
@@ -2454,10 +2454,10 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
   // Daftar modul pada tagline mengikuti akses pengguna.
   // Akses kader: "Entry Data, Jentik dan DBD" — tanpa Uji Air, Uji Udara, dan Pangan.
   const taglineModules = profileRole === 'kader'
-    ? ['Entry Data', ...((access.posyandu) ? ['CKG dan POSBINDU'] : []), ...((access.ckg_posyandu) ? ['CKG & POSYANDU'] : []), 'Jentik', 'DBD']
+    ? ['Entry Data', ...((access.posyandu) ? ['CKG & POSBINDU'] : []), ...((access.ckg_posyandu) ? ['CKG & POSYANDU'] : []), 'Jentik', 'DBD']
     : [
         ...(access.entry ? ['Entry'] : []),
-        ...(access.posyandu ? ['CKG dan POSBINDU'] : []),
+        ...(access.posyandu ? ['CKG & POSBINDU'] : []),
         ...(access.ckg_posyandu ? ['CKG & POSYANDU'] : []),
         ...(access.uji_air ? ['Uji Air'] : []),
         ...(access.uji_udara ? ['Uji Udara'] : []),
@@ -7235,7 +7235,7 @@ function PenggunaPage({ kelurahan, rw, rt, currentUserId }: { kelurahan: Region[
   const roleHints: Record<UserRole, string> = {
     super_admin: 'Full akses semua modul',
     admin: 'Akses dipilih per modul',
-    kader: 'Entry Data + CKG dan POSBINDU (wilayah sendiri)',
+    kader: 'Entry Data + CKG & POSBINDU (wilayah sendiri)',
   }
   const adminModules = MODULES.filter((m) => m.key !== 'pengguna')
 
@@ -7289,7 +7289,7 @@ function PenggunaPage({ kelurahan, rw, rt, currentUserId }: { kelurahan: Region[
         <div className="module-access wide">
           <span className="field-title">Akses modul</span>
           {role === 'super_admin' && <p className="access-note">Super Admin mendapat <strong>full akses</strong> ke semua modul dan fitur tanpa batasan.</p>}
-          {role === 'kader' && <p className="access-note">Kader selalu mengakses modul <strong>Entry Data</strong> dan <strong>CKG dan POSBINDU</strong>, dan hanya melihat data milik sendiri. Wilayah: <strong>1 kelurahan &amp; 1 RW</strong>, dengan <strong>satu atau lebih RT</strong> dalam RW tersebut (seperti Entry Data).</p>}
+          {role === 'kader' && <p className="access-note">Kader selalu mengakses modul <strong>Entry Data</strong> dan <strong>CKG & POSBINDU</strong>, dan hanya melihat data milik sendiri. Wilayah: <strong>1 kelurahan &amp; 1 RW</strong>, dengan <strong>satu atau lebih RT</strong> dalam RW tersebut (seperti Entry Data).</p>}
           {role === 'admin' && <div className="module-grid">
             {adminModules.map((m) => (
               <label className="checkbox-label" key={m.key}>
@@ -7297,7 +7297,7 @@ function PenggunaPage({ kelurahan, rw, rt, currentUserId }: { kelurahan: Region[
                   checked={moduleAccess[m.key]}
                   onChange={(e) => {
                     const next = { ...moduleAccess, [m.key]: e.target.checked } as ModuleAccess
-                    // Master Posyandu adalah bagian dari modul CKG dan POSBINDU:
+                    // Master Posyandu adalah bagian dari modul CKG & POSBINDU:
                     // memberi akses master otomatis menyalakan modul utamanya.
                     if (m.key === 'posyandu_master' && e.target.checked) next.posyandu = true
                     setModuleAccess(next)
@@ -7309,7 +7309,7 @@ function PenggunaPage({ kelurahan, rw, rt, currentUserId }: { kelurahan: Region[
             ))}
           </div>}
           {role === 'admin' && <p className="access-note" style={{ marginTop: '8px' }}>
-            Centang <strong>CKG dan POSBINDU</strong> untuk memakai modul pemeriksaan.
+            Centang <strong>CKG & POSBINDU</strong> untuk memakai modul pemeriksaan.
             <strong> Master Posyandu</strong> adalah akses <strong>terpisah</strong> — tanpa dicentang, admin hanya dapat melihat daftar pemeriksaan, bukan mengelola daftar nama posyandu.
           </p>}
         </div>
@@ -8021,7 +8021,7 @@ const POSYANDU_WILAYAH = ['Padasuka', 'Setiamanah']
 
 const POSYANDU_PARTICIPANT_COLUMNS = ['nik', 'full_name', 'birth_date', 'phone', 'address', 'gender', 'education_level', 'occupation', 'blood_type', 'kelurahan_id', 'rw_id', 'rt_id', 'posyandu_id'] as const
 
-// Pilihan dropdown form CKG dan POSBINDU (single-select, nilai awal kosong).
+// Pilihan dropdown form CKG & POSBINDU (single-select, nilai awal kosong).
 const POSYANDU_PATIENT_TARGET_OPTIONS = ['Baru', 'Lama'] as const
 const POSYANDU_GENDER_OPTIONS = ['Laki-Laki', 'Perempuan'] as const
 const POSYANDU_EDUCATION_OPTIONS = ['SD/Sederajat', 'SMP/Sederajat', 'SMA/SMK/Sederajat', 'D1', 'D3', 'D4', 'S1', 'S2', 'S3', '> S3'] as const
@@ -8092,7 +8092,7 @@ const POSYANDU_FORM_SECTIONS = [
   { id: 'lansia', number: 12, label: 'Lansia' },
 ] as const
 
-// ==================== Import massal CKG dan POSBINDU ====================
+// ==================== Import massal CKG & POSBINDU ====================
 // Struktur import mencakup SEMUA seksi pada form pemeriksaan (1–12): identitas,
 // pemeriksaan kesehatan, perkawinan, merokok, riwayat penyakit & PTM, aktivitas
 // fisik, jalan kaki, olahraga, gigi, pola hidup, penglihatan/pendengaran/edukasi,
@@ -8517,7 +8517,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   // (form berada di atas halaman, sedangkan user biasanya sedang di posisi tabel).
   const masterFormRef = useRef<HTMLFormElement>(null)
 
-  // Import massal CKG dan POSBINDU (template Excel).
+  // Import massal CKG & POSBINDU (template Excel).
   const [importErrors, setImportErrors] = useState<string[]>([])
   const [importWarnings, setImportWarnings] = useState<string[]>([])
   const [pendingImport, setPendingImport] = useState<PosyanduImportRow[] | null>(null)
@@ -8525,9 +8525,9 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const [importProgress, setImportProgress] = useState('')
   const posyanduImportRef = useRef<HTMLInputElement>(null)
 
-  // Master Posyandu punya akses TERPISAH dari modul CKG dan POSBINDU:
+  // Master Posyandu punya akses TERPISAH dari modul CKG & POSBINDU:
   // admin perlu dicentang "Master Posyandu" di modul Pengguna, selain modul
-  // CKG dan POSBINDU itu sendiri. Kader tidak pernah mendapat akses ini.
+  // CKG & POSBINDU itu sendiri. Kader tidak pernah mendapat akses ini.
   const canManageMaster = canAccessModule(profile, 'posyandu') && canAccessModule(profile, 'posyandu_master')
   const showMasterTab = canManageMaster
   const isKader = profile?.role === 'kader'
@@ -9847,7 +9847,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       || kaderUsername.toLowerCase().includes(masterKeyword)
   })
 
-  // ---------- Dashboard CKG dan POSBINDU (pola sama seperti modul anak) ----------
+  // ---------- Dashboard CKG & POSBINDU (pola sama seperti modul anak) ----------
   const dashExams = exams.filter((item) => {
     if (dashStart && String(item.exam_date ?? '') < dashStart) return false
     if (dashEnd && String(item.exam_date ?? '') > dashEnd) return false
@@ -10349,7 +10349,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     <div className="page-heading">
       <div>
         <p className="eyebrow">POSYANDU</p>
-        <h1>Pendataan & Pemeriksaan Kesehatan CKG dan POSBINDU</h1>
+        <h1>Pendataan & Pemeriksaan Kesehatan CKG & POSBINDU</h1>
         <p>Identitas peserta, pemeriksaan kesehatan, dan master nama posyandu (Padasuka &amp; Setiamanah).</p>
       </div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -11238,7 +11238,7 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
 
   useEffect(() => { void loadAll() }, [])
 
-  // Kader: kunci form ke wilayah posyandunya (mengikuti pola modul CKG dan POSBINDU).
+  // Kader: kunci form ke wilayah posyandunya (mengikuti pola modul CKG & POSBINDU).
   useEffect(() => {
     if (!isKader || !profile?.kelurahanId) return
     setFormData((prev) => (prev.kelurahan_id ? prev : {
@@ -12015,7 +12015,7 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
             </label>
             {childPosyanduOptions.length === 0 && formData.wilayah && (
               <small className="auth-info" style={{ gridColumn: '1 / -1' }}>
-                Belum ada posyandu untuk wilayah {formData.wilayah}. Tambahkan lewat tab “Master Posyandu” di modul CKG dan POSBINDU.
+                Belum ada posyandu untuk wilayah {formData.wilayah}. Tambahkan lewat tab “Master Posyandu” di modul CKG & POSBINDU.
               </small>
             )}
             {numberField('child_order', 'Anak-ke', undefined, 'posyandu-span-2')}

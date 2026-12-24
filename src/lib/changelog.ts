@@ -24,6 +24,15 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-25-label-ckg-posbindu',
+    date: '2026-12-25',
+    title: 'Label modul menjadi CKG & POSBINDU',
+    items: [
+      'Nama tampilan modul "CKG dan POSBINDU" diganti menjadi "CKG & POSBINDU" (menu, judul halaman, daftar modul di Pengguna, dan tagline Over View).',
+      'Fungsi, data, dan akses tidak berubah — hanya penamaan tampilannya.',
+    ],
+  },
+  {
     id: '2026-12-25-export-sesuai-filter-tanggal',
     date: '2026-12-25',
     title: 'Export Excel mengikuti filter tanggal (dan memuat detail lengkap)',

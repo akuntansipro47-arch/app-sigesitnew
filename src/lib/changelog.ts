@@ -45,9 +45,9 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-12-25-dashboard-ckg-posbindu',
     date: '2026-12-25',
-    title: 'Dashboard baru di CKG dan POSBINDU',
+    title: 'Dashboard baru di CKG & POSBINDU',
     items: [
-      'Sub-tab "Dashboard" kini menjadi tampilan awal modul CKG dan POSBINDU, sama seperti di CKG & POSYANDU (anak) — dengan filter periode, kelurahan, RW, RT, posyandu, dan kader.',
+      'Sub-tab "Dashboard" kini menjadi tampilan awal modul CKG & POSBINDU, sama seperti di CKG & POSYANDU (anak) — dengan filter periode, kelurahan, RW, RT, posyandu, dan kader.',
       'Kartu statistik: total pemeriksaan, peserta terperiksa, sasaran baru/lama, posyandu aktif, dan lansia (≥ 60 tahun).',
       'Insight kelengkapan data & temuan pemeriksaan (sistolik/gula tinggi, perokok, risiko pola hidup, kacamata, pendengaran, lansia dirujuk) serta tren kunjungan per bulan.',
       'Untuk kader, dashboard mengikuti cakupan mapping posyandunya seperti daftar pemeriksaan.',
@@ -59,7 +59,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Export Excel kini memuat seluruh data detail',
     items: [
       'Entry Data: file export kini berisi 2 sheet — ringkasan per entry (format lama) dan "Detail KK & Jawaban" (satu baris per KK beserta seluruh jawaban kuesioner Ya/Tidak).',
-      'CKG dan POSBINDU (dewasa): kolom detail yang sebelumnya tidak ikut (jenis gula darah, KB, rokok, penyakit, aktivitas, olahraga, gigi) kini lengkap di file export.',
+      'CKG & POSBINDU (dewasa): kolom detail yang sebelumnya tidak ikut (jenis gula darah, KB, rokok, penyakit, aktivitas, olahraga, gigi) kini lengkap di file export.',
       'CKG & POSYANDU (anak): tombol baru "Export Detail Excel" mengekspor satu baris per kunjungan dengan seluruh data anak, orang tua, pengukuran, dan skrining.',
     ],
   },
@@ -80,7 +80,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Export Excel kini menarik SEMUA data',
     items: [
       'Diperbaiki: Export Excel di Entry Data tidak lagi mengikuti filter daftar (yang defaultnya bulan berjalan) — semua data entry kini ikut terekspor.',
-      'Perbaikan yang sama diterapkan di Lokasi, Uji Air, Uji Udara, Hasil Pangan/Makanan, CKG dan POSBINDU, serta Laporan Jentik (ABJ) dan Laporan DBD: export selalu menarik seluruh data dalam cakupan akses pengguna.',
+      'Perbaikan yang sama diterapkan di Lokasi, Uji Air, Uji Udara, Hasil Pangan/Makanan, CKG & POSBINDU, serta Laporan Jentik (ABJ) dan Laporan DBD: export selalu menarik seluruh data dalam cakupan akses pengguna.',
       'Filter daftar tetap berfungsi seperti biasa untuk tampilan tabel; hanya export yang kini selalu lengkap.',
     ],
   },
@@ -107,18 +107,18 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-12-24-dashboard-ckg-posbindu',
     date: '2026-12-24',
-    title: 'Dashboard diperbarui dengan informasi CKG dan POSBINDU',
+    title: 'Dashboard diperbarui dengan informasi CKG & POSBINDU',
     items: [
       'Kartu statistik baru "Pemeriksaan CKG & POSBINDU": jumlah pemeriksaan tahun berjalan, peserta, dan posyandu aktif (klik untuk membuka modul).',
       'Insight baru "CKG & POSBINDU": pasien baru/lama, lansia ≥60 tahun, sistolik/gula tinggi, lansia dirujuk, dan rata-rata berat badan.',
-      'Pemeriksaan CKG/POSBINDU ikut masuk grafik tren bulanan dan sebaran per kelurahan; tagline dashboard menyebut CKG dan POSBINDU.',
+      'Pemeriksaan CKG/POSBINDU ikut masuk grafik tren bulanan dan sebaran per kelurahan; tagline dashboard menyebut CKG & POSBINDU.',
       'Untuk kader, angka dashboard dibatasi ke posyandu miliknya (mengikuti data yang bisa ia lihat).',
     ],
   },
   {
     id: '2026-12-23-ckg-import-massal',
     date: '2026-12-23',
-    title: 'Import data massal di CKG dan POSBINDU',
+    title: 'Import data massal di CKG & POSBINDU',
     items: [
       'Tombol "Download Template" menyediakan template Excel (sheet Data, Contoh, Panduan) yang mencakup SEMUA seksi form: identitas, pemeriksaan kesehatan, perkawinan, merokok, riwayat penyakit & PTM, aktivitas fisik, jalan kaki, olahraga, gigi, pola hidup, penglihatan/pendengaran/edukasi, dan pemeriksaan lansia (79 kolom).',
       'Tombol "Import Excel" membaca .xlsx/.xls/.csv: kesalahan per baris ditampilkan dulu sebelum ada data tersimpan, lalu konfirmasi simpan massal dengan progres.',
@@ -130,8 +130,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-12-23',
     title: 'Akses Master Posyandu kini terpisah (modul Pengguna)',
     items: [
-      'Di modul Pengguna muncul akses baru "Master Posyandu", terpisah dari "CKG dan POSBINDU": admin yang hanya diberi CKG dan POSBINDU dapat memakai modul pemeriksaan tetapi TIDAK dapat membuka Master Posyandu.',
-      'Centang "Master Posyandu" otomatis menyalakan modul CKG dan POSBINDU (karena master adalah bagian modul tersebut).',
+      'Di modul Pengguna muncul akses baru "Master Posyandu", terpisah dari "CKG & POSBINDU": admin yang hanya diberi CKG & POSBINDU dapat memakai modul pemeriksaan tetapi TIDAK dapat membuka Master Posyandu.',
+      'Centang "Master Posyandu" otomatis menyalakan modul CKG & POSBINDU (karena master adalah bagian modul tersebut).',
       'Super Admin selalu bisa; Kader tetap tidak dapat mengakses Master Posyandu.',
       'Kebijakan database (RLS) ikut diperketat — hanya pemegang akses Master Posyandu yang boleh menambah/mengubah/menghapus daftar posyandu.',
     ],
@@ -152,7 +152,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: 'Akses Master Posyandu dibatasi',
     items: [
       'Level Kader tidak lagi dapat mengakses sub-tab Master Posyandu — kader hanya melihat Daftar Pemeriksaan.',
-      'Level Admin hanya dapat membuka Master Posyandu bila diberi akses modul CKG dan POSBINDU oleh Super Admin; tanpa akses tersebut modul tidak dapat dibuka.',
+      'Level Admin hanya dapat membuka Master Posyandu bila diberi akses modul CKG & POSBINDU oleh Super Admin; tanpa akses tersebut modul tidak dapat dibuka.',
       'Perbaikan: saat level akses pengguna diganti (mis. Kader → Admin), daftar modul diatur ulang ke default level — modul lama tidak lagi ikut terbawa sehingga admin tidak kebagian akses yang tidak diberikan.',
       'Super Admin tetap dapat mengakses dan mengelola Master Posyandu.',
     ],
@@ -197,7 +197,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-12-23-ckg-kader-mapping-wilayah',
     date: '2026-12-23',
-    title: 'Input CKG dan POSBINDU kader mengikuti mapping wilayah Pengguna',
+    title: 'Input CKG & POSBINDU kader mengikuti mapping wilayah Pengguna',
     items: [
       'Level Kader: Kelurahan & RW terkunci sesuai mapping akun; RT hanya dapat dipilih dari RT yang dipetakan (boleh lebih dari satu).',
       'Pilihan Nama Posyandu di form dan filter daftar dibatasi ke master posyandu pada wilayah/RW/RT mapping kader (master tanpa RW/RT tetap tampil).',
@@ -207,10 +207,10 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-12-23-perbaikan-akses-modul-posyandu',
     date: '2026-12-23',
-    title: 'Perbaikan akses modul CKG dan POSBINDU untuk user Admin',
+    title: 'Perbaikan akses modul CKG & POSBINDU untuk user Admin',
     items: [
-      'Diperbaiki penyebab menu yang diberikan Super Admin tidak muncul: modul CKG dan POSBINDU kini ikut tersimpan saat membuat/mengubah pengguna.',
-      'Akses CKG dan POSBINDU pada akun yang baru dibuat kini langsung dapat dibuka setelah login.',
+      'Diperbaiki penyebab menu yang diberikan Super Admin tidak muncul: modul CKG & POSBINDU kini ikut tersimpan saat membuat/mengubah pengguna.',
+      'Akses CKG & POSBINDU pada akun yang baru dibuat kini langsung dapat dibuka setelah login.',
     ],
   },
   {
@@ -226,9 +226,9 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-12-23-ckg-detail-modal',
     date: '2026-12-23',
-    title: 'Detail CKG dan POSBINDU mengikuti pola Entry Data',
+    title: 'Detail CKG & POSBINDU mengikuti pola Entry Data',
     items: [
-      'Daftar CKG dan POSBINDU kini punya tombol "Detail" (view only) di kolom Aksi, seperti modul Entry Data.',
+      'Daftar CKG & POSBINDU kini punya tombol "Detail" (view only) di kolom Aksi, seperti modul Entry Data.',
       'Detail dibuka sebagai pop-up berisi seluruh isi record: identitas & lokasi, pemeriksaan kesehatan, perkawinan, merokok, riwayat penyakit/PTM, aktivitas, gigi, pola hidup, penglihatan/pendengaran/edukasi, dan pemeriksaan lansia.',
       'Tampilan detail baris lama (Lihat detail) digantikan pop-up agar konsisten di kedua modul.',
     ],
@@ -236,7 +236,7 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-12-23-ckg-posbindu-field-baru',
     date: '2026-12-23',
-    title: 'Field baru CKG dan POSBINDU (identitas, PTM, pola hidup, lansia)',
+    title: 'Field baru CKG & POSBINDU (identitas, PTM, pola hidup, lansia)',
     items: [
       'Seksi 1: Sasaran Pasien (Baru/Lama) sebelum Tanggal Pemeriksaan; Umur otomatis (Tahun/Bulan/Hari) setelah Tanggal Lahir; Jenis Kelamin, Pendidikan, Pekerjaan, Golongan Darah.',
       'Riwayat PTM keluarga & diri sendiri, pola hidup (gula/garam/lemak berlebih, kurang buah-sayur, alkohol), kacamata (jenis & ukuran bila Ya), pendengaran kiri/kanan, edukasi, dan LILA.',
@@ -249,7 +249,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-12-23',
     title: 'Entry Data kader: kunci wilayah & akses data wilayah terkait',
     items: [
-      'Modul Entry Data (level Kader): Kelurahan/RW dikunci sesuai pemetaan akun, RT dibatasi ke RT yang dipetakan (seperti CKG dan POSBINDU).',
+      'Modul Entry Data (level Kader): Kelurahan/RW dikunci sesuai pemetaan akun, RT dibatasi ke RT yang dipetakan (seperti CKG & POSBINDU).',
       'Kader dapat melihat data Entry Data yang berelasi dengan wilayah/RW/RT pemetaannya, termasuk data yang diinput Admin/Super Admin pada wilayah tersebut.',
       'Kebijakan akses database (RLS) diperbarui agar akses kader Entry Data mengikuti pemetaan wilayah/RW/RT.',
     ],
@@ -257,9 +257,9 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-12-23-posyandu-no-telp',
     date: '2026-12-23',
-    title: 'Kolom No. Telp/HP di CKG dan POSBINDU',
+    title: 'Kolom No. Telp/HP di CKG & POSBINDU',
     items: [
-      'Form Data Identitas dan Lokasi (CKG dan POSBINDU): ditambah kolom No. Telp/HP sebelum Alamat, dalam satu baris yang sama.',
+      'Form Data Identitas dan Lokasi (CKG & POSBINDU): ditambah kolom No. Telp/HP sebelum Alamat, dalam satu baris yang sama.',
       'Nomor telepon disimpan pada data peserta dan ikut terisi saat memilih peserta yang sudah terdaftar.',
     ],
   },
@@ -275,19 +275,19 @@ export const CHANGELOG: ChangelogEntry[] = [
   {
     id: '2026-12-23-ckg-posbindu-akses-kader',
     date: '2026-12-23',
-    title: 'Akses Kader untuk CKG dan POSBINDU (wilayah sendiri)',
+    title: 'Akses Kader untuk CKG & POSBINDU (wilayah sendiri)',
     items: [
-      'Role Kader kini dapat mengakses modul CKG dan POSBINDU secara default (seperti Entry Data).',
-      'Data CKG dan POSBINDU kader dibatasi ke wilayah sendiri (kelurahan/RW terkunci, RT sesuai akun) dan setiap kader hanya melihat data pemeriksaan miliknya sendiri.',
+      'Role Kader kini dapat mengakses modul CKG & POSBINDU secara default (seperti Entry Data).',
+      'Data CKG & POSBINDU kader dibatasi ke wilayah sendiri (kelurahan/RW terkunci, RT sesuai akun) dan setiap kader hanya melihat data pemeriksaan miliknya sendiri.',
       'Kebijakan akses database (RLS) diperketat agar data pemeriksaan kader tidak bisa dilihat kader lain.',
     ],
   },
   {
     id: '2026-12-22-rename-ckg-posbindu',
     date: '2026-12-22',
-    title: 'Nama modul diubah menjadi CKG dan POSBINDU',
+    title: 'Nama modul diubah menjadi CKG & POSBINDU',
     items: [
-      'Modul "Pemeriksaan Posyandu" kini ditampilkan sebagai "CKG dan POSBINDU" (menu, judul halaman, dan pilihan akses pengguna).',
+      'Modul "Pemeriksaan Posyandu" kini ditampilkan sebagai "CKG & POSBINDU" (menu, judul halaman, dan pilihan akses pengguna).',
       'Fungsi, data, dan master posyandu tetap sama — hanya nama tampilan modul yang berubah.',
     ],
   },

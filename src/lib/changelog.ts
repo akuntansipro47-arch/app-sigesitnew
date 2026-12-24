@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-24-overview-dashboard-anak',
+    date: '2026-12-24',
+    title: 'Beranda kini Over View + ringkasan CKG & POSYANDU (anak)',
+    items: [
+      'Nama menu "Beranda" diganti menjadi "Over View".',
+      'Dashboard CKG & POSYANDU (anak) kini juga tampil di Over View: kartu statistik anak/kunjungan/posyandu aktif dan insight sasaran baru-lama, anak diukur, anak skrining, serta temuan karies/TB.',
+      'Kunjungan anak ikut masuk grafik tren bulanan dan sebaran per kelurahan di Over View.',
+      'Dashboard anak di modul CKG & POSYANDU tetap ada dengan filter periode/kelurahan/RW/RT/posyandu/kader yang lebih rinci.',
+    ],
+  },
+  {
     id: '2026-12-24-export-semua-data',
     date: '2026-12-24',
     title: 'Export Excel kini menarik SEMUA data',

@@ -1398,7 +1398,7 @@ function App() {
         )}
         <p className="side-label">MENU UTAMA</p>
         <nav>
-          <button className={view === 'beranda' ? 'active' : ''} onClick={() => setView('beranda')} type="button"><span>⌂</span> Beranda</button>
+          <button className={view === 'beranda' ? 'active' : ''} onClick={() => setView('beranda')} type="button"><span>⌂</span> Over View</button>
           {access.entry && <button className={view === 'entry' ? 'active' : ''} onClick={() => setView('entry')} type="button"><span>+</span> Entry Data</button>}
         </nav>
         {showPemeriksaan && <>
@@ -1823,6 +1823,17 @@ type DashCkgExam = {
   elderlyScreening: string
 }
 
+type DashCkgAnak = {
+  examDate: string
+  childId: string
+  posyanduId: string
+  kelurahanId: string
+  patientTarget: string
+  measured: boolean
+  screened: boolean
+  riskFinding: boolean
+}
+
 type DashSummary = {
   entries: DashEntryLite[]
   cards: DashCardLite[]
@@ -1836,6 +1847,8 @@ type DashSummary = {
   ckg: DashCkgExam[]
   ckgParticipants: { id: string; birthDate: string }[]
   ckgPosyandu: { id: string; name: string; wilayah: string; kaderId: string }[]
+  ckgAnak: DashCkgAnak[]
+  ckgAnakChildren: number
   users: number
   abj: AbjReport[]
   dbd: DbdReport[]
@@ -1846,7 +1859,7 @@ type DashBadge = { cls: 'ok' | 'warn' | 'bad' | 'neutral'; label: string }
 type DashMonth = { start: number; end: number; label: string }
 
 function dashEmptySummary(): DashSummary {
-  return { entries: [], cards: [], kk: 0, jiwa: 0, jiwaMenetap: 0, jamban: 0, water: [], air: [], food: [], ckg: [], ckgParticipants: [], ckgPosyandu: [], users: 0, abj: [], dbd: [] }
+  return { entries: [], cards: [], kk: 0, jiwa: 0, jiwaMenetap: 0, jamban: 0, water: [], air: [], food: [], ckg: [], ckgParticipants: [], ckgPosyandu: [], ckgAnak: [], ckgAnakChildren: 0, users: 0, abj: [], dbd: [] }
 }
 
 function dashNum(value: unknown): number | null {
@@ -2058,6 +2071,40 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
         }
       })())
 
+      // 4c) CKG & POSYANDU (anak) — RLS membatasi sesuai akses & mapping kader.
+      jobs.push((async () => {
+        try {
+          const [visitRows, childRows] = await Promise.all([
+            fetchAllRows('ckg_visits', '*', undefined, { column: 'exam_date' }),
+            fetchAllRows('ckg_children', 'id', undefined, { column: 'id' }),
+          ])
+          const screeningKeys = [
+            'blood_sugar_history', 'disability_status', 'leprosy_status', 'frambusia_status', 'scabies_status',
+            'hearing_ability', 'vision_ability', 'cerumen_impaction', 'ear_infection', 'eye_condition',
+            'caries_count', 'cough_status', 'weight_loss_2mo', 'prolonged_fever', 'lethargic',
+            'lymph_node_enlargement', 'chest_xray',
+          ]
+          next.ckgAnak = ((visitRows ?? []) as any[])
+            .filter((row) => row.status !== 'draft')
+            .map((row: any) => ({
+              examDate: row.exam_date ?? '',
+              childId: String(row.child_id ?? ''),
+              posyanduId: String(row.posyandu_id ?? ''),
+              kelurahanId: row.kelurahan_id ?? '',
+              patientTarget: String(row.patient_target ?? ''),
+              measured: (row.body_length_cm !== null && row.body_length_cm !== undefined && row.body_length_cm !== '')
+                || (row.weight_kg !== null && row.weight_kg !== undefined && row.weight_kg !== ''),
+              screened: screeningKeys.some((key) => row[key] !== null && row[key] !== undefined && row[key] !== ''),
+              riskFinding: (Number(row.caries_count ?? 0) > 0)
+                || row.cough_status === 'Ya - > 2 Minggu'
+                || row.cough_status === 'Ya - < 2 Minggu',
+            }))
+          next.ckgAnakChildren = (childRows ?? []).length
+        } catch {
+          failed.push('CKG & POSYANDU (Anak)')
+        }
+      })())
+
       // 5) Jumlah pengguna (kader & relawan)
       if (!isKader) {
         jobs.push((async () => {
@@ -2139,6 +2186,8 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
     air: raw.air.filter((item) => inYear(dashDateMs(item.testDate))),
     food: raw.food.filter((item) => inYear(dashDateMs(item.entryDate))),
     ckg: raw.ckg.filter((item) => inYear(dashDateMs(item.examDate))),
+    ckgAnak: raw.ckgAnak.filter((item) => inYear(dashDateMs(item.examDate))),
+    ckgAnakChildren: raw.ckgAnakChildren,
     ckgParticipants: raw.ckgParticipants,
     ckgPosyandu: raw.ckgPosyandu,
     abj: raw.abj.filter((item) => inYear(item.dateMs)),
@@ -2330,6 +2379,21 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
       }).length
     : raw.ckgPosyandu.length
 
+  // --- Analisa CKG & POSYANDU (anak): kunjungan final tahun berjalan ---
+  const ckgAnakTotal = data.ckgAnak.length
+  const ckgAnakIds = new Set(data.ckgAnak.map((item) => item.childId).filter(Boolean))
+  const ckgAnakPosyanduIds = new Set(data.ckgAnak.map((item) => item.posyanduId).filter(Boolean))
+  const ckgAnakBaru = data.ckgAnak.filter((item) => item.patientTarget === 'Baru').length
+  const ckgAnakLama = data.ckgAnak.filter((item) => item.patientTarget === 'Lama').length
+  const ckgAnakDiukur = new Set(data.ckgAnak.filter((item) => item.measured).map((item) => item.childId)).size
+  const ckgAnakSkrining = new Set(data.ckgAnak.filter((item) => item.screened).map((item) => item.childId)).size
+  const ckgAnakTemuan = data.ckgAnak.filter((item) => item.riskFinding).length
+  const ckgAnakBadge: DashBadge = ckgAnakTotal === 0
+    ? { cls: 'neutral', label: 'BELUM ADA DATA' }
+    : ckgAnakTemuan > 0
+      ? { cls: 'warn', label: 'ADA TEMUAN SKRINING' }
+      : { cls: 'ok', label: 'TERPANTAU BAIK' }
+
   // --- Tren tahun berjalan (Januari s.d bulan berjalan) ---
   const months = dashYearMonths(nowMs)
   const activityByMonth = months.map((month) =>
@@ -2337,7 +2401,8 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
     + data.water.filter((item) => dashInMonth(dashDateMs(item.testDate), month)).length
     + data.air.filter((item) => dashInMonth(dashDateMs(item.testDate), month)).length
     + data.food.filter((item) => dashInMonth(dashDateMs(item.entryDate), month)).length
-    + (access.posyandu ? data.ckg.filter((item) => dashInMonth(dashDateMs(item.examDate), month)).length : 0),
+    + (access.posyandu ? data.ckg.filter((item) => dashInMonth(dashDateMs(item.examDate), month)).length : 0)
+    + (access.ckg_posyandu ? data.ckgAnak.filter((item) => dashInMonth(dashDateMs(item.examDate), month)).length : 0),
   )
   const jentikByMonth = months.map((month) =>
     data.abj.filter((item) => dashInMonth(item.dateMs, month)).reduce((sum, item) => sum + item.positif, 0),
@@ -2363,6 +2428,7 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
   data.entries.forEach((item) => countKel(kelNameById(item.kelurahanId)))
   data.food.forEach((item) => countKel(kelNameById(item.kelurahanId)))
   if (access.posyandu) data.ckg.forEach((item) => countKel(kelNameById(item.kelurahanId)))
+  if (access.ckg_posyandu) data.ckgAnak.forEach((item) => countKel(kelNameById(item.kelurahanId)))
   data.water.forEach((item) => countKel(locationKelName(item.locationId)))
   data.air.forEach((item) => countKel(locationKelName(item.locationId)))
   if (access.laporan) data.abj.forEach((item) => countKel(item.kelurahan))
@@ -2388,10 +2454,11 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
   // Daftar modul pada tagline mengikuti akses pengguna.
   // Akses kader: "Entry Data, Jentik dan DBD" — tanpa Uji Air, Uji Udara, dan Pangan.
   const taglineModules = profileRole === 'kader'
-    ? ['Entry Data', ...((access.posyandu) ? ['CKG dan POSBINDU'] : []), 'Jentik', 'DBD']
+    ? ['Entry Data', ...((access.posyandu) ? ['CKG dan POSBINDU'] : []), ...((access.ckg_posyandu) ? ['CKG & POSYANDU'] : []), 'Jentik', 'DBD']
     : [
         ...(access.entry ? ['Entry'] : []),
         ...(access.posyandu ? ['CKG dan POSBINDU'] : []),
+        ...(access.ckg_posyandu ? ['CKG & POSYANDU'] : []),
         ...(access.uji_air ? ['Uji Air'] : []),
         ...(access.uji_udara ? ['Uji Udara'] : []),
         ...(access.pangan ? ['Pangan'] : []),
@@ -2493,6 +2560,14 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
             <p>Pemeriksaan CKG &amp; POSBINDU</p>
             <strong>{ckgTotal}</strong>
             <small>{ckgParticipantIds.size} peserta · {ckgPosyanduIds.size} posyandu aktif · {yearLabel}</small>
+          </div>
+        </article>}
+        {access.ckg_posyandu && <article className="stat-card clickable" onClick={() => setView('ckg_posyandu')}>
+          <span className="stat-icon teal">🧒</span>
+          <div>
+            <p>Anak CKG &amp; POSYANDU</p>
+            <strong>{ckgAnakIds.size}</strong>
+            <small>{ckgAnakTotal} kunjungan · {ckgAnakPosyanduIds.size} posyandu · {yearLabel}</small>
           </div>
         </article>}
         {access.lokasi && <article className="stat-card clickable" onClick={() => setView('lokasi')}>
@@ -2603,6 +2678,23 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
           </ul>
         </article>}
 
+        {access.ckg_posyandu && <article className="insight-card">
+          <header>
+            <span className="insight-icon">🧒</span>
+            <h3>CKG &amp; POSYANDU (Anak)</h3>
+            <em className={`badge ${ckgAnakBadge.cls}`}>{ckgAnakBadge.label}</em>
+          </header>
+          <strong className="insight-value">{ckgAnakTotal}<small className="insight-unit"> kunjungan</small></strong>
+          <p className="insight-hint">Anak terdaftar {raw.ckgAnakChildren} · {ckgAnakPosyanduIds.size} posyandu aktif tahun ini</p>
+          <ul className="insight-list">
+            <li><span>Sasaran baru / lama</span><b>{ckgAnakBaru} / {ckgAnakLama}</b></li>
+            <li><span>Anak diukur</span><b>{ckgAnakDiukur} anak</b></li>
+            <li><span>Anak menjalani skrining</span><b>{ckgAnakSkrining} anak</b></li>
+            <li><span>Temuan karies / batuk TB</span><b>{ckgAnakTemuan} kunjungan</b></li>
+            <li><span>Periode data</span><b>{yearLabel}</b></li>
+          </ul>
+        </article>}
+
         {access.laporan && <article className="insight-card">
           <header>
             <span className="insight-icon">🦟</span>
@@ -2664,7 +2756,7 @@ function Dashboard({ view, setView, access, profile, pkmInfo, kelurahan, locatio
             <h3>Aktivitas Pemeriksaan</h3>
             <span className="chart-total">{activityByMonth.reduce((sum, item) => sum + item, 0)} kegiatan</span>
           </header>
-          <p className="chart-hint">Gabungan entry rumah, uji air, uji udara, pemeriksaan pangan{access.posyandu ? ', dan pemeriksaan CKG/POSBINDU' : ''}</p>
+          <p className="chart-hint">Gabungan entry rumah, uji air, uji udara, pemeriksaan pangan{access.posyandu ? ', CKG/POSBINDU' : ''}{access.ckg_posyandu ? ', dan CKG &amp; POSYANDU' : ''}</p>
           <div className="bar-chart">
             {months.map((month, index) => (
               <div className="bar-col" key={`activity-${month.label}-${index}`} title={`${month.label}: ${activityByMonth[index]} kegiatan`}>

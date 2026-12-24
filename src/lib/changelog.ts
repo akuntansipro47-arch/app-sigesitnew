@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-25-dashboard-ckg-posbindu',
+    date: '2026-12-25',
+    title: 'Dashboard baru di CKG dan POSBINDU',
+    items: [
+      'Sub-tab "Dashboard" kini menjadi tampilan awal modul CKG dan POSBINDU, sama seperti di CKG & POSYANDU (anak) — dengan filter periode, kelurahan, RW, RT, posyandu, dan kader.',
+      'Kartu statistik: total pemeriksaan, peserta terperiksa, sasaran baru/lama, posyandu aktif, dan lansia (≥ 60 tahun).',
+      'Insight kelengkapan data & temuan pemeriksaan (sistolik/gula tinggi, perokok, risiko pola hidup, kacamata, pendengaran, lansia dirujuk) serta tren kunjungan per bulan.',
+      'Untuk kader, dashboard mengikuti cakupan mapping posyandunya seperti daftar pemeriksaan.',
+    ],
+  },
+  {
     id: '2026-12-25-export-detail-lengkap',
     date: '2026-12-25',
     title: 'Export Excel kini memuat seluruh data detail',

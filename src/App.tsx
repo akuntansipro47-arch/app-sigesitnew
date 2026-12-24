@@ -8454,7 +8454,7 @@ function pickPosyanduFields(source: PosyanduForm, keys: readonly string[]): Posy
 }
 
 function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null; kelurahan: Region[]; rw: Region[]; rt: Region[] }) {
-  const [tab, setTab] = useState<'daftar' | 'master'>('daftar')
+  const [tab, setTab] = useState<'dashboard' | 'daftar' | 'master'>('dashboard')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [formOpen, setFormOpen] = useState(false)
@@ -8479,6 +8479,14 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const [filterStart, setFilterStart] = useState(defaultFilterStart())
   const [filterEnd, setFilterEnd] = useState(defaultFilterEnd())
   const [searchQuery, setSearchQuery] = useState('')
+  // Filter dashboard (periode/kelurahan/RW/RT/posyandu/kader) — pola sama seperti modul CKG & POSYANDU anak.
+  const [dashStart, setDashStart] = useState(defaultFilterStart())
+  const [dashEnd, setDashEnd] = useState(defaultFilterEnd())
+  const [dashKelurahanId, setDashKelurahanId] = useState('')
+  const [dashRwId, setDashRwId] = useState('')
+  const [dashRtId, setDashRtId] = useState('')
+  const [dashPosyanduId, setDashPosyanduId] = useState('')
+  const [dashKaderId, setDashKaderId] = useState('')
   // Daftar mengikuti pola Entry Data: pagination + multi-select + detail baris.
   const [tablePage, setTablePage] = useState(1)
   const [selectedExamIds, setSelectedExamIds] = useState<string[]>([])
@@ -8629,6 +8637,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     if (!isKader) return
     if (profile?.kelurahanId) {
       setFilterKelurahanId((prev) => prev || profile.kelurahanId || '')
+      setDashKelurahanId((prev) => prev || profile.kelurahanId || '')
       setFormData((prev) => prev.kelurahan_id ? prev : {
         ...prev,
         kelurahan_id: profile.kelurahanId || '',
@@ -8637,7 +8646,10 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         rt_id: prev.rt_id || kaderDefaultRtId,
       })
     }
-    if (profile?.rwId) setFilterRwId((prev) => prev || profile.rwId || '')
+    if (profile?.rwId) {
+      setFilterRwId((prev) => prev || profile.rwId || '')
+      setDashRwId((prev) => prev || profile.rwId || '')
+    }
   }, [isKader, profile?.kelurahanId, profile?.rwId, kaderDefaultRtId])
 
   // Filter berubah → kembali ke halaman pertama dan bersihkan pilihan (pola Entry Data).
@@ -9830,6 +9842,82 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       || kaderUsername.toLowerCase().includes(masterKeyword)
   })
 
+  // ---------- Dashboard CKG dan POSBINDU (pola sama seperti modul anak) ----------
+  const dashExams = exams.filter((item) => {
+    if (dashStart && String(item.exam_date ?? '') < dashStart) return false
+    if (dashEnd && String(item.exam_date ?? '') > dashEnd) return false
+    if (dashKelurahanId && item.kelurahan_id !== dashKelurahanId) return false
+    if (dashRwId && item.rw_id !== dashRwId) return false
+    if (dashRtId && item.rt_id !== dashRtId) return false
+    if (dashPosyanduId && item.posyandu_id !== dashPosyanduId) return false
+    if (dashKaderId && posyanduList.find((p) => p.id === item.posyandu_id)?.kader_id !== dashKaderId) return false
+    return true
+  })
+  const dashPesertaIds = new Set(dashExams.map((i) => i.participant_id).filter(Boolean))
+  const dashPosyanduIds = new Set(dashExams.map((i) => i.posyandu_id).filter(Boolean))
+  const dashBaru = dashExams.filter((i) => i.patient_target === 'Baru').length
+  const dashLama = dashExams.filter((i) => i.patient_target === 'Lama').length
+  const dashAgeYearsOf = (item: Record<string, any>): number | null => {
+    const snap = posyanduNumber(item.age_years)
+    if (snap !== null) return snap
+    const birth = participantsById.get(item.participant_id)?.birth_date ?? ''
+    return birth && item.exam_date ? (posyanduAgeParts(String(birth), String(item.exam_date))?.years ?? null) : null
+  }
+  const dashLansia = dashExams.filter((i) => (dashAgeYearsOf(i) ?? -1) >= 60)
+  const dashSistTinggi = dashExams.filter((i) => (posyanduNumber(i.bp_sistolik) ?? -1) >= 140).length
+  const dashGulaTinggi = dashExams.filter((i) => (posyanduNumber(i.blood_sugar_result) ?? -1) >= 200).length
+  const dashPerokok = dashExams.filter((i) => i.smoking_status === 'Merokok').length
+  const dashPolaRisiko = dashExams.filter((i) =>
+    i.excess_sugar === 'Ya' || i.excess_salt === 'Ya' || i.excess_fat === 'Ya' || i.low_fruit_veg === 'Ya' || i.alcohol_consumption === 'Ya').length
+  const dashKacamata = dashExams.filter((i) => i.uses_glasses === 'Ya').length
+  const dashPendengaran = dashExams.filter((i) => i.hearing_left === 'Ya' || i.hearing_right === 'Ya').length
+  const dashRujuk = dashExams.filter((i) => i.elderly_screening_result === 'Rujuk').length
+  const dashLengkapPct = (() => {
+    if (dashExams.length === 0) return 0
+    const keys = [
+      'patient_target', 'gender', 'education_level', 'occupation', 'blood_type',
+      'weight_kg', 'height_cm', 'waist_cm', 'arm_cm', 'bp_sistolik', 'bp_diastolik',
+      'blood_sugar_type', 'blood_sugar_result', 'cholesterol', 'uric_acid',
+      'marital_status', 'is_pregnant', 'smoking_status', 'cough_history', 'high_cholesterol',
+      'ptm_family_history', 'ptm_self_history',
+      'physical_activities', 'walking', 'exercise', 'dental_caries', 'missing_teeth', 'loose_teeth',
+      'excess_sugar', 'excess_salt', 'excess_fat', 'low_fruit_veg', 'alcohol_consumption',
+      'uses_glasses', 'hearing_left', 'hearing_right', 'education_given',
+      'independence_level', 'elderly_screening_result',
+    ]
+    const filledOf = (item: Record<string, any>) => keys.filter((k) => {
+      const participant = participantsById.get(item.participant_id)
+      const value = k in item && item[k] !== '' && item[k] !== null && item[k] !== undefined
+        ? item[k]
+        : (participant ? participant[k] : undefined)
+      return value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)
+    }).length
+    const totalFilled = dashExams.reduce((sum, item) => sum + filledOf(item), 0)
+    return Math.round((totalFilled / (dashExams.length * keys.length)) * 100)
+  })()
+  const dashMonths = (() => {
+    const start = new Date(`${dashStart || defaultFilterEnd()}T00:00:00`)
+    const end = new Date(`${dashEnd || defaultFilterEnd()}T00:00:00`)
+    const out: { start: string; label: string; count: number }[] = []
+    const cursor = new Date(start.getFullYear(), start.getMonth(), 1)
+    while (cursor <= end && out.length < 24) {
+      const prefix = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`
+      out.push({
+        start: prefix,
+        label: cursor.toLocaleDateString('id-ID', { month: 'short' }),
+        count: dashExams.filter((i) => String(i.exam_date ?? '').startsWith(prefix)).length,
+      })
+      cursor.setMonth(cursor.getMonth() + 1)
+    }
+    return out
+  })()
+  const dashMaxMonth = Math.max(1, ...dashMonths.map((m) => m.count))
+  const dashBadgeCls = dashExams.length === 0 ? 'neutral' : (dashSistTinggi > 0 || dashGulaTinggi > 0 ? 'warn' : 'ok')
+  const dashBadgeLabel = dashExams.length === 0 ? 'BELUM ADA DATA' : (dashSistTinggi > 0 || dashGulaTinggi > 0 ? 'ADA RISIKO TERDETEKSI' : 'TERPANTAU BAIK')
+  const dashWilayahName = dashKelurahanId ? (kelurahan.find((k) => k.id === dashKelurahanId)?.name ?? '') : ''
+  const dashPosyanduOptions = posyanduList.filter((p) =>
+    kaderPosyanduVisible(p) && (!dashWilayahName || p.wilayah.toLowerCase() === dashWilayahName.toLowerCase()))
+
   // ---------- Widget bentuk pendek ----------
   const textField = (key: string, label: string, props: Record<string, unknown> = {}) => {
     const { className, ...inputProps } = props
@@ -10261,7 +10349,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       </div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         <button className="secondary" onClick={exportExcel} type="button" disabled={exams.length === 0}>Export Excel</button>
-        {(tab === 'daftar' || !showMasterTab) && (
+        {tab !== 'master' && (
           <>
             <button className="secondary" onClick={downloadPosyanduImportTemplate} type="button">Download Template</button>
             <button className="secondary" onClick={() => posyanduImportRef.current?.click()} type="button" disabled={importing}>Import Excel</button>
@@ -10272,16 +10360,123 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       <input ref={posyanduImportRef} accept=".xlsx,.xls,.csv" onChange={handlePosyanduImportFile} style={{ display: 'none' }} type="file" />
     </div>
 
-    {showMasterTab && (
-      <div className="module-tabs">
-        <button className={tab === 'daftar' ? 'active' : ''} onClick={() => setTab('daftar')} type="button">Daftar Pemeriksaan</button>
-        <button className={tab === 'master' ? 'active' : ''} onClick={() => setTab('master')} type="button">Master Posyandu</button>
-      </div>
-    )}
+    <div className="module-tabs">
+      <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')} type="button">Dashboard</button>
+      <button className={tab === 'daftar' ? 'active' : ''} onClick={() => setTab('daftar')} type="button">Daftar Pemeriksaan</button>
+      {showMasterTab && <button className={tab === 'master' ? 'active' : ''} onClick={() => setTab('master')} type="button">Master Posyandu</button>}
+    </div>
 
     {error && !formOpen && <div className="error-message">{error}</div>}
 
-    {(tab === 'daftar' || !showMasterTab) && (
+    {tab === 'dashboard' && (
+      <>
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-4 filter-grid--compact">
+            <label>Tanggal Awal
+              <input type="date" value={dashStart} onChange={(e) => setDashStart(e.target.value)} />
+            </label>
+            <label>Tanggal Akhir
+              <input type="date" value={dashEnd} onChange={(e) => setDashEnd(e.target.value)} min={dashStart || undefined} />
+            </label>
+            <label>Wilayah Posyandu/Kelurahan
+              <select value={dashKelurahanId} onChange={(e) => { setDashKelurahanId(e.target.value); setDashRwId(''); setDashRtId(''); setDashPosyanduId('') }}
+                disabled={isKader && !!profile?.kelurahanId}>
+                <option value="">Semua Kelurahan</option>
+                {kaderKelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label>RW
+              <select value={dashRwId} onChange={(e) => { setDashRwId(e.target.value); setDashRtId('') }}
+                disabled={!dashKelurahanId || (isKader && !!profile?.rwId)}>
+                <option value="">{dashKelurahanId ? 'Semua RW' : 'Pilih kelurahan dulu'}</option>
+                {kaderRw.filter((item) => !dashKelurahanId || item.kelurahanId === dashKelurahanId).map((item) => <option key={item.id} value={item.id}>RW {item.name}</option>)}
+              </select>
+            </label>
+            <label>RT
+              <select value={dashRtId} onChange={(e) => setDashRtId(e.target.value)} disabled={!dashRwId}>
+                <option value="">{dashRwId ? 'Semua RT' : 'Pilih RW dulu'}</option>
+                {kaderRt.filter((item) => !dashRwId || item.rwId === dashRwId).map((item) => <option key={item.id} value={item.id}>RT {item.name}</option>)}
+              </select>
+            </label>
+            <label>Nama Posyandu
+              <select value={dashPosyanduId} onChange={(e) => setDashPosyanduId(e.target.value)}>
+                <option value="">Semua Posyandu</option>
+                {dashPosyanduOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label>Kader
+              <select value={dashKaderId} onChange={(e) => setDashKaderId(e.target.value)} disabled={isKader}>
+                <option value="">Semua Kader</option>
+                {kaderList.map((item) => <option key={item.id} value={item.id}>{item.full_name || item.username}</option>)}
+              </select>
+            </label>
+            <div className="filter-summary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>
+                {dashExams.length} pemeriksaan pada periode terpilih
+              </span>
+              <button className="secondary" type="button"
+                onClick={() => {
+                  setDashStart(defaultFilterStart()); setDashEnd(defaultFilterEnd())
+                  setDashKelurahanId(isKader ? (profile?.kelurahanId ?? '') : '')
+                  setDashRwId(isKader ? (profile?.rwId ?? '') : '')
+                  setDashRtId(''); setDashPosyanduId(''); setDashKaderId('')
+                }}>
+                Reset Filter
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="stat-grid">
+          <article className="stat-card"><span className="stat-icon coral">🩺</span><div><p>Total Pemeriksaan</p><strong>{dashExams.length}</strong><small>Pada periode terpilih</small></div></article>
+          <article className="stat-card"><span className="stat-icon teal">👥</span><div><p>Peserta Terperiksa</p><strong>{dashPesertaIds.size}</strong><small>Peserta unik pada periode terpilih</small></div></article>
+          <article className="stat-card"><span className="stat-icon green">🆕</span><div><p>Sasaran Baru</p><strong>{dashBaru}</strong><small>Kunjungan sasaran baru</small></div></article>
+          <article className="stat-card"><span className="stat-icon blue">♻️</span><div><p>Sasaran Lama</p><strong>{dashLama}</strong><small>Kunjungan sasaran lama</small></div></article>
+          <article className="stat-card"><span className="stat-icon purple">🏠</span><div><p>Posyandu Aktif</p><strong>{dashPosyanduIds.size}</strong><small>Posyandu dengan pemeriksaan pada periode</small></div></article>
+          <article className="stat-card"><span className="stat-icon gold">👴</span><div><p>Lansia (≥ 60 tahun)</p><strong>{dashLansia.length}</strong><small>Pemeriksaan peserta lansia</small></div></article>
+        </div>
+
+        <div className="dash-grid">
+          <article className="insight-card">
+            <header>
+              <span className="insight-icon">🩺</span>
+              <h3>CKG &amp; POSBINDU</h3>
+              <em className={`badge ${dashBadgeCls}`}>{dashBadgeLabel}</em>
+            </header>
+            <strong className="insight-value">{dashLengkapPct}<small className="insight-unit">% kelengkapan</small></strong>
+            <p className="insight-hint">Rata-rata kolom pemeriksaan terisi pada periode terpilih.</p>
+            <ul className="insight-list">
+              <li><span>Sistolik ≥ 140 mmHg</span><b>{dashSistTinggi} pemeriksaan</b></li>
+              <li><span>Gula darah ≥ 200 mg/dL</span><b>{dashGulaTinggi} pemeriksaan</b></li>
+              <li><span>Merokok aktif</span><b>{dashPerokok} pemeriksaan</b></li>
+              <li><span>Risiko pola hidup (gula/garam/lemak/buah-sayur/alkohol)</span><b>{dashPolaRisiko} pemeriksaan</b></li>
+              <li><span>Menggunakan kacamata</span><b>{dashKacamata} pemeriksaan</b></li>
+              <li><span>Gangguan pendengaran</span><b>{dashPendengaran} pemeriksaan</b></li>
+              <li><span>Lansia dirujuk (skrining sekilas)</span><b>{dashRujuk} pemeriksaan</b></li>
+            </ul>
+          </article>
+
+          <article className="chart-card">
+            <header>
+              <h3>Tren Kunjungan</h3>
+              <span className="chart-total">{dashExams.length} pemeriksaan</span>
+            </header>
+            <p className="chart-hint">Pemeriksaan per bulan pada periode terpilih</p>
+            <div className="bar-chart">
+              {dashMonths.map((month, index) => (
+                <div className="bar-col" key={`ckg-health-month-${month.start}-${index}`} title={`${month.label}: ${month.count} pemeriksaan`}>
+                  <span className="bar-num">{month.count}</span>
+                  <div className="bar-track"><div className="bar" style={{ height: `${Math.round((month.count / dashMaxMonth) * 100)}%` }} /></div>
+                  <span className="bar-label">{month.label}</span>
+                </div>
+              ))}
+            </div>
+          </article>
+        </div>
+      </>
+    )}
+
+    {tab === 'daftar' && (
       <>
         {importErrors.length > 0 && (
           <div className="form-section" style={{ borderColor: '#fecaca', marginBottom: '14px' }}>

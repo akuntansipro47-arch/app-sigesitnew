@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-25-export-detail-lengkap',
+    date: '2026-12-25',
+    title: 'Export Excel kini memuat seluruh data detail',
+    items: [
+      'Entry Data: file export kini berisi 2 sheet — ringkasan per entry (format lama) dan "Detail KK & Jawaban" (satu baris per KK beserta seluruh jawaban kuesioner Ya/Tidak).',
+      'CKG dan POSBINDU (dewasa): kolom detail yang sebelumnya tidak ikut (jenis gula darah, KB, rokok, penyakit, aktivitas, olahraga, gigi) kini lengkap di file export.',
+      'CKG & POSYANDU (anak): tombol baru "Export Detail Excel" mengekspor satu baris per kunjungan dengan seluruh data anak, orang tua, pengukuran, dan skrining.',
+    ],
+  },
+  {
     id: '2026-12-24-overview-dashboard-anak',
     date: '2026-12-24',
     title: 'Beranda kini Over View + ringkasan CKG & POSYANDU (anak)',

@@ -3610,38 +3610,132 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
     }
   }
 
-  // Export selalu menarik SEMUA data entry yang dimuat (tidak mengikuti
-  // filter/pencarian daftar) agar hasil export lengkap.
-  function exportExcel() {
+  // Export menarik SELURUH data (bukan hanya hasil filter daftar), lengkap
+  // dengan detail per KK dan semua jawaban kuesioner — bukan sekadar ringkasan tabel.
+  // Sheet 1: ringkasan per entry (format lama). Sheet 2: satu baris per KK
+  // beserta jawaban Ya/Tidak untuk setiap pertanyaan kuesioner.
+  const [exporting, setExporting] = useState(false)
+  async function exportExcel() {
+    if (!supabase) { window.alert('Koneksi belum tersedia.'); return }
     if (entries.length === 0) { window.alert('Tidak ada data entry untuk diexport.'); return }
-    const header = ['No', 'Nomor Entry', 'Tanggal', 'Nama Penginput', 'Kelurahan', 'RW', 'RT', 'KK Pertama', 'Kepala Keluarga', 'NIK', 'Total KK', 'Total Jiwa', 'Jiwa Menetap', 'Total Jamban']
-    const rows: (string | number)[][] = []
-    entries.forEach((entry, idx) => {
-      const kelName = entry.kelurahanId ? kelurahan.find(k => k.id === entry.kelurahanId)?.name : undefined
-      const rwName = entry.rwId ? rw.find(r => r.id === entry.rwId)?.name : undefined
-      const rtName = entry.rtId ? rt.find(r => r.id === entry.rtId)?.name : undefined
-      const firstKk = entry.familyCards[0]
-      const totalJamban = entry.familyCards.reduce((sum, fc) => sum + (fc.jambanCount || 0), 0)
-      
-      rows.push([
-        idx + 1,
-        entry.entryNumber,
-        entry.entryDate,
-        officerName(entry.officerId),
-        kelName ?? '-',
-        rwName ? `RW ${rwName}` : '-',
-        rtName ? `RT ${rtName}` : '-',
-        firstKk?.kkNumber || '-',
-        firstKk?.kepalaKeluarga || '-',
-        firstKk?.nikKepalaKeluarga || '-',
-        entry.familyCards.length,
-        entry.familyCards.reduce((sum, fc) => sum + (fc.totalJiwa || 0), 0),
-        entry.familyCards.reduce((sum, fc) => sum + (fc.jiwaMenetap || 0), 0),
-        totalJamban
-      ])
-    })
-    const today = new Date().toISOString().slice(0, 10)
-    exportToExcel({ fileName: `data_entry_${today}.xlsx`, sheetName: 'Data Entry', header, rows })
+    setExporting(true)
+    try {
+      const header = ['No', 'Nomor Entry', 'Tanggal', 'Nama Penginput', 'Kelurahan', 'RW', 'RT', 'KK Pertama', 'Kepala Keluarga', 'NIK', 'Total KK', 'Total Jiwa', 'Jiwa Menetap', 'Total Jamban']
+      const rows: (string | number)[][] = []
+      entries.forEach((entry, idx) => {
+        const kelName = entry.kelurahanId ? kelurahan.find(k => k.id === entry.kelurahanId)?.name : undefined
+        const rwName = entry.rwId ? rw.find(r => r.id === entry.rwId)?.name : undefined
+        const rtName = entry.rtId ? rt.find(r => r.id === entry.rtId)?.name : undefined
+        const firstKk = entry.familyCards[0]
+        const totalJamban = entry.familyCards.reduce((sum, fc) => sum + (fc.jambanCount || 0), 0)
+
+        rows.push([
+          idx + 1,
+          entry.entryNumber,
+          entry.entryDate,
+          officerName(entry.officerId),
+          kelName ?? '-',
+          rwName ? `RW ${rwName}` : '-',
+          rtName ? `RT ${rtName}` : '-',
+          firstKk?.kkNumber || '-',
+          firstKk?.kepalaKeluarga || '-',
+          firstKk?.nikKepalaKeluarga || '-',
+          entry.familyCards.length,
+          entry.familyCards.reduce((sum, fc) => sum + (fc.totalJiwa || 0), 0),
+          entry.familyCards.reduce((sum, fc) => sum + (fc.jiwaMenetap || 0), 0),
+          totalJamban
+        ])
+      })
+
+      // Ambil semua jawaban kuesioner secara berhalaman dengan konkurensi
+      // terbatas (8 halaman sekaligus). Mengambil sekaligus per batch besar
+      // terbukti membuat PostgREST kewalahan (HTTP 500/504 pada +-624rb baris).
+      const cardIdSet = new Set(entries.flatMap((entry) => entry.familyCards.map((fc) => fc.id).filter(Boolean)))
+      const answerByCard = new Map<string, Map<string, boolean>>()
+      const ingestResponses = (pageRows: any[]) => {
+        pageRows.forEach((row: any) => {
+          const cardId = String(row.family_card_id ?? '')
+          const code = String(row.question_code ?? '')
+          if (!cardId || !code || !cardIdSet.has(cardId)) return
+          if (!answerByCard.has(cardId)) answerByCard.set(cardId, new Map())
+          answerByCard.get(cardId)!.set(code, row.answer === true)
+        })
+      }
+      {
+        // Via RPC set-based di server (export_questionnaire_responses): panggilan
+        // per 1.000 KK, jauh lebih cepat daripada ribuan query batch dari browser
+        // yang terbukti timeout pada 624rb baris karena evaluasi RLS per baris.
+        const client = supabase
+        const allCardIds = [...cardIdSet]
+        const chunkSize = 1000
+        for (let i = 0; i < allCardIds.length; i += chunkSize) {
+          const chunk = allCardIds.slice(i, i + chunkSize)
+          const { data, error } = await client.rpc('export_questionnaire_responses', { p_card_ids: chunk })
+          if (error) throw error
+          ingestResponses((data ?? []) as any[])
+          setImportProgress(`Mengambil jawaban kuesioner ${Math.min(i + chunkSize, allCardIds.length)} dari ${allCardIds.length} KK…`)
+        }
+      }
+
+      const codes = Object.keys(importQuestionPillar())
+      const detailHeader = [
+        'No', 'Nomor Entry', 'Tanggal', 'Nama Penginput', 'Kelurahan', 'RW', 'RT',
+        'KK Ke-', 'No KK', 'Kepala Keluarga', 'NIK Kepala Keluarga', 'Alamat',
+        'Total Jiwa', 'Jiwa Menetap', 'Jumlah Jamban', ...codes,
+      ]
+      const detailRows: (string | number)[][] = []
+      let detailNo = 0
+      entries.forEach((entry) => {
+        const kelName = entry.kelurahanId ? kelurahan.find(k => k.id === entry.kelurahanId)?.name : undefined
+        const rwName = entry.rwId ? rw.find(r => r.id === entry.rwId)?.name : undefined
+        const rtName = entry.rtId ? rt.find(r => r.id === entry.rtId)?.name : undefined
+        const base = [
+          entry.entryNumber,
+          entry.entryDate,
+          officerName(entry.officerId),
+          kelName ?? '-',
+          rwName ? `RW ${rwName}` : '-',
+          rtName ? `RT ${rtName}` : '-',
+        ]
+        const cards = entry.familyCards.length > 0 ? entry.familyCards : [null]
+        cards.forEach((fc, fcIndex) => {
+          detailNo += 1
+          const answers = fc ? answerByCard.get(fc.id) : undefined
+          detailRows.push([
+            detailNo,
+            ...base,
+            fcIndex + 1,
+            fc?.kkNumber || '-',
+            fc?.kepalaKeluarga || '-',
+            fc?.nikKepalaKeluarga || '-',
+            fc?.address || '-',
+            fc?.totalJiwa ?? 0,
+            fc?.jiwaMenetap ?? 0,
+            fc?.jambanCount ?? 0,
+            ...codes.map((code) => {
+              const value = answers?.get(code)
+              return value === undefined ? '' : value ? 'Ya' : 'Tidak'
+            }),
+          ])
+        })
+      })
+
+      const today = new Date().toISOString().slice(0, 10)
+      const wb = XLSX.utils.book_new()
+      const summaryWs = XLSX.utils.aoa_to_sheet([header, ...rows])
+      summaryWs['!cols'] = header.map(() => ({ wch: 20 }))
+      XLSX.utils.book_append_sheet(wb, summaryWs, 'Data Entry')
+      const detailWs = XLSX.utils.aoa_to_sheet([detailHeader, ...detailRows])
+      detailWs['!cols'] = detailHeader.map((_h, i) => ({ wch: i < 15 ? 20 : 13 }))
+      XLSX.utils.book_append_sheet(wb, detailWs, 'Detail KK & Jawaban')
+      XLSX.writeFile(wb, `data_entry_${today}.xlsx`)
+    } catch (err) {
+      console.error('Export Entry Data gagal:', err)
+      window.alert(`Export gagal: ${err instanceof Error ? err.message : ((err as { message?: string })?.message ?? 'terjadi kesalahan saat mengambil data detail.')}`)
+    } finally {
+      setExporting(false)
+      setImportProgress('')
+    }
   }
 
   // --- Import Excel (validasi dulu, konfirmasi, baru simpan) ---
@@ -4174,7 +4268,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
         <p>Kelola data entry kader/relawan dengan auto-filter wilayah.</p>
       </div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <button className="secondary" onClick={exportExcel} type="button" disabled={entries.length === 0}>Export Excel</button>
+        <button className="secondary" onClick={() => void exportExcel()} type="button" disabled={entries.length === 0 || exporting}>{exporting ? (importProgress || 'Mengekspor…') : 'Export Excel'}</button>
         <button className="secondary" onClick={downloadEntryImportTemplate} type="button">Download Template</button>
         <button className="secondary" onClick={() => importInputRef.current?.click()} type="button" disabled={importing}>Import Excel</button>
         <button className="primary" onClick={() => openForm()} type="button">+ Tambah Entry</button>
@@ -9048,9 +9142,22 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       'Menggunakan Kacamata', 'Jenis Kacamata', 'Ukuran Kacamata',
       'Gangguan Pendengaran Kiri', 'Gangguan Pendengaran Kanan', 'Edukasi',
       'Tingkat Kemandirian', 'Hasil Skrining Sekilas',
+      // Kolom detail tambahan (melengkapi seluruh seksi form)
+      'Jenis Gula Darah', 'Ket. Gula Darah', 'Rencana Hamil', 'KB', 'Ket. KB',
+      'Batang/Hari', 'Jenis Rokok', 'Ada Perokok di Rumah', 'Lokasi Merokok',
+      'Riwayat Kolesterol Tinggi', 'Kusta', 'Ket. Kusta', 'Penyakit Kulit', 'Ket. Kulit', 'TB Baru', 'Ket. TB',
+      'Aktivitas Fisik', 'Hari Aktivitas', 'Ket. Aktivitas',
+      'Berjalan Kaki', 'Kali Jalan/Minggu', 'Ket. Berjalan',
+      'Jenis Olahraga', 'Hari Olahraga', 'Ket. Olahraga',
+      'Jml Karies', 'Ket. Karies', 'Gigi Hilang', 'Jml Gigi Hilang', 'Ket. Gigi Hilang',
+      'Gigi Goyang', 'Jml Gigi Goyang', 'Ket. Gigi Goyang',
     ]
     const rows = exams.map((item, index) => {
       const participant = participantsById.get(item.participant_id)
+      const activity = Array.isArray(item.physical_activities) ? item.physical_activities[0] : null
+      const activityLabels = posyanduActivityCodes(activity)
+        .map((code) => POSYANDU_ACTIVITY_ITEMS.find((a) => a.code === code)?.label ?? code)
+        .join(', ')
       return [
         index + 1,
         item.exam_date,
@@ -9102,6 +9209,39 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         item.education_given ?? '',
         item.independence_level ? (POSYANDU_INDEPENDENCE_LABELS[String(item.independence_level)] || String(item.independence_level)) : '',
         item.elderly_screening_result ?? '',
+        item.blood_sugar_type ?? '',
+        item.blood_sugar_note ?? '',
+        item.pregnancy_plan ?? '',
+        item.kb_usage ?? '',
+        item.kb_note ?? '',
+        item.cigarettes_per_day ?? '',
+        item.cigarette_type ?? '',
+        item.household_smoker ?? '',
+        item.smoking_location ?? '',
+        item.high_cholesterol ?? '',
+        item.leprosy ?? '',
+        item.leprosy_note ?? '',
+        item.skin_disease ?? '',
+        item.skin_disease_note ?? '',
+        item.new_tb ?? '',
+        item.new_tb_note ?? '',
+        activityLabels,
+        activity?.status === 'Ya' ? (activity.days ?? '') : '',
+        activity?.status === 'Lainnya' ? (activity.note ?? '') : '',
+        item.walking ?? '',
+        item.walking_freq ?? '',
+        item.walking_note ?? '',
+        Array.isArray(item.exercise_types) ? item.exercise_types.join(', ') : '',
+        item.exercise_days ?? '',
+        item.exercise_note ?? '',
+        item.caries_count ?? '',
+        item.caries_note ?? '',
+        item.missing_teeth ?? '',
+        item.missing_count ?? '',
+        item.missing_note ?? '',
+        item.loose_teeth ?? '',
+        item.loose_count ?? '',
+        item.loose_note ?? '',
       ]
     })
     exportToExcel({
@@ -11477,6 +11617,99 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
     exportToExcel({ fileName: `laporan_ckg_posyandu_${todayIso()}.xlsx`, sheetName: 'CKG & POSYANDU', header, rows })
   }
 
+  // Export detail: satu baris per kunjungan final dengan seluruh data anak,
+  // orang tua, pengukuran, dan skrining (bukan hanya rekap tabel).
+  function exportLaporanDetailExcel() {
+    const v = (visit: Record<string, any>, key: string) => (visit[key] === null || visit[key] === undefined ? '' : visit[key])
+    const header = [
+      'No', 'Tanggal Ukur', 'Status', 'Sasaran', 'Kelurahan', 'RW', 'RT', 'Nama Posyandu',
+      'Nama Anak', 'NIK Anak', 'Tanggal Lahir', 'Umur', 'Jenis Kelamin', 'Anak-ke', 'Usia Hamil (minggu)',
+      'Berat Lahir (kg)', 'Panjang Lahir (cm)', 'Lingkar Kepala Lahir (cm)', 'KIA', 'KIA Bayi Kecil', 'IMD',
+      'Nama Orang Tua', 'NIK Orang Tua', 'No. KK', 'HP Orang Tua', 'Alamat',
+      'TB/PB (cm)', 'Cara Ukur', 'BB (kg)', 'Vit A', 'ASI 1', 'ASI 2', 'ASI 3', 'ASI 4', 'ASI 5', 'ASI 6',
+      'LILA (cm)', 'Lingkar Kepala (cm)', 'Kelas Ibu Balita', 'Punya BPJS', 'Air Bersih', 'Jamban Sehat',
+      'Imunisasi', 'Ada yang Merokok', 'Riwayat Kecacingan', 'Riwayat Ibu KEK', 'Penyakit Penyerta',
+      'Riwayat Gula Darah', 'Demografi Anak', 'Penyakit Kusta', 'Frambusia/Papiloma', 'Scabies',
+      'Daya Dengar', 'Daya Lihat', 'Serumen Impaksi', 'Infeksi Telinga', 'Kondisi Mata',
+      'Jumlah Gigi Karies', 'Batuk (TB)', 'BB Turun 2 Bulan', 'Demam > 2 Minggu', 'Lesu/Kurang Aktif',
+      'Pembesaran KGB', 'Radiologi Toraks',
+    ]
+    const rows = finalVisits.map((visit, index) => {
+      const child = childrenById.get(visit.child_id)
+      const parent = child?.parent_id ? parentsById.get(child.parent_id) : undefined
+      const umur = visit.age_years !== null && visit.age_years !== undefined && visit.age_years !== ''
+        ? `${visit.age_years} Tahun ${visit.age_months ?? '-'} Bulan ${visit.age_days ?? '-'} Hari`
+        : posyanduAgeText(posyanduAgeParts(child?.birth_date ?? '', visit.exam_date ?? ''))
+      return [
+        index + 1,
+        visit.exam_date ?? '',
+        visit.status ?? '',
+        v(visit, 'patient_target'),
+        kelName(visit.kelurahan_id ?? ''),
+        visit.rw_id ? (rw.find((r) => r.id === visit.rw_id)?.name ?? '') : '',
+        visit.rt_id ? (rt.find((r) => r.id === visit.rt_id)?.name ?? '') : '',
+        posyanduName(visit.posyandu_id ?? ''),
+        child?.full_name ?? '',
+        child?.nik ?? '',
+        child?.birth_date ?? '',
+        umur,
+        child?.gender ?? '',
+        child?.child_order ?? '',
+        child?.pregnancy_age ?? '',
+        child?.birth_weight_kg ?? '',
+        child?.birth_length_cm ?? '',
+        child?.birth_head_circ_cm ?? '',
+        child?.kia ?? '',
+        child?.kia_small_baby ?? '',
+        child?.imd ?? '',
+        parent?.full_name ?? '',
+        parent?.nik ?? '',
+        parent?.kk_number ?? '',
+        parent?.phone ?? '',
+        parent?.address ?? '',
+        v(visit, 'body_length_cm'),
+        v(visit, 'measuring_method'),
+        v(visit, 'weight_kg'),
+        v(visit, 'vitamin_a'),
+        v(visit, 'asi_month_1'),
+        v(visit, 'asi_month_2'),
+        v(visit, 'asi_month_3'),
+        v(visit, 'asi_month_4'),
+        v(visit, 'asi_month_5'),
+        v(visit, 'asi_month_6'),
+        v(visit, 'arm_cm'),
+        v(visit, 'head_circ_cm'),
+        v(visit, 'mother_toddler_class'),
+        v(visit, 'has_bpjs'),
+        v(visit, 'clean_water'),
+        v(visit, 'healthy_latrine'),
+        v(visit, 'immunization'),
+        v(visit, 'household_smoker'),
+        v(visit, 'deworming_history'),
+        v(visit, 'mother_kek_history'),
+        v(visit, 'comorbid'),
+        v(visit, 'blood_sugar_history'),
+        v(visit, 'disability_status'),
+        v(visit, 'leprosy_status'),
+        v(visit, 'frambusia_status'),
+        v(visit, 'scabies_status'),
+        v(visit, 'hearing_ability'),
+        v(visit, 'vision_ability'),
+        v(visit, 'cerumen_impaction'),
+        v(visit, 'ear_infection'),
+        v(visit, 'eye_condition'),
+        v(visit, 'caries_count'),
+        v(visit, 'cough_status'),
+        v(visit, 'weight_loss_2mo'),
+        v(visit, 'prolonged_fever'),
+        v(visit, 'lethargic'),
+        v(visit, 'lymph_node_enlargement'),
+        v(visit, 'chest_xray'),
+      ]
+    })
+    exportToExcel({ fileName: `detail_ckg_posyandu_${todayIso()}.xlsx`, sheetName: 'Detail Kunjungan Anak', header, rows })
+  }
+
   if (loading) return <section className="master-page"><div className="empty-state"><span>🧒</span><h2>Memuat data CKG &amp; POSYANDU…</h2></div></section>
 
   // ==================== FORM ENTRY DATA ANAK ====================
@@ -12036,6 +12269,7 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
       <>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
           <button className="secondary" onClick={exportLaporanExcel} type="button" disabled={recapByPosyandu.length === 0}>Export Excel</button>
+          <button className="secondary" onClick={exportLaporanDetailExcel} type="button" disabled={finalVisits.length === 0}>Export Detail Excel</button>
           <button className="secondary" onClick={() => window.print()} type="button">Cetak / Simpan PDF</button>
         </div>
         <div className="data-table-container">

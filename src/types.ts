@@ -1,4 +1,4 @@
-export type View = 'beranda' | 'entry' | 'wilayah' | 'pengguna' | 'profile' | 'lokasi' | 'uji_air' | 'uji_udara' | 'pangan' | 'group_tpp' | 'posyandu'
+export type View = 'beranda' | 'entry' | 'wilayah' | 'pengguna' | 'profile' | 'lokasi' | 'uji_air' | 'uji_udara' | 'pangan' | 'group_tpp' | 'posyandu' | 'ckg_posyandu'
 export type RegionLevel = 'kelurahan' | 'rw' | 'rt'
 export type UserRole = 'super_admin' | 'admin' | 'kader'
 
@@ -14,6 +14,8 @@ export type ModuleAccess = {
   posyandu: boolean
   /** Akses terpisah untuk mengelola Master Posyandu (bukan sekadar memakai modulnya). */
   posyandu_master: boolean
+  /** Modul CKG & POSYANDU untuk anak (pendataan sasaran anak & pengukuran). */
+  ckg_posyandu: boolean
 }
 
 export type UserProfile = {

@@ -13,6 +13,7 @@ export const MODULES: ReadonlyArray<{ key: keyof ModuleAccess; label: string; ic
   { key: 'group_tpp', label: 'Group TPP', icon: '📋' },
   { key: 'posyandu', label: 'CKG dan POSBINDU', icon: '🩺' },
   { key: 'posyandu_master', label: 'Master Posyandu', icon: '🗂️' },
+  { key: 'ckg_posyandu', label: 'CKG & POSYANDU (Anak)', icon: '🧒' },
 ]
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -56,6 +57,7 @@ export function canAccessModule(
     // dibatasi ke wilayah & data sendiri). Modul lain tidak untuk kader.
     if (module === 'entry') return true
     if (module === 'posyandu') return true
+    if (module === 'ckg_posyandu') return true
     return false
   }
   return profile.moduleAccess[module] === true
@@ -79,6 +81,7 @@ const VIEW_TO_MODULE: Record<string, keyof ModuleAccess> = {
   pangan: 'pangan',
   group_tpp: 'group_tpp',
   posyandu: 'posyandu',
+  ckg_posyandu: 'ckg_posyandu',
 }
 
 export function canAccessView(
@@ -120,6 +123,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         group_tpp: true,
         posyandu: true,
         posyandu_master: true,
+        ckg_posyandu: true,
       }
     case 'admin':
       return {
@@ -133,6 +137,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         group_tpp: false,
         posyandu: false,
         posyandu_master: false,
+        ckg_posyandu: false,
       }
     case 'kader':
       return {
@@ -146,6 +151,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         group_tpp: false,
         posyandu: true,
         posyandu_master: false,
+        ckg_posyandu: true,
       }
   }
 }

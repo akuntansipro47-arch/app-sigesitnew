@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-24-modul-ckg-posyandu-anak',
+    date: '2026-12-24',
+    title: 'Modul baru CKG & POSYANDU (anak)',
+    items: [
+      'Menu baru "CKG & POSYANDU" untuk pendataan anak: Dashboard, Entry Data, Data Anak/Sasaran, Riwayat Pengukuran, Riwayat Skrining, Monitoring Posyandu, dan Laporan & Rekapitulasi.',
+      'Form kunjungan anak 7 bagian (identitas, pengukuran, risiko gula, telinga & mata, gigi, TB, review) dengan pencarian anak, auto-umur, Simpan Draft & Submit Final, indikator kelengkapan, dan pencegahan duplikat NIK.',
+      'Kader tetap terikat mapping posyandu/wilayahnya; admin & super admin terikat akses modul. Setiap perubahan tercatat di audit log.',
+      'Laporan dapat diexport Excel dan dicetak/di-simpan sebagai PDF.',
+    ],
+  },
+  {
     id: '2026-12-24-dashboard-ckg-posbindu',
     date: '2026-12-24',
     title: 'Dashboard diperbarui dengan informasi CKG dan POSBINDU',

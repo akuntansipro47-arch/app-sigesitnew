@@ -9,7 +9,7 @@ import { loadSettings, saveSettings, DEFAULT_SETTINGS, themes, getThemeById, typ
 import { canAccessModule, getDefaultModuleAccess, MODULES, ROLE_LABELS } from './lib/auth'
 import { markAllChangelogSeen, readSeenChangelogId, unseenChangelogEntries, type ChangelogEntry } from './lib/changelog'
 
-type View = 'beranda' | 'entry' | 'wilayah' | 'pengguna' | 'profile' | 'lokasi' | 'pangan' | 'uji_air' | 'uji_udara' | 'group_tpp' | 'posyandu' | 'laporan' | 'laporan_dbd' | 'settings'
+type View = 'beranda' | 'entry' | 'wilayah' | 'pengguna' | 'profile' | 'lokasi' | 'pangan' | 'uji_air' | 'uji_udara' | 'group_tpp' | 'posyandu' | 'ckg_posyandu' | 'laporan' | 'laporan_dbd' | 'settings'
 type RegionLevel = 'kelurahan' | 'rw' | 'rt'
 type Region = { id: string; name: string; code?: string; kelurahanId?: string; rwId?: string }
 // Ambil angka dari nama wilayah, toleran terhadap format "01", "1", "RW 01", "RT 2".
@@ -19,7 +19,7 @@ function extractRegionNumber(name?: string): number | null {
   return match ? Number.parseInt(match[0], 10) : null
 }
 type UserRole = 'super_admin' | 'admin' | 'kader'
-type ModuleAccess = { entry: boolean; wilayah: boolean; pengguna: boolean; lokasi: boolean; uji_air: boolean; uji_udara: boolean; pangan: boolean; group_tpp: boolean; posyandu: boolean; posyandu_master: boolean }
+type ModuleAccess = { entry: boolean; wilayah: boolean; pengguna: boolean; lokasi: boolean; uji_air: boolean; uji_udara: boolean; pangan: boolean; group_tpp: boolean; posyandu: boolean; posyandu_master: boolean; ckg_posyandu: boolean }
 type UserProfile = {
   id: string
   fullName: string
@@ -1237,6 +1237,7 @@ function App() {
       entry: 'entry', wilayah: 'wilayah', pengguna: 'pengguna', lokasi: 'lokasi',
       uji_air: 'uji_air', uji_udara: 'uji_udara', pangan: 'pangan', group_tpp: 'group_tpp',
       posyandu: 'posyandu',
+      ckg_posyandu: 'ckg_posyandu',
     }
     const moduleKey = guarded[view]
     if (moduleKey && !canAccessModule(profile, moduleKey)) setView('beranda')
@@ -1261,10 +1262,11 @@ function App() {
     group_tpp: demoMode || canAccessModule(profile, 'group_tpp'),
     posyandu: demoMode || canAccessModule(profile, 'posyandu'),
     posyandu_master: demoMode || canAccessModule(profile, 'posyandu_master'),
+    ckg_posyandu: demoMode || canAccessModule(profile, 'ckg_posyandu'),
     laporan: true,
     laporan_dbd: true,
   }
-  const showPemeriksaan = access.uji_air || access.uji_udara || access.pangan || access.posyandu
+  const showPemeriksaan = access.uji_air || access.uji_udara || access.pangan || access.posyandu || access.ckg_posyandu
   const showDataMaster = access.wilayah || access.lokasi || access.group_tpp || access.pengguna
   const pkmName = 'KOTA CIMAHI'
   const pkmLogo = pkmInfo?.logoUrl
@@ -1406,6 +1408,7 @@ function App() {
             {access.uji_udara && <button className={view === 'uji_udara' ? 'active' : ''} onClick={() => { setView('uji_udara'); void reloadAirTests(); }} type="button"><span>🌬️</span> Uji Udara</button>}
             {access.pangan && <button className={view === 'pangan' ? 'active' : ''} onClick={() => setView('pangan')} type="button"><span>🍱</span> Hasil Pangan/Makanan</button>}
             {access.posyandu && <button className={view === 'posyandu' ? 'active' : ''} onClick={() => setView('posyandu')} type="button"><span>🩺</span> CKG dan POSBINDU</button>}
+            {access.ckg_posyandu && <button className={view === 'ckg_posyandu' ? 'active' : ''} onClick={() => setView('ckg_posyandu')} type="button"><span>🧒</span> CKG &amp; POSYANDU</button>}
           </nav>
         </>}
         {showDataMaster && <>
@@ -1430,7 +1433,7 @@ function App() {
         </nav>
         {/* Modul Profil disembunyikan dari navigasi */}
       </aside>
-      <section className="content">{view === 'entry' && access.entry ? <EntryPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'wilayah' && access.wilayah ? <WilayahPage kelurahan={kelurahan} rw={rw} rt={rt} setKelurahan={setKelurahan} setRw={setRw} setRt={setRt} /> : view === 'pengguna' && access.pengguna ? <PenggunaPage kelurahan={kelurahan} rw={rw} rt={rt} currentUserId={session?.user.id} /> : view === 'profile' ? <ProfilePage /> : view === 'lokasi' && access.lokasi ? <LokasiPage kelurahan={kelurahan} rw={rw} rt={rt} locations={locations} reloadLocations={reloadLocations} /> : view === 'uji_air' && access.uji_air ? <UjiAirPage profile={profile} locations={locations} kelurahan={kelurahan} waterTests={waterTests} setWaterTests={setWaterTests} /> : view === 'uji_udara' && access.uji_udara ? <UjiUdaraPage profile={profile} locations={locations} kelurahan={kelurahan} airTests={airTests} setAirTests={setAirTests} /> : view === 'pangan' && access.pangan ? <PanganPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} foodInspections={foodInspections} setFoodInspections={setFoodInspections} /> : view === 'posyandu' && access.posyandu ? <PosyanduPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'group_tpp' && access.group_tpp ? <GroupTppPage /> : view === 'laporan' && access.laporan ? <LaporanPage profile={profile} /> : view === 'laporan_dbd' && access.laporan_dbd ? <LaporanDbdPage profile={profile} /> : view === 'settings' ? <SettingsPage profile={profile} /> : <Dashboard view={view} setView={setView} access={access} profile={profile} pkmInfo={pkmInfo} kelurahan={kelurahan} locations={locations} />}</section>
+      <section className="content">{view === 'entry' && access.entry ? <EntryPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'wilayah' && access.wilayah ? <WilayahPage kelurahan={kelurahan} rw={rw} rt={rt} setKelurahan={setKelurahan} setRw={setRw} setRt={setRt} /> : view === 'pengguna' && access.pengguna ? <PenggunaPage kelurahan={kelurahan} rw={rw} rt={rt} currentUserId={session?.user.id} /> : view === 'profile' ? <ProfilePage /> : view === 'lokasi' && access.lokasi ? <LokasiPage kelurahan={kelurahan} rw={rw} rt={rt} locations={locations} reloadLocations={reloadLocations} /> : view === 'uji_air' && access.uji_air ? <UjiAirPage profile={profile} locations={locations} kelurahan={kelurahan} waterTests={waterTests} setWaterTests={setWaterTests} /> : view === 'uji_udara' && access.uji_udara ? <UjiUdaraPage profile={profile} locations={locations} kelurahan={kelurahan} airTests={airTests} setAirTests={setAirTests} /> : view === 'pangan' && access.pangan ? <PanganPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} foodInspections={foodInspections} setFoodInspections={setFoodInspections} /> : view === 'posyandu' && access.posyandu ? <PosyanduPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'ckg_posyandu' && access.ckg_posyandu ? <CkgPosyanduAnakPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'group_tpp' && access.group_tpp ? <GroupTppPage /> : view === 'laporan' && access.laporan ? <LaporanPage profile={profile} /> : view === 'laporan_dbd' && access.laporan_dbd ? <LaporanDbdPage profile={profile} /> : view === 'settings' ? <SettingsPage profile={profile} /> : <Dashboard view={view} setView={setView} access={access} profile={profile} pkmInfo={pkmInfo} kelurahan={kelurahan} locations={locations} />}</section>
     </section>
   </main>
 }
@@ -10586,6 +10589,1481 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         </div>
       </>
     )}
+  </section>
+}
+
+// ==================== Modul CKG & POSYANDU (anak) ====================
+// Pendataan sasaran anak: identitas anak/orang tua (master), pengukuran
+// pertumbuhan, dan skrining kesehatan yang tersimpan sebagai kunjungan
+// (transaksi) terpisah per tanggal ukur. Posyandu & kader memakai master
+// existing (tabel posyandu + kader_id).
+const CKG_YES_NO = ['Ya', 'Tidak'] as const
+const CKG_GENDER_OPTIONS = ['Laki-laki', 'Perempuan'] as const
+
+const CKG_CHILD_COLUMNS = [
+  'parent_id', 'nik', 'full_name', 'birth_date', 'gender', 'child_order',
+  'pregnancy_age', 'birth_weight_kg', 'birth_length_cm', 'birth_head_circ_cm',
+  'kia', 'kia_small_baby', 'imd',
+] as const
+
+const CKG_VISIT_COLUMNS = [
+  'child_id', 'exam_date', 'status', 'patient_target', 'wilayah', 'posyandu_id',
+  'kelurahan_id', 'rw_id', 'rt_id', 'age_years', 'age_months', 'age_days',
+  'body_length_cm', 'measuring_method', 'weight_kg', 'vitamin_a',
+  'asi_month_1', 'asi_month_2', 'asi_month_3', 'asi_month_4', 'asi_month_5', 'asi_month_6',
+  'arm_cm', 'head_circ_cm', 'mother_toddler_class', 'has_bpjs', 'clean_water',
+  'healthy_latrine', 'immunization', 'household_smoker', 'deworming_history',
+  'mother_kek_history', 'comorbid',
+  'blood_sugar_history', 'disability_status', 'leprosy_status', 'frambusia_status', 'scabies_status',
+  'hearing_ability', 'vision_ability', 'cerumen_impaction', 'ear_infection', 'eye_condition',
+  'caries_count',
+  'cough_status', 'weight_loss_2mo', 'prolonged_fever', 'lethargic',
+  'lymph_node_enlargement', 'chest_xray',
+] as const
+
+const CKG_NUMERIC_COLUMNS = [
+  'child_order',
+  'pregnancy_age', 'birth_weight_kg', 'birth_length_cm', 'birth_head_circ_cm',
+  'age_years', 'age_months', 'age_days', 'body_length_cm', 'weight_kg',
+  'arm_cm', 'head_circ_cm', 'caries_count',
+] as const
+
+const CKG_ENUM_COLUMNS = [
+  'gender', 'kia', 'kia_small_baby', 'imd',
+  'patient_target', 'status', 'wilayah', 'measuring_method', 'vitamin_a',
+  'asi_month_1', 'asi_month_2', 'asi_month_3', 'asi_month_4', 'asi_month_5', 'asi_month_6',
+  'mother_toddler_class', 'has_bpjs', 'clean_water', 'healthy_latrine', 'immunization',
+  'household_smoker', 'deworming_history', 'mother_kek_history', 'comorbid',
+  'blood_sugar_history', 'disability_status', 'leprosy_status', 'frambusia_status', 'scabies_status',
+  'hearing_ability', 'vision_ability', 'cerumen_impaction', 'ear_infection', 'eye_condition',
+  'cough_status', 'weight_loss_2mo', 'prolonged_fever', 'lethargic',
+  'lymph_node_enlargement', 'chest_xray',
+] as const
+
+// Kolom pengukuran & skrining untuk indikator kelengkapan (belum diisi != "Tidak").
+const CKG_MEASUREMENT_KEYS = [
+  'body_length_cm', 'measuring_method', 'weight_kg', 'vitamin_a',
+  'asi_month_1', 'asi_month_2', 'asi_month_3', 'asi_month_4', 'asi_month_5', 'asi_month_6',
+  'arm_cm', 'head_circ_cm', 'mother_toddler_class', 'has_bpjs', 'clean_water',
+  'healthy_latrine', 'immunization', 'household_smoker', 'deworming_history',
+  'mother_kek_history', 'comorbid',
+] as const
+const CKG_SCREENING_KEYS = [
+  'blood_sugar_history', 'disability_status', 'leprosy_status', 'frambusia_status', 'scabies_status',
+  'hearing_ability', 'vision_ability', 'cerumen_impaction', 'ear_infection', 'eye_condition',
+  'caries_count',
+  'cough_status', 'weight_loss_2mo', 'prolonged_fever', 'lethargic',
+  'lymph_node_enlargement', 'chest_xray',
+] as const
+
+type CkgAnakForm = Record<string, any>
+
+function emptyCkgAnakForm(): CkgAnakForm {
+  const form: CkgAnakForm = {}
+  for (const column of CKG_VISIT_COLUMNS) form[column] = ''
+  for (const column of CKG_CHILD_COLUMNS) if (!(column in form)) form[column] = ''
+  form.exam_date = defaultFilterEnd()
+  form.status = 'final'
+  form.child_id = ''
+  form.parent_id = ''
+  form.kk_number = ''
+  form.parent_nik = ''
+  form.parent_name = ''
+  form.parent_phone = ''
+  form.address = ''
+  return form
+}
+
+function pickCkgFields(source: CkgAnakForm, keys: readonly string[]): CkgAnakForm {
+  const payload: CkgAnakForm = {}
+  for (const key of keys) payload[key] = source[key] ?? ''
+  for (const key of CKG_NUMERIC_COLUMNS) if (key in payload) payload[key] = posyanduNumber(payload[key])
+  for (const key of ['birth_date', 'exam_date']) if (key in payload && !payload[key]) payload[key] = null
+  for (const key of CKG_ENUM_COLUMNS) if (key in payload && (payload[key] === '' || payload[key] === undefined)) payload[key] = null
+  for (const key of ['parent_id', 'posyandu_id', 'kelurahan_id', 'rw_id', 'rt_id']) {
+    if (key in payload && (payload[key] === '' || payload[key] === undefined)) payload[key] = null
+  }
+  return payload
+}
+
+// Navigasi bagian pada form anak (dipakai untuk lompat antar-seksi).
+const CKG_ANAK_FORM_SECTIONS = [
+  { id: 'identitas', number: 1, label: 'Identitas' },
+  { id: 'pengukuran', number: 2, label: 'Pengukuran' },
+  { id: 'risiko', number: 3, label: 'Risiko Gula' },
+  { id: 'telinga-mata', number: 4, label: 'Telinga & Mata' },
+  { id: 'gigi', number: 5, label: 'Gigi' },
+  { id: 'tb', number: 6, label: 'TB Anak' },
+  { id: 'review', number: 7, label: 'Review' },
+] as const
+
+type CkgAnakTab = 'dashboard' | 'anak' | 'pengukuran' | 'skrining' | 'monitoring' | 'laporan'
+
+function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null; kelurahan: Region[]; rw: Region[]; rt: Region[] }) {
+  const [tab, setTab] = useState<CkgAnakTab>('dashboard')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [children_, setChildren] = useState<Record<string, any>[]>([])
+  const [parents, setParents] = useState<Record<string, any>[]>([])
+  const [visits, setVisits] = useState<Record<string, any>[]>([])
+  const [posyanduList, setPosyanduList] = useState<Record<string, any>[]>([])
+  const [kaderList, setKaderList] = useState<Record<string, any>[]>([])
+
+  const [formOpen, setFormOpen] = useState(false)
+  const [editingVisitId, setEditingVisitId] = useState<string | null>(null)
+  const [formData, setFormData] = useState<CkgAnakForm>(() => emptyCkgAnakForm())
+  const [submitting, setSubmitting] = useState(false)
+  const [nikInfo, setNikInfo] = useState('')
+  const [existingChild, setExistingChild] = useState<Record<string, any> | null>(null)
+  const [childQuery, setChildQuery] = useState('')
+  const [childResults, setChildResults] = useState<Record<string, any>[]>([])
+  const [activeFormSection, setActiveFormSection] = useState<string>(CKG_ANAK_FORM_SECTIONS[0].id)
+
+  const [anakQuery, setAnakQuery] = useState('')
+  const [ukurQuery, setUkurQuery] = useState('')
+  const [skriningQuery, setSkriningQuery] = useState('')
+  const [detailChild, setDetailChild] = useState<Record<string, any> | null>(null)
+  const [detailAudits, setDetailAudits] = useState<Record<string, any>[]>([])
+
+  // Filter dashboard & laporan
+  const [dashStart, setDashStart] = useState(defaultFilterStart())
+  const [dashEnd, setDashEnd] = useState(defaultFilterEnd())
+  const [dashKelurahanId, setDashKelurahanId] = useState('')
+  const [dashRwId, setDashRwId] = useState('')
+  const [dashRtId, setDashRtId] = useState('')
+  const [dashPosyanduId, setDashPosyanduId] = useState('')
+  const [dashKaderId, setDashKaderId] = useState('')
+
+  const isKader = profile?.role === 'kader'
+  const kaderKelurahan = isKader && profile?.kelurahanId ? kelurahan.filter((k) => k.id === profile.kelurahanId) : kelurahan
+  const kaderRw = !isKader
+    ? rw
+    : profile?.rwId
+      ? rw.filter((r) => r.id === profile.rwId)
+      : profile?.kelurahanId
+        ? rw.filter((r) => r.kelurahanId === profile.kelurahanId)
+        : rw
+  const kaderRtIdSet = isKader ? new Set<string>(profile?.rtIds?.length ? profile.rtIds : profile?.rtId ? [profile.rtId] : []) : null
+  const kaderRt = !isKader
+    ? rt
+    : kaderRtIdSet && kaderRtIdSet.size > 0
+      ? rt.filter((r) => kaderRtIdSet.has(r.id))
+      : profile?.rwId
+        ? rt.filter((r) => r.rwId === profile.rwId)
+        : rt
+  const kaderDefaultRtId = profile?.rtIds?.[0] || profile?.rtId || ''
+
+  // Posyandu yang boleh dipilih kader: yang dipetakan ke dirinya, atau belum terpetakan.
+  const kaderPosyanduVisible = (item: Record<string, any>) => {
+    if (!isKader) return true
+    return !item.kader_id || item.kader_id === profile?.id
+  }
+
+  const childrenById = useMemo(() => new Map(children_.map((c) => [c.id, c])), [children_])
+  const parentsById = useMemo(() => new Map(parents.map((p) => [p.id, p])), [parents])
+  const posyanduById = useMemo(() => new Map(posyanduList.map((p) => [p.id, p])), [posyanduList])
+
+  const set = (key: string, value: unknown) => setFormData((prev) => ({ ...prev, [key]: value }))
+
+  const wilayahFromKelurahan = (kelId: string): string => {
+    const name = kelurahan.find((item) => item.id === kelId)?.name ?? ''
+    return POSYANDU_WILAYAH.find((w) => w.toLowerCase() === name.toLowerCase()) ?? ''
+  }
+  const kelName = (id: string) => kelurahan.find((item) => item.id === id)?.name || '-'
+  const posyanduName = (id: string) => posyanduList.find((item) => item.id === id)?.name || '-'
+  const kaderName = (id: string) => kaderList.find((k) => k.id === id)?.full_name || '-'
+  void kelName
+
+  async function loadAll() {
+    if (!supabase) { setLoading(false); return }
+    setLoading(true)
+    try {
+      const [childRows, parentRows, visitRows, posRows, kaderRows] = await Promise.all([
+        fetchAllRows<Record<string, any>>('ckg_children', '*', undefined, { column: 'full_name', ascending: true }),
+        fetchAllRows<Record<string, any>>('ckg_parents', '*', undefined, { column: 'full_name', ascending: true }),
+        fetchAllRows<Record<string, any>>('ckg_visits', '*', undefined, { column: 'exam_date', ascending: false }),
+        fetchAllRows<Record<string, any>>('posyandu', '*', undefined, { column: 'name', ascending: true }),
+        fetchAllRows<Record<string, any>>('profiles', 'id, full_name, username, role', (q) => q.eq('role', 'kader'), { column: 'full_name', ascending: true })
+          .catch(() => [] as Record<string, any>[]),
+      ])
+      setChildren(childRows)
+      setParents(parentRows)
+      setVisits(visitRows)
+      setPosyanduList(sortPosyanduNatural(posRows))
+      const kaderRowsWithSelf = isKader && profile && !kaderRows.some((k) => k.id === profile.id)
+        ? [{ id: profile.id, full_name: profile.fullName, username: profile.username, role: 'kader' }, ...kaderRows]
+        : kaderRows
+      setKaderList(kaderRowsWithSelf)
+    } catch (err) {
+      console.error('Gagal memuat data CKG & POSYANDU (anak):', err)
+      setError(`Gagal memuat data: ${err instanceof Error ? err.message : 'koneksi bermasalah'}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void loadAll() }, [])
+
+  // Kader: kunci form ke wilayah posyandunya (mengikuti pola modul CKG dan POSBINDU).
+  useEffect(() => {
+    if (!isKader || !profile?.kelurahanId) return
+    setFormData((prev) => (prev.kelurahan_id ? prev : {
+      ...prev,
+      kelurahan_id: profile.kelurahanId || '',
+      wilayah: wilayahFromKelurahan(profile.kelurahanId || '') || prev.wilayah,
+      rw_id: prev.rw_id || profile.rwId || '',
+      rt_id: prev.rt_id || kaderDefaultRtId,
+    }))
+    if (profile.rwId) setDashRwId((prev) => prev || profile.rwId || '')
+    setDashKelurahanId((prev) => prev || profile.kelurahanId || '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isKader, profile?.kelurahanId, profile?.rwId, kaderDefaultRtId])
+
+  async function logAudit(entityType: string, entityId: string, action: string, changes: Record<string, unknown>) {
+    if (!supabase || !profile) return
+    try {
+      await supabase.from('ckg_audit_log').insert({
+        entity_type: entityType,
+        entity_id: entityId,
+        action,
+        actor_id: profile.id,
+        changes,
+      })
+    } catch (err) {
+      console.warn('Audit log gagal dicatat:', err)
+    }
+  }
+
+  // ---------- Pencarian anak (Sasaran Lama & cek duplikat Sasaran Baru) ----------
+  useEffect(() => {
+    const keyword = childQuery.trim()
+    if (keyword.length < 2) { setChildResults([]); return }
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        if (!supabase) return
+        try {
+          // Query terpisah per kolom (menghindari masalah spasi/karakter khusus
+          // pada format .or() mentah — pola sama dengan pencarian peserta dewasa
+          // hanya untuk kata kunci tunggal).
+          const [byNik, byName, byParentNik, byParentKk, byParentName] = await Promise.all([
+            supabase.from('ckg_children').select('*').eq('nik', keyword).limit(8),
+            supabase.from('ckg_children').select('*').ilike('full_name', `%${keyword}%`).order('full_name').limit(8),
+            supabase.from('ckg_parents').select('*').eq('nik', keyword).limit(8),
+            supabase.from('ckg_parents').select('*').eq('kk_number', keyword).limit(8),
+            supabase.from('ckg_parents').select('*').ilike('full_name', `%${keyword}%`).order('full_name').limit(8),
+          ])
+          const firstError = byNik.error || byName.error || byParentNik.error || byParentKk.error || byParentName.error
+          if (firstError) throw firstError
+          const merged = new Map<string, Record<string, any>>()
+          ;(byNik.data ?? []).forEach((c: any) => merged.set(c.id, c))
+          ;(byName.data ?? []).forEach((c: any) => merged.set(c.id, c))
+          const parentRows = [...(byParentNik.data ?? []), ...(byParentKk.data ?? []), ...(byParentName.data ?? [])] as any[]
+          const parentIds = [...new Set(parentRows.map((p) => p.id))]
+          if (parentIds.length > 0 && !cancelled) {
+            const { data: byParents } = await supabase.from('ckg_children').select('*').in('parent_id', parentIds).limit(8)
+            ;(byParents ?? []).forEach((c: any) => merged.set(c.id, c))
+          }
+          if (!cancelled) setChildResults([...merged.values()].slice(0, 8))
+        } catch (err) {
+          console.error('Pencarian anak gagal:', err)
+          if (!cancelled) setChildResults([])
+        }
+      })()
+    }, 400)
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [childQuery])
+
+  function useExistingChild(item: Record<string, any>) {
+    const parent = item.parent_id ? parentsById.get(item.parent_id) : undefined
+    // Lokasi kunjungan terakhir dipakai sebagai nilai awal (tetap dapat diubah).
+    const latest = visits
+      .filter((v) => v.child_id === item.id)
+      .sort((a, b) => String(b.exam_date ?? '').localeCompare(String(a.exam_date ?? '')))[0]
+    setFormData((prev) => ({
+      ...prev,
+      child_id: item.id,
+      parent_id: item.parent_id ?? '',
+      kelurahan_id: latest?.kelurahan_id ?? prev.kelurahan_id,
+      wilayah: latest?.wilayah ?? prev.wilayah,
+      rw_id: latest?.rw_id ?? prev.rw_id,
+      rt_id: latest?.rt_id ?? prev.rt_id,
+      posyandu_id: latest?.posyandu_id ?? prev.posyandu_id,
+      nik: item.nik ?? '',
+      full_name: item.full_name ?? '',
+      birth_date: item.birth_date ?? '',
+      gender: item.gender ?? prev.gender,
+      child_order: item.child_order ?? '',
+      pregnancy_age: item.pregnancy_age ?? '',
+      birth_weight_kg: item.birth_weight_kg ?? '',
+      birth_length_cm: item.birth_length_cm ?? '',
+      birth_head_circ_cm: item.birth_head_circ_cm ?? '',
+      kia: item.kia ?? prev.kia,
+      kia_small_baby: item.kia_small_baby ?? prev.kia_small_baby,
+      imd: item.imd ?? prev.imd,
+      kk_number: parent?.kk_number ?? prev.kk_number,
+      parent_nik: parent?.nik ?? prev.parent_nik,
+      parent_name: parent?.full_name ?? prev.parent_name,
+      parent_phone: parent?.phone ?? prev.parent_phone,
+      address: parent?.address ?? prev.address,
+    }))
+    setNikInfo(`Memakai data anak terdaftar: ${item.full_name} (${item.nik}).`)
+    setExistingChild(null)
+    setChildQuery('')
+    setChildResults([])
+  }
+
+  async function checkChildNik(nik: string) {
+    setNikInfo('')
+    setExistingChild(null)
+    if (!/^\d{16}$/.test(nik) || !supabase) return
+    try {
+      const { data, error: nikError } = await supabase
+        .from('ckg_children').select('*').eq('nik', nik).limit(1)
+      if (nikError) throw nikError
+      const found = (data as Record<string, any>[] | undefined)?.[0]
+      if (!found || found.id === formData.child_id) return
+      setExistingChild(found)
+      setNikInfo(`NIK sudah terdaftar atas nama ${found.full_name} — jangan buat data baru.`)
+    } catch (err) {
+      console.error('Cek NIK anak gagal:', err)
+    }
+  }
+
+  // ---------- Form kunjungan anak ----------
+  function blankChildForm(): CkgAnakForm {
+    const base = emptyCkgAnakForm()
+    if (isKader && profile?.kelurahanId) {
+      base.kelurahan_id = profile.kelurahanId
+      base.wilayah = wilayahFromKelurahan(profile.kelurahanId)
+      base.rw_id = profile.rwId ?? ''
+      base.rt_id = kaderDefaultRtId
+      const own = posyanduList.filter((p) => p.kader_id === profile.id && (!base.wilayah || p.wilayah === base.wilayah))
+      if (own.length === 1) base.posyandu_id = own[0].id
+    }
+    return base
+  }
+
+  function openChildForm() {
+    setEditingVisitId(null)
+    setError('')
+    setNikInfo('')
+    setExistingChild(null)
+    setChildQuery('')
+    setChildResults([])
+    setFormData(blankChildForm())
+    setActiveFormSection('identitas')
+    setFormOpen(true)
+  }
+
+  function openEditVisit(visit: Record<string, any>) {
+    const child = childrenById.get(visit.child_id)
+    const parent = child?.parent_id ? parentsById.get(child.parent_id) : undefined
+    setEditingVisitId(visit.id)
+    setError('')
+    setNikInfo(child ? `Mengubah kunjungan ${child.full_name} (${visit.exam_date}).` : '')
+    setExistingChild(null)
+    setChildQuery('')
+    setChildResults([])
+    setFormData({
+      ...emptyCkgAnakForm(),
+      ...visit,
+      child_id: visit.child_id,
+      parent_id: child?.parent_id ?? '',
+      nik: child?.nik ?? '',
+      full_name: child?.full_name ?? '',
+      birth_date: child?.birth_date ?? '',
+      gender: child?.gender ?? '',
+      child_order: child?.child_order ?? '',
+      pregnancy_age: child?.pregnancy_age ?? '',
+      birth_weight_kg: child?.birth_weight_kg ?? '',
+      birth_length_cm: child?.birth_length_cm ?? '',
+      birth_head_circ_cm: child?.birth_head_circ_cm ?? '',
+      kia: child?.kia ?? '',
+      kia_small_baby: child?.kia_small_baby ?? '',
+      imd: child?.imd ?? '',
+      kk_number: parent?.kk_number ?? '',
+      parent_nik: parent?.nik ?? '',
+      parent_name: parent?.full_name ?? '',
+      parent_phone: parent?.phone ?? '',
+      address: parent?.address ?? '',
+    })
+    setActiveFormSection('identitas')
+    setFormOpen(true)
+  }
+
+  function scrollToChildSection(sectionId: string) {
+    const target = document.getElementById(`ckg-form-${sectionId}`)
+    if (!target) return
+    setActiveFormSection(sectionId)
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.setTimeout(() => {
+      target.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+    }, 450)
+  }
+
+  const childFormSectionForError = (message: string): string => {
+    const text = message.toLowerCase()
+    if (/tubuh|pengukuran|tb\/pb|vitamin|asi|lila|lingkar kepala|imunisasi/.test(text)) return 'pengukuran'
+    if (/gula|kusta|frambusia|scabies|disabilitas/.test(text)) return 'risiko'
+    if (/telinga|mata|serumen|daya dengar|daya lihat/.test(text)) return 'telinga-mata'
+    if (/gigi|karies/.test(text)) return 'gigi'
+    if (/batuk|tb |toraks|demam|lesu|kelenjar/.test(text)) return 'tb'
+    return 'identitas'
+  }
+
+  function validateChildForm(isFinal: boolean): string {
+    const examDate = String(formData.exam_date ?? '').trim()
+    if (!examDate) return 'Tanggal ukur wajib diisi.'
+    const fullName = String(formData.full_name ?? '').trim()
+    if (!fullName) return 'Nama anak wajib diisi.'
+    const nik = String(formData.nik ?? '').trim()
+    if (!/^\d{16}$/.test(nik)) return 'NIK anak harus 16 digit angka.'
+    const birthDate = String(formData.birth_date ?? '').trim()
+    if (birthDate && posyanduAgeParts(birthDate, examDate) === null) {
+      return 'Tanggal lahir tidak boleh melebihi tanggal ukur.'
+    }
+    // Angka fisik tidak boleh negatif / tidak valid.
+    for (const key of CKG_NUMERIC_COLUMNS) {
+      const raw = String(formData[key] ?? '').trim()
+      if (!raw) continue
+      const value = posyanduNumber(raw)
+      if (value === null || value < 0) return `${key.replace(/_/g, ' ')} harus berupa angka 0 atau lebih.`
+    }
+    if (isFinal) {
+      if (!String(formData.kelurahan_id ?? '').trim()) return 'Wilayah Posyandu/Kelurahan wajib dipilih.'
+      if (!String(formData.wilayah ?? '').trim()) return 'Kelurahan tersebut belum terdaftar sebagai wilayah posyandu (Padasuka/Setiamanah).'
+      if (!String(formData.posyandu_id ?? '').trim()) return 'Nama posyandu wajib dipilih.'
+      if (!birthDate) return 'Tanggal lahir wajib diisi untuk submit final.'
+      if (!String(formData.gender ?? '').trim()) return 'Jenis kelamin wajib dipilih untuk submit final.'
+    }
+    // Kader tidak boleh menyimpan data di luar mapping wilayahnya.
+    if (isKader) {
+      if (profile?.kelurahanId && formData.kelurahan_id && formData.kelurahan_id !== profile.kelurahanId) return 'Data di luar wilayah Anda.'
+      if (profile?.rwId && formData.rw_id && formData.rw_id !== profile.rwId) return 'Data di luar wilayah Anda.'
+      if (formData.rt_id && kaderRtIdSet && kaderRtIdSet.size > 0 && !kaderRtIdSet.has(String(formData.rt_id))) return 'RT di luar wilayah Anda.'
+      const chosenPosyandu = posyanduList.find((p) => p.id === formData.posyandu_id)
+      if (chosenPosyandu && !kaderPosyanduVisible(chosenPosyandu)) return 'Posyandu di luar wilayah Anda.'
+    }
+    return ''
+  }
+
+  async function saveChildVisit(targetStatus: 'draft' | 'final') {
+    if (!supabase || !profile) return
+    const problem = validateChildForm(targetStatus === 'final')
+    if (problem) {
+      setError(problem)
+      scrollToChildSection(childFormSectionForError(problem))
+      return
+    }
+    if (targetStatus === 'final') {
+      const ok = window.confirm(editingVisitId
+        ? 'Simpan hasil perubahan kunjungan ini sebagai data final?'
+        : 'Simpan kunjungan ini sebagai data final?')
+      if (!ok) return
+    }
+    setError('')
+    setSubmitting(true)
+    try {
+      const nik = String(formData.nik ?? '').trim()
+      // 1) Orang tua — pakai baris lama bila NIK ortu sudah ada.
+      let parentId = String(formData.parent_id ?? '')
+      const parentNik = String(formData.parent_nik ?? '').trim()
+      const parentPayload: Record<string, unknown> = {
+        kk_number: String(formData.kk_number ?? '').trim().slice(0, 16),
+        nik: parentNik,
+        full_name: String(formData.parent_name ?? '').trim(),
+        phone: String(formData.parent_phone ?? '').trim(),
+        address: String(formData.address ?? '').trim(),
+      }
+      if (parentNik) {
+        const { data: foundParents } = await supabase.from('ckg_parents').select('id').eq('nik', parentNik).limit(1)
+        const foundParent = (foundParents as { id: string }[] | null)?.[0]
+        if (foundParent && foundParent.id !== parentId) parentId = foundParent.id
+      }
+      if (parentId) {
+        // Hanya timpa kolom terisi agar data lama tidak terhapus oleh isian kosong.
+        const patch: Record<string, unknown> = {}
+        Object.entries(parentPayload).forEach(([key, value]) => {
+          if (value !== '' && value !== null && value !== undefined) patch[key] = value
+        })
+        if (Object.keys(patch).length > 0) {
+          const { error: parentUpdateError } = await supabase.from('ckg_parents').update(patch).eq('id', parentId)
+          if (parentUpdateError) throw parentUpdateError
+          await logAudit('parent', parentId, 'update', { nik: parentNik || undefined })
+        }
+      } else if (parentPayload.full_name || parentNik || parentPayload.kk_number) {
+        const { data: createdParent, error: parentInsertError } = await supabase
+          .from('ckg_parents')
+          .insert({ ...parentPayload, created_by: profile.id })
+          .select('id')
+          .single()
+        if (parentInsertError) throw parentInsertError
+        if (!createdParent) throw new Error('Gagal menyimpan data orang tua.')
+        parentId = createdParent.id
+        await logAudit('parent', parentId, 'create', { nik: parentNik || undefined })
+      }
+
+      // 2) Anak — satu master per NIK; tidak membuat duplikat.
+      let childId = String(formData.child_id ?? '')
+      const childPayload = pickCkgFields(formData, CKG_CHILD_COLUMNS)
+      childPayload.parent_id = parentId || null
+      const { data: existingChildRows, error: childFindError } = await supabase
+        .from('ckg_children').select('id').eq('nik', nik).limit(1)
+      if (childFindError) throw childFindError
+      const existingChildRow = (existingChildRows as { id: string }[] | null)?.[0]
+      if (existingChildRow) {
+        childId = existingChildRow.id
+        const patch: Record<string, unknown> = {}
+        Object.entries(childPayload).forEach(([key, value]) => {
+          if (value === null || value === undefined || value === '') return
+          patch[key] = value
+        })
+        if (Object.keys(patch).length > 0) {
+          const { error: childUpdateError } = await supabase.from('ckg_children').update(patch).eq('id', childId)
+          if (childUpdateError) throw childUpdateError
+          await logAudit('child', childId, 'update', { nik })
+        }
+      } else {
+        const { data: createdChild, error: childInsertError } = await supabase
+          .from('ckg_children')
+          .insert({ ...childPayload, created_by: profile.id })
+          .select('id')
+          .single()
+        if (childInsertError) throw childInsertError
+        if (!createdChild) throw new Error('Gagal menyimpan data anak.')
+        childId = createdChild.id
+        await logAudit('child', childId, 'create', { nik })
+      }
+
+      // 3) Kunjungan — record baru untuk entry baru; update baris yang sama untuk
+      // edit (termasuk mengubah draft menjadi final), mencegah duplikasi.
+      const examDate = String(formData.exam_date ?? '')
+      const birthDate = String(formData.birth_date ?? '')
+      const ageParts = birthDate ? posyanduAgeParts(birthDate, examDate) : null
+      const visitPayload = pickCkgFields({
+        ...formData,
+        status: targetStatus,
+        age_years: ageParts?.years ?? '',
+        age_months: ageParts?.months ?? '',
+        age_days: ageParts?.days ?? '',
+      }, CKG_VISIT_COLUMNS)
+      visitPayload.child_id = childId
+      if (editingVisitId) {
+        // Pertahankan pemilik asli agar edit admin tidak mencuri kepemilikan.
+        delete visitPayload.created_by
+        const { error: visitUpdateError } = await supabase.from('ckg_visits').update(visitPayload).eq('id', editingVisitId)
+        if (visitUpdateError) throw visitUpdateError
+        await logAudit('visit', editingVisitId, 'update', { nik, exam_date: examDate, status: targetStatus })
+      } else {
+        visitPayload.created_by = profile.id
+        const { data: createdVisit, error: visitInsertError } = await supabase
+          .from('ckg_visits')
+          .insert(visitPayload)
+          .select('id')
+          .single()
+        if (visitInsertError) throw visitInsertError
+        if (!createdVisit) throw new Error('Gagal menyimpan kunjungan.')
+        await logAudit('visit', createdVisit.id, 'create', { nik, exam_date: examDate, status: targetStatus })
+      }
+
+      setFormOpen(false)
+      setEditingVisitId(null)
+      await loadAll()
+      if (targetStatus === 'draft') window.alert('Draft tersimpan. Anda dapat melanjutkannya kapan saja lewat Riwayat Pengukuran.')
+    } catch (err) {
+      console.error('Simpan kunjungan anak gagal:', err)
+      setError(err instanceof Error ? err.message : 'Gagal menyimpan data anak.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function deleteVisit(visit: Record<string, any>) {
+    if (!supabase) return
+    const child = childrenById.get(visit.child_id)
+    if (!window.confirm(`Hapus kunjungan ${child?.full_name ?? 'anak ini'} tanggal ${visit.exam_date}? Riwayat audit tetap tercatat.`)) return
+    const { error: deleteError } = await supabase.from('ckg_visits').delete().eq('id', visit.id)
+    if (deleteError) { window.alert(`Gagal menghapus: ${deleteError.message}`); return }
+    await logAudit('visit', visit.id, 'delete', { exam_date: visit.exam_date ?? '', child_id: visit.child_id ?? '' })
+    await loadAll()
+  }
+
+  async function openChildDetail(child: Record<string, any>) {
+    setDetailChild(child)
+    setDetailAudits([])
+    if (!supabase) return
+    try {
+      const visitIds = visits.filter((v) => v.child_id === child.id).map((v) => v.id)
+      const { data } = await supabase
+        .from('ckg_audit_log').select('*')
+        .or(`entity_id.eq.${child.id}${visitIds.length ? `,entity_id.in.(${visitIds.join(',')})` : ''}`)
+        .order('created_at', { ascending: false })
+        .limit(30)
+      setDetailAudits((data ?? []) as Record<string, any>[])
+    } catch {
+      setDetailAudits([])
+    }
+  }
+
+  // ---------- Widget bentuk pendek (pola modul Posyandu) ----------
+  const textField = (key: string, label: string, props: Record<string, unknown> = {}) => {
+    const { className, ...inputProps } = props
+    return (
+      <label className={typeof className === 'string' ? className : undefined}>
+        {label}
+        <input value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)} {...inputProps} />
+      </label>
+    )
+  }
+  const numberField = (key: string, label: string, unit?: string) => (
+    <label>{label}{unit ? ` (${unit})` : ''}
+      <input inputMode="decimal" placeholder="Angka" value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)} />
+    </label>
+  )
+  const selectField = (key: string, label: string, options: string[], hint = '— pilih —', className?: string) => (
+    <label className={className}>{label}
+      <select value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)}>
+        <option value="">{hint}</option>
+        {options.map((option) => <option key={option} value={option}>{option}</option>)}
+      </select>
+    </label>
+  )
+  const yesNoField = (key: string, label: string) => selectField(key, label, [...CKG_YES_NO])
+  const adaTidakField = (key: string, label: string) => selectField(key, label, ['Tidak Ada', 'Ada'])
+
+  const childPosyanduOptions = posyanduList.filter((item) =>
+    (!formData.wilayah || item.wilayah === formData.wilayah) && kaderPosyanduVisible(item))
+
+  const formAgeParts = posyanduAgeParts(
+    String(formData.birth_date ?? ''),
+    String(formData.exam_date ?? '') || new Date().toISOString().split('T')[0],
+  )
+  const formAgeText = posyanduAgeText(formAgeParts)
+  const completeness = (() => {
+    const keys = [...CKG_MEASUREMENT_KEYS, ...CKG_SCREENING_KEYS] as string[]
+    const filled = keys.filter((key) => formData[key] !== null && formData[key] !== undefined && String(formData[key]) !== '').length
+    return { filled, total: keys.length, pct: Math.round((filled / keys.length) * 100) }
+  })()
+
+  const dash = (value: unknown) => (value === null || value === undefined || value === '' ? '-' : String(value))
+  const todayIso = () => new Date().toISOString().split('T')[0]
+  const ageTextFrom = (birthDate: string, refDate: string) =>
+    dash(posyanduAgeText(posyanduAgeParts(birthDate ?? '', refDate ?? '')))
+
+  const latestVisitByChild = useMemo(() => {
+    const map = new Map<string, Record<string, any>>()
+    for (const visit of visits) {
+      const current = map.get(visit.child_id)
+      if (!current || String(visit.exam_date ?? '') > String(current.exam_date ?? '')) map.set(visit.child_id, visit)
+    }
+    return map
+  }, [visits])
+
+  // ---------- Data turunan untuk daftar & laporan ----------
+  const finalVisits = visits.filter((v) => v.status !== 'draft')
+
+  const umurnya = (child: Record<string, any>) => ageTextFrom(child.birth_date ?? '', todayIso())
+
+  const anakList = children_.filter((child) => {
+    const q = anakQuery.trim().toLowerCase()
+    if (!q) return true
+    const parent = child.parent_id ? parentsById.get(child.parent_id) : undefined
+    return String(child.full_name ?? '').toLowerCase().includes(q)
+      || String(child.nik ?? '').includes(q)
+      || String(parent?.full_name ?? '').toLowerCase().includes(q)
+      || String(parent?.nik ?? '').includes(q)
+      || String(parent?.kk_number ?? '').includes(q)
+  })
+
+  const visitMatchesQuery = (visit: Record<string, any>, query: string) => {
+    const q = query.trim().toLowerCase()
+    if (!q) return true
+    const child = childrenById.get(visit.child_id)
+    return String(child?.full_name ?? '').toLowerCase().includes(q)
+      || String(child?.nik ?? '').includes(q)
+      || String(visit.exam_date ?? '').includes(q)
+      || posyanduName(visit.posyandu_id).toLowerCase().includes(q)
+  }
+  const ukurList = visits.filter((v) => visitMatchesQuery(v, ukurQuery))
+  const skriningList = finalVisits.filter((v) => visitMatchesQuery(v, skriningQuery))
+
+  const screeningFilled = (visit: Record<string, any>) =>
+    CKG_SCREENING_KEYS.some((key) => visit[key] !== null && visit[key] !== undefined && visit[key] !== '')
+  const measured = (visit: Record<string, any>) =>
+    visit.body_length_cm !== null && visit.body_length_cm !== undefined && visit.body_length_cm !== ''
+    || visit.weight_kg !== null && visit.weight_kg !== undefined && visit.weight_kg !== ''
+
+  // Filter dashboard/laporan
+  const dashVisits = visits.filter((v) => {
+    if (dashStart && String(v.exam_date ?? '') < dashStart) return false
+    if (dashEnd && String(v.exam_date ?? '') > dashEnd) return false
+    if (dashKelurahanId && v.kelurahan_id !== dashKelurahanId) return false
+    if (dashRwId && v.rw_id !== dashRwId) return false
+    if (dashRtId && v.rt_id !== dashRtId) return false
+    if (dashPosyanduId && v.posyandu_id !== dashPosyanduId) return false
+    if (dashKaderId && posyanduById.get(v.posyandu_id)?.kader_id !== dashKaderId) return false
+    return true
+  })
+  const dashFinal = dashVisits.filter((v) => v.status !== 'draft')
+  const dashAnakIds = new Set(dashFinal.map((v) => v.child_id))
+  const dashBaru = dashFinal.filter((v) => v.patient_target === 'Baru').length
+  const dashLama = dashFinal.filter((v) => v.patient_target === 'Lama').length
+  const dashDiukur = new Set(dashFinal.filter(measured).map((v) => v.child_id)).size
+  const dashSkrining = new Set(dashFinal.filter(screeningFilled).map((v) => v.child_id)).size
+  const dashDraft = dashVisits.filter((v) => v.status === 'draft').length
+  const dashLengkap = (() => {
+    if (dashFinal.length === 0) return 0
+    const keys = [...CKG_MEASUREMENT_KEYS, ...CKG_SCREENING_KEYS] as string[]
+    const filled = dashFinal.reduce((sum, v) => sum + keys.filter((k) => v[k] !== null && v[k] !== undefined && v[k] !== '').length, 0)
+    return Math.round((filled / (dashFinal.length * keys.length)) * 100)
+  })()
+  const dashScreeningRecap: { label: string; positif: number }[] = [
+    { label: 'Daya dengar menyimpang', positif: dashFinal.filter((v) => v.hearing_ability === 'Ada Kemungkinan Penyimpangan').length },
+    { label: 'Daya lihat kurang', positif: dashFinal.filter((v) => v.vision_ability === 'Kurang').length },
+    { label: 'Serumen impaksi', positif: dashFinal.filter((v) => v.cerumen_impaction === 'Ada').length },
+    { label: 'Infeksi telinga', positif: dashFinal.filter((v) => v.ear_infection === 'Ada').length },
+    { label: 'Curiga kelainan mata', positif: dashFinal.filter((v) => v.eye_condition === 'Curiga Kelainan Mata').length },
+    { label: 'Gigi karies (> 0)', positif: dashFinal.filter((v) => (v.caries_count ?? 0) > 0).length },
+    { label: 'Batuk ≥ 2 minggu', positif: dashFinal.filter((v) => v.cough_status && v.cough_status !== 'Tidak Batuk').length },
+    { label: 'Disabilitas', positif: dashFinal.filter((v) => v.disability_status === 'Disabilitas').length },
+  ]
+  const dashMonths = (() => {
+    const start = new Date(`${dashStart || todayIso()}T00:00:00`)
+    const end = new Date(`${dashEnd || todayIso()}T00:00:00`)
+    const out: { start: string; label: string; count: number }[] = []
+    const cursor = new Date(start.getFullYear(), start.getMonth(), 1)
+    while (cursor <= end && out.length < 24) {
+      const y = cursor.getFullYear()
+      const m = String(cursor.getMonth() + 1).padStart(2, '0')
+      const prefix = `${y}-${m}`
+      out.push({
+        start: prefix,
+        label: cursor.toLocaleDateString('id-ID', { month: 'short' }),
+        count: dashFinal.filter((v) => String(v.exam_date ?? '').startsWith(prefix)).length,
+      })
+      cursor.setMonth(cursor.getMonth() + 1)
+    }
+    return out
+  })()
+  const dashMaxMonth = Math.max(1, ...dashMonths.map((m) => m.count))
+
+  // Monitoring & laporan per posyandu (kader: hanya posyandu dalam cakupannya)
+  const scopedPosyandu = posyanduList.filter((p) => {
+    if (!kaderPosyanduVisible(p)) return false
+    if (isKader && profile?.kelurahanId) {
+      const w = wilayahFromKelurahan(profile.kelurahanId)
+      if (w && p.wilayah !== w) return false
+    }
+    return true
+  })
+  const recapByPosyandu = scopedPosyandu.map((p) => {
+    const pv = finalVisits.filter((v) => v.posyandu_id === p.id)
+    const drafts = visits.filter((v) => v.posyandu_id === p.id && v.status === 'draft').length
+    return {
+      posyandu: p,
+      kader: kaderName(p.kader_id ?? ''),
+      anakUnik: new Set(pv.map((v) => v.child_id)).size,
+      kunjungan: pv.length,
+      baru: pv.filter((v) => v.patient_target === 'Baru').length,
+      lama: pv.filter((v) => v.patient_target === 'Lama').length,
+      diukur: new Set(pv.filter(measured).map((v) => v.child_id)).size,
+      skrining: new Set(pv.filter(screeningFilled).map((v) => v.child_id)).size,
+      draft: drafts,
+      terakhir: pv.length ? pv.map((v) => String(v.exam_date ?? '')).sort().slice(-1)[0] : '-',
+    }
+  })
+
+  function exportLaporanExcel() {
+    const header = ['No', 'Posyandu', 'Wilayah', 'Nama Kader', 'Anak Unik', 'Kunjungan', 'Sasaran Baru', 'Sasaran Lama', 'Anak Diukur', 'Anak Skrining', 'Draft', 'Terakhir Diukur']
+    const rows = recapByPosyandu.map((r, i) => [
+      i + 1, r.posyandu.name, r.posyandu.wilayah, r.kader === '-' ? '' : r.kader,
+      r.anakUnik, r.kunjungan, r.baru, r.lama, r.diukur, r.skrining, r.draft, r.terakhir === '-' ? '' : r.terakhir,
+    ])
+    exportToExcel({ fileName: `laporan_ckg_posyandu_${todayIso()}.xlsx`, sheetName: 'CKG & POSYANDU', header, rows })
+  }
+
+  if (loading) return <section className="master-page"><div className="empty-state"><span>🧒</span><h2>Memuat data CKG &amp; POSYANDU…</h2></div></section>
+
+  // ==================== FORM ENTRY DATA ANAK ====================
+  if (formOpen) {
+    return <section className="master-page posyandu-form-page">
+      <form className="entry-form compact-form posyandu-exam-form" onSubmit={(e) => { e.preventDefault(); void saveChildVisit('final') }}>
+        <div className="page-heading">
+          <div>
+            <p className="eyebrow">CKG &amp; POSYANDU</p>
+            <h1>{editingVisitId ? 'Edit' : 'Tambah'} Kunjungan Anak</h1>
+            <p>Pendataan identitas, pengukuran pertumbuhan, dan skrining kesehatan anak.</p>
+          </div>
+          <button className="secondary" onClick={() => { setFormOpen(false); setError('') }} type="button">← Kembali ke daftar</button>
+        </div>
+        {error && <div className="error-message">{error}</div>}
+        {nikInfo && (
+          <div className="duplicate-banner" role="status">
+            {nikInfo}
+            {existingChild && (
+              <> {' '}<button className="text-button" onClick={() => useExistingChild(existingChild)} type="button">Pakai data existing</button></>
+            )}
+          </div>
+        )}
+
+        <nav className="posyandu-form-nav" aria-label="Navigasi bagian formulir">
+          <span className="posyandu-form-nav-label">Bagian</span>
+          <div className="posyandu-form-nav-links">
+            {CKG_ANAK_FORM_SECTIONS.map((item) => (
+              <button key={item.id} type="button" data-posyandu-nav={item.id}
+                className={activeFormSection === item.id ? 'active' : ''}
+                aria-current={activeFormSection === item.id ? 'true' : undefined}
+                onClick={() => scrollToChildSection(item.id)}>
+                <span>{item.number}</span>{item.label}
+              </button>
+            ))}
+          </div>
+        </nav>
+
+        {/*1. Identitas Anak */}
+        <section className="form-section posyandu-form-section" id="ckg-form-identitas">
+          <h2 tabIndex={-1}>1. Identitas Anak</h2>
+          <div className="form-grid posyandu-identity-grid">
+            <div className="wide posyandu-span-12">
+              <span className="field-title">Cari anak terdaftar (NIK, nama anak, nama orang tua, atau No. KK) — untuk Sasaran Lama</span>
+              <input value={childQuery} onChange={(e) => setChildQuery(e.target.value)}
+                placeholder="Ketik minimal 2 karakter untuk memakai data anak yang sudah ada…" />
+              {childResults.length > 0 && (
+                <ul className="posyandu-result-list">
+                  {childResults.map((item) => {
+                    const parent = item.parent_id ? parentsById.get(item.parent_id) : undefined
+                    const latest = latestVisitByChild.get(item.id)
+                    return (
+                      <li key={item.id}>
+                        <button onClick={() => useExistingChild(item)} type="button">
+                          <strong>{item.full_name}</strong> · {item.nik}
+                          <small>{parent ? `${parent.full_name || ''} · KK ${parent.kk_number || '-'}` : '-'} · {latest ? `${posyanduName(latest.posyandu_id)} · ${latest.exam_date}` : 'belum ada kunjungan'}</small>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+              {childQuery.trim().length >= 2 && childResults.length === 0 && (
+                <small className="auth-info">Anak tidak ditemukan — data baru akan dibuat dengan NIK ini (Sasaran Baru).</small>
+              )}
+            </div>
+            {selectField('patient_target', 'Sasaran', [...['Baru', 'Lama']], '— pilih —', 'posyandu-span-3')}
+            {textField('exam_date', 'Tanggal Ukur', { type: 'date', className: 'posyandu-span-3' })}
+            <label className="posyandu-span-3">Wilayah Posyandu/Kelurahan
+              <select value={formData.kelurahan_id ?? ''}
+                onChange={(e) => {
+                  const id = e.target.value
+                  set('kelurahan_id', id)
+                  set('wilayah', wilayahFromKelurahan(id))
+                  set('rw_id', '')
+                  set('rt_id', '')
+                  set('posyandu_id', '')
+                }}
+                disabled={isKader && !!profile?.kelurahanId}>
+                <option value="">Pilih kelurahan</option>
+                {kaderKelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label className="posyandu-span-3">RW
+              <select value={formData.rw_id ?? ''} onChange={(e) => { set('rw_id', e.target.value); set('rt_id', '') }}
+                disabled={!formData.kelurahan_id || (isKader && !!profile?.rwId)}>
+                <option value="">{formData.kelurahan_id ? 'Pilih RW' : 'Pilih kelurahan dulu'}</option>
+                {kaderRw.filter((item) => !formData.kelurahan_id || item.kelurahanId === formData.kelurahan_id).map((item) => <option key={item.id} value={item.id}>RW {item.name}</option>)}
+              </select>
+            </label>
+            <label className="posyandu-span-2">RT
+              <select value={formData.rt_id ?? ''} onChange={(e) => set('rt_id', e.target.value)} disabled={!formData.rw_id}>
+                <option value="">{formData.rw_id ? 'Pilih RT' : 'Pilih RW dulu'}</option>
+                {kaderRt.filter((item) => !formData.rw_id || item.rwId === formData.rw_id).map((item) => <option key={item.id} value={item.id}>RT {item.name}</option>)}
+              </select>
+            </label>
+            <label className="posyandu-span-3">Nama Posyandu
+              <select value={formData.posyandu_id ?? ''} onChange={(e) => set('posyandu_id', e.target.value)} disabled={!formData.wilayah}>
+                <option value="">{formData.wilayah ? 'Pilih posyandu' : 'Pilih wilayah/kelurahan dulu'}</option>
+                {childPosyanduOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            {childPosyanduOptions.length === 0 && formData.wilayah && (
+              <small className="auth-info" style={{ gridColumn: '1 / -1' }}>
+                Belum ada posyandu untuk wilayah {formData.wilayah}. Tambahkan lewat tab “Master Posyandu” di modul CKG dan POSBINDU.
+              </small>
+            )}
+            {numberField('child_order', 'Anak-ke')}
+            {textField('birth_date', 'Tanggal Lahir', { type: 'date', className: 'posyandu-span-2' })}
+            <label className="posyandu-span-3">Umur
+              <input value={formAgeText} readOnly placeholder="Otomatis dari tanggal lahir" style={{ background: 'var(--bg, #f8fafc)' }} />
+            </label>
+            {selectField('gender', 'Jenis Kelamin', [...CKG_GENDER_OPTIONS], '— pilih —', 'posyandu-span-3')}
+            {textField('kk_number', 'No. KK', { inputMode: 'numeric', maxLength: 16, placeholder: 'Maks. 16 digit', className: 'posyandu-span-3' })}
+            <label className="posyandu-span-3">NIK Anak
+              <input inputMode="numeric" maxLength={16} placeholder="16 digit angka"
+                value={formData.nik ?? ''}
+                onChange={(e) => set('nik', e.target.value.replace(/\D/g, '').slice(0, 16))}
+                onBlur={(e) => void checkChildNik(e.target.value)} />
+            </label>
+            {textField('full_name', 'Nama Anak', { placeholder: 'Sesuai akta/KK', className: 'posyandu-span-3' })}
+            {numberField('pregnancy_age', 'Usia Hamil (minggu)')}
+            {numberField('birth_weight_kg', 'Berat Lahir', 'kg')}
+            {numberField('birth_length_cm', 'Panjang Lahir', 'cm')}
+            {numberField('birth_head_circ_cm', 'Lingkar Kepala Lahir', 'cm')}
+            {yesNoField('kia', 'Punya KIA')}
+            {yesNoField('kia_small_baby', 'KIA Bayi Kecil')}
+            {yesNoField('imd', 'IMD')}
+            {textField('parent_name', 'Nama Orang Tua', { placeholder: 'Nama ibu/ayah' })}
+            <label>NIK Orang Tua
+              <input inputMode="numeric" maxLength={16} placeholder="16 digit (boleh kosong)"
+                value={formData.parent_nik ?? ''}
+                onChange={(e) => set('parent_nik', e.target.value.replace(/\D/g, '').slice(0, 16))} />
+            </label>
+            {textField('parent_phone', 'HP Orang Tua', { inputMode: 'tel', placeholder: '08xxxxxxxxxx' })}
+            {textField('address', 'Alamat', { placeholder: 'Alamat rumah anak', className: 'posyandu-span-12' })}
+          </div>
+        </section>
+
+        {/*2. Pengukuran Pertumbuhan */}
+        <section className="form-section posyandu-form-section" id="ckg-form-pengukuran">
+          <h2 tabIndex={-1}>2. Pengukuran Pertumbuhan</h2>
+          <div className="form-grid">
+            {numberField('body_length_cm', 'TB / PB', 'cm')}
+            {selectField('measuring_method', 'Cara Ukur', ['1', '2'], '— pilih —')}
+            {numberField('weight_kg', 'BB', 'kg')}
+            {selectField('vitamin_a', 'Vitamin A', ['Merah', 'Biru'], '— pilih —')}
+            {yesNoField('asi_month_1', 'ASI Bulan 1')}
+            {yesNoField('asi_month_2', 'ASI Bulan 2')}
+            {yesNoField('asi_month_3', 'ASI Bulan 3')}
+            {yesNoField('asi_month_4', 'ASI Bulan 4')}
+            {yesNoField('asi_month_5', 'ASI Bulan 5')}
+            {yesNoField('asi_month_6', 'ASI Bulan 6')}
+            {numberField('arm_cm', 'LILA', 'cm')}
+            {numberField('head_circ_cm', 'Lingkar Kepala (LIKA)', 'cm')}
+            {yesNoField('mother_toddler_class', 'Kelas Ibu Balita')}
+            {yesNoField('has_bpjs', 'Punya BPJS')}
+            {yesNoField('clean_water', 'Air Bersih')}
+            {yesNoField('healthy_latrine', 'Jamban Sehat')}
+            {yesNoField('immunization', 'Imunisasi')}
+            {yesNoField('household_smoker', 'Ada yang Merokok')}
+            {yesNoField('deworming_history', 'Riwayat Kecacingan')}
+            {yesNoField('mother_kek_history', 'Riwayat Ibu KEK')}
+            {yesNoField('comorbid', 'Penyakit Penyerta')}
+          </div>
+        </section>
+
+        {/*3. Faktor Risiko Gula */}
+        <section className="form-section posyandu-form-section" id="ckg-form-risiko">
+          <h2 tabIndex={-1}>3. Faktor Risiko Gula</h2>
+          <div className="form-grid">
+            {yesNoField('blood_sugar_history', 'Ada Riwayat Gula Darah')}
+            {selectField('disability_status', 'Demografi Anak', ['Disabilitas', 'Non Disabilitas'], '— pilih —')}
+            {selectField('leprosy_status', 'Penyakit Kusta', ['Tidak Ada', 'Kusta', 'Bukan Kusta', 'Meragukan'], '— pilih —')}
+            {selectField('frambusia_status', 'Frambusia / Papiloma (Kutil)', ['Tidak Ada', 'Frambusia', 'Suspek Frambusia'], '— pilih —')}
+            {selectField('scabies_status', 'Scabies', ['Tidak Ada', 'Bukan Scabies', 'Meragukan', 'Scabies'], '— pilih —')}
+          </div>
+        </section>
+
+        {/*4. Skrining Telinga dan Mata */}
+        <section className="form-section posyandu-form-section" id="ckg-form-telinga-mata">
+          <h2 tabIndex={-1}>4. Skrining Telinga dan Mata</h2>
+          <div className="form-grid">
+            {selectField('hearing_ability', 'Daya Dengar', ['Sesuai Umur', 'Ada Kemungkinan Penyimpangan'], '— pilih —')}
+            {selectField('vision_ability', 'Daya Lihat', ['Baik', 'Kurang'], '— pilih —')}
+            {selectField('cerumen_impaction', 'Serumen Impaksi', ['Tidak Ada', 'Ada'], '— pilih —')}
+            {selectField('ear_infection', 'Infeksi Telinga', ['Tidak Ada', 'Ada'], '— pilih —')}
+            {selectField('eye_condition', 'Kondisi Mata', ['Normal', 'Curiga Kelainan Mata'], '— pilih —')}
+          </div>
+        </section>
+
+        {/*5. Skrining Gigi */}
+        <section className="form-section posyandu-form-section" id="ckg-form-gigi">
+          <h2 tabIndex={-1}>5. Skrining Gigi Anak</h2>
+          <div className="form-grid">
+            <label>Jumlah Gigi Karies
+              <input inputMode="numeric" min={0} placeholder="0" value={formData.caries_count ?? ''}
+                onChange={(e) => set('caries_count', e.target.value.replace(/\D/g, ''))} />
+            </label>
+          </div>
+        </section>
+
+        {/*6. Skrining TB Anak */}
+        <section className="form-section posyandu-form-section" id="ckg-form-tb">
+          <h2 tabIndex={-1}>6. Skrining TB Anak</h2>
+          <div className="form-grid">
+            {selectField('cough_status', 'Pernah / Sedang Batuk', ['Tidak Batuk', 'Ya - > 2 Minggu', 'Ya - < 2 Minggu'], '— pilih —')}
+            {adaTidakField('weight_loss_2mo', 'BB Turun / Tidak Naik 2 Bulan Terakhir')}
+            {adaTidakField('prolonged_fever', 'Sering Demam Lebih dari 2 Minggu')}
+            {adaTidakField('lethargic', 'Lesu, Anak Kurang Aktif Bermain')}
+            {adaTidakField('lymph_node_enlargement', 'Pembesaran Kelenjar Getah Bening')}
+            {adaTidakField('chest_xray', 'Dilakukan Pemeriksaan Radiologi Toraks')}
+          </div>
+        </section>
+
+        {/*7. Review dan Simpan */}
+        <section className="form-section posyandu-form-section" id="ckg-form-review">
+          <h2 tabIndex={-1}>7. Review dan Simpan</h2>
+          <div style={{ display: 'grid', gap: '10px', fontSize: '14px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px 14px' }}>
+              <div><span style={{ color: 'var(--muted)', fontSize: '12px' }}>Nama Anak</span><div style={{ fontWeight: 600 }}>{formData.full_name || '-'}</div></div>
+              <div><span style={{ color: 'var(--muted)', fontSize: '12px' }}>NIK</span><div style={{ fontWeight: 600 }}>{formData.nik || '-'}</div></div>
+              <div><span style={{ color: 'var(--muted)', fontSize: '12px' }}>Umur Saat Ukur</span><div style={{ fontWeight: 600 }}>{formAgeText || '-'}</div></div>
+              <div><span style={{ color: 'var(--muted)', fontSize: '12px' }}>Posyandu</span><div style={{ fontWeight: 600 }}>{formData.posyandu_id ? posyanduName(String(formData.posyandu_id)) : '-'}</div></div>
+              <div><span style={{ color: 'var(--muted)', fontSize: '12px' }}>BB</span><div style={{ fontWeight: 600 }}>{formData.weight_kg !== '' && formData.weight_kg != null ? `${formData.weight_kg} kg` : '-'}</div></div>
+              <div><span style={{ color: 'var(--muted)', fontSize: '12px' }}>TB/PB</span><div style={{ fontWeight: 600 }}>{formData.body_length_cm !== '' && formData.body_length_cm != null ? `${formData.body_length_cm} cm` : '-'}</div></div>
+            </div>
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
+              Kelengkapan pengukuran &amp; skrining: <strong style={{ color: 'var(--accent)' }}>{completeness.pct}%</strong> ({completeness.filled} dari {completeness.total} kolom terisi).
+              Kolom kosong dianggap <strong>belum diperiksa</strong>, bukan "Tidak".
+            </p>
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
+              <strong>Simpan Draft</strong> untuk melanjutkan nanti (data tersimpan dan dapat dibuka lagi dari Riwayat Pengukuran).
+              <strong> Submit Final</strong> menyimpan kunjungan final.
+            </p>
+          </div>
+        </section>
+
+        <div className="form-actions posyandu-form-actions">
+          <button className="secondary" onClick={() => { setFormOpen(false); setError('') }} type="button">Kembali</button>
+          <button className="secondary" disabled={submitting} onClick={() => void saveChildVisit('draft')} type="button">{submitting ? 'Menyimpan…' : 'Simpan Draft'}</button>
+          <button className="primary" disabled={submitting} type="submit">{submitting ? 'Menyimpan…' : 'Submit Final'}</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  // ==================== DAFTAR / DASHBOARD / LAPORAN ====================
+  const openNewVisitForChild = (child: Record<string, any>) => {
+    openChildForm()
+    window.setTimeout(() => useExistingChild(child), 60)
+  }
+
+  return <section className="master-page">
+    <div className="page-heading">
+      <div>
+        <p className="eyebrow">CKG &amp; POSYANDU</p>
+        <h1>Pendataan Anak &amp; Pelayanan Posyandu</h1>
+        <p>Identitas anak, pengukuran pertumbuhan, skrining kesehatan, dan monitoring pelayanan Posyandu.</p>
+      </div>
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        <button className="primary" onClick={openChildForm} type="button">+ Entry Data Baru</button>
+      </div>
+    </div>
+
+    <div className="module-tabs">
+      <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')} type="button">Dashboard</button>
+      <button onClick={openChildForm} type="button">Entry Data</button>
+      <button className={tab === 'anak' ? 'active' : ''} onClick={() => setTab('anak')} type="button">Data Anak / Sasaran</button>
+      <button className={tab === 'pengukuran' ? 'active' : ''} onClick={() => setTab('pengukuran')} type="button">Riwayat Pengukuran</button>
+      <button className={tab === 'skrining' ? 'active' : ''} onClick={() => setTab('skrining')} type="button">Riwayat Skrining Kesehatan</button>
+      <button className={tab === 'monitoring' ? 'active' : ''} onClick={() => setTab('monitoring')} type="button">Monitoring Posyandu</button>
+      <button className={tab === 'laporan' ? 'active' : ''} onClick={() => setTab('laporan')} type="button">Laporan &amp; Rekapitulasi</button>
+    </div>
+
+    {error && <div className="error-message">{error}</div>}
+
+    {tab === 'dashboard' && (
+      <>
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-4 filter-grid--compact">
+            <label>Tanggal Awal
+              <input type="date" value={dashStart} onChange={(e) => setDashStart(e.target.value)} />
+            </label>
+            <label>Tanggal Akhir
+              <input type="date" value={dashEnd} onChange={(e) => setDashEnd(e.target.value)} min={dashStart || undefined} />
+            </label>
+            <label>Kelurahan
+              <select value={dashKelurahanId} onChange={(e) => { setDashKelurahanId(e.target.value); setDashRwId(''); setDashRtId(''); setDashPosyanduId('') }}
+                disabled={isKader && !!profile?.kelurahanId}>
+                <option value="">Semua Kelurahan</option>
+                {kaderKelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label>RW
+              <select value={dashRwId} onChange={(e) => { setDashRwId(e.target.value); setDashRtId('') }}
+                disabled={!dashKelurahanId || (isKader && !!profile?.rwId)}>
+                <option value="">{dashKelurahanId ? 'Semua RW' : 'Pilih kelurahan dulu'}</option>
+                {kaderRw.filter((item) => !dashKelurahanId || item.kelurahanId === dashKelurahanId).map((item) => <option key={item.id} value={item.id}>RW {item.name}</option>)}
+              </select>
+            </label>
+            <label>RT
+              <select value={dashRtId} onChange={(e) => setDashRtId(e.target.value)} disabled={!dashRwId}>
+                <option value="">{dashRwId ? 'Semua RT' : 'Pilih RW dulu'}</option>
+                {kaderRt.filter((item) => !dashRwId || item.rwId === dashRwId).map((item) => <option key={item.id} value={item.id}>RT {item.name}</option>)}
+              </select>
+            </label>
+            <label>Posyandu
+              <select value={dashPosyanduId} onChange={(e) => setDashPosyanduId(e.target.value)}>
+                <option value="">Semua Posyandu</option>
+                {scopedPosyandu.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label>Kader
+              <select value={dashKaderId} onChange={(e) => setDashKaderId(e.target.value)} disabled={isKader}>
+                <option value="">Semua Kader</option>
+                {kaderList.map((item) => <option key={item.id} value={item.id}>{item.full_name || item.username}</option>)}
+              </select>
+            </label>
+            <div className="filter-summary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>
+                {dashFinal.length} kunjungan final{dashDraft > 0 ? ` · ${dashDraft} draft` : ''} pada periode terpilih
+              </span>
+              <button className="secondary" type="button"
+                onClick={() => {
+                  setDashStart(defaultFilterStart()); setDashEnd(defaultFilterEnd())
+                  setDashKelurahanId(isKader ? (profile?.kelurahanId ?? '') : '')
+                  setDashRwId(isKader ? (profile?.rwId ?? '') : '')
+                  setDashRtId(''); setDashPosyanduId(''); setDashKaderId('')
+                }}>
+                Reset Filter
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="stat-grid">
+          <article className="stat-card"><span className="stat-icon teal">🧒</span><div><p>Total Anak Terdaftar</p><strong>{dashAnakIds.size}</strong><small>Anak unik pada filter terpilih</small></div></article>
+          <article className="stat-card"><span className="stat-icon green">🆕</span><div><p>Sasaran Baru</p><strong>{dashBaru}</strong><small>Kunjungan sasaran baru</small></div></article>
+          <article className="stat-card"><span className="stat-icon blue">♻️</span><div><p>Sasaran Lama</p><strong>{dashLama}</strong><small>Kunjungan sasaran lama</small></div></article>
+          <article className="stat-card"><span className="stat-icon gold">📅</span><div><p>Total Kunjungan</p><strong>{dashFinal.length}</strong><small>{dashDraft} draft belum final</small></div></article>
+          <article className="stat-card"><span className="stat-icon purple">📏</span><div><p>Anak Diukur</p><strong>{dashDiukur}</strong><small>Memiliki TB/PB atau BB terisi</small></div></article>
+          <article className="stat-card"><span className="stat-icon coral">🩺</span><div><p>Anak Menjalani Skrining</p><strong>{dashSkrining}</strong><small>Memiliki hasil skrining terisi</small></div></article>
+        </div>
+
+        <div className="dash-grid">
+          <article className="insight-card">
+            <header><span className="insight-icon">🧒</span><h3>Kelengkapan &amp; Hasil Skrining</h3></header>
+            <strong className="insight-value">{dashLengkap}<small className="insight-unit">% kelengkapan</small></strong>
+            <p className="insight-hint">Rata-rata kolom pengukuran &amp; skrining terisi pada kunjungan final periode ini.</p>
+            <ul className="insight-list">
+              {dashScreeningRecap.map((row) => (
+                <li key={row.label}><span>{row.label}</span><b>{row.positif} kunjungan</b></li>
+              ))}
+            </ul>
+          </article>
+
+          <article className="chart-card">
+            <header>
+              <h3>Tren Kunjungan</h3>
+              <span className="chart-total">{dashFinal.length} kunjungan</span>
+            </header>
+            <p className="chart-hint">Kunjungan final per bulan pada periode terpilih</p>
+            <div className="bar-chart">
+              {dashMonths.map((month, index) => (
+                <div className="bar-col" key={`ckg-month-${month.start}-${index}`} title={`${month.label}: ${month.count} kunjungan`}>
+                  <span className="bar-num">{month.count}</span>
+                  <div className="bar-track"><div className="bar" style={{ height: `${Math.round((month.count / dashMaxMonth) * 100)}%` }} /></div>
+                  <span className="bar-label">{month.label}</span>
+                </div>
+              ))}
+            </div>
+          </article>
+        </div>
+      </>
+    )}
+
+    {tab === 'anak' && (
+      <>
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-2 filter-grid--compact">
+            <label>Pencarian Bebas
+              <input type="text" value={anakQuery} onChange={(e) => setAnakQuery(e.target.value)}
+                placeholder="Cari nama anak, NIK, nama orang tua, atau No. KK... (langsung menyaring)" />
+            </label>
+            <div className="filter-summary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>Menampilkan {anakList.length} dari {children_.length} anak</span>
+              <button className="secondary" type="button" onClick={() => setAnakQuery('')}>Reset Pencarian</button>
+            </div>
+          </div>
+        </div>
+        <div className="data-table-container">
+          <table className="data-table">
+            <thead><tr><th style={{ width: '50px' }}>No</th><th>Nama Anak</th><th>NIK</th><th>Tanggal Lahir</th><th>Umur</th><th>Jenis Kelamin</th><th>Nama Orang Tua</th><th>No. KK</th><th>Kunjungan Terakhir</th><th>Aksi</th></tr></thead>
+            <tbody>
+              {anakList.length === 0 && (
+                <tr><td colSpan={10} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data anak yang cocok. Ubah kata kunci atau klik Reset Pencarian.</td></tr>
+              )}
+              {anakList.map((child, index) => {
+                const parent = child.parent_id ? parentsById.get(child.parent_id) : undefined
+                const latest = latestVisitByChild.get(child.id)
+                return (
+                  <tr key={child.id}>
+                    <td style={{ textAlign: 'center', fontWeight: 600 }}>{index + 1}</td>
+                    <td><div style={{ fontWeight: 500 }}>{child.full_name || '-'}</div></td>
+                    <td>{child.nik || '-'}</td>
+                    <td>{child.birth_date || '-'}</td>
+                    <td>{umurnya(child)}</td>
+                    <td>{dash(child.gender)}</td>
+                    <td>{parent?.full_name || '-'}</td>
+                    <td>{parent?.kk_number || '-'}</td>
+                    <td>{latest ? `${latest.exam_date} · ${posyanduName(latest.posyandu_id)}` : '-'}</td>
+                    <td>
+                      <div className="entry-actions">
+                        <button className="text-button btn-detail" onClick={() => void openChildDetail(child)} type="button">Detail</button>
+                        <button className="text-button btn-edit" onClick={() => (latest ? openEditVisit(latest) : openNewVisitForChild(child))} type="button">Edit</button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )}
+
+    {tab === 'pengukuran' && (
+      <>
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-2 filter-grid--compact">
+            <label>Pencarian Bebas
+              <input type="text" value={ukurQuery} onChange={(e) => setUkurQuery(e.target.value)}
+                placeholder="Cari nama anak, NIK, posyandu, atau tanggal... (langsung menyaring)" />
+            </label>
+            <div className="filter-summary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>Menampilkan {ukurList.length} dari {visits.length} kunjungan</span>
+              <button className="secondary" type="button" onClick={() => setUkurQuery('')}>Reset Pencarian</button>
+            </div>
+          </div>
+        </div>
+        <div className="data-table-container">
+          <table className="data-table">
+            <thead><tr><th style={{ width: '50px' }}>No</th><th>Tanggal Ukur</th><th>Nama Anak</th><th>Posyandu</th><th>TB/PB (cm)</th><th>BB (kg)</th><th>LILA (cm)</th><th>Lingkar Kepala (cm)</th><th>Vit A</th><th>Imunisasi</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody>
+              {ukurList.length === 0 && (
+                <tr><td colSpan={12} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data pengukuran yang cocok. Ubah kata kunci atau klik Reset Pencarian.</td></tr>
+              )}
+              {ukurList.map((visit, index) => {
+                const child = childrenById.get(visit.child_id)
+                return (
+                  <tr key={visit.id}>
+                    <td style={{ textAlign: 'center', fontWeight: 600 }}>{index + 1}</td>
+                    <td>{visit.exam_date || '-'}</td>
+                    <td><div style={{ fontWeight: 500 }}>{child?.full_name || '-'}</div><small style={{ color: 'var(--muted)', fontSize: '11px' }}>NIK: {child?.nik || '-'}</small></td>
+                    <td>{posyanduName(visit.posyandu_id)}</td>
+                    <td style={{ textAlign: 'center' }}>{dash(visit.body_length_cm)}{visit.measuring_method ? <small style={{ color: 'var(--muted)' }}> ({visit.measuring_method})</small> : null}</td>
+                    <td style={{ textAlign: 'center' }}>{dash(visit.weight_kg)}</td>
+                    <td style={{ textAlign: 'center' }}>{dash(visit.arm_cm)}</td>
+                    <td style={{ textAlign: 'center' }}>{dash(visit.head_circ_cm)}</td>
+                    <td style={{ textAlign: 'center' }}>{dash(visit.vitamin_a)}</td>
+                    <td style={{ textAlign: 'center' }}>{dash(visit.immunization)}</td>
+                    <td>{visit.status === 'draft' ? <span style={{ color: '#b45309', fontWeight: 700 }}>DRAFT</span> : <span style={{ color: '#15803d', fontWeight: 700 }}>FINAL</span>}</td>
+                    <td>
+                      <div className="entry-actions">
+                        <button className="text-button btn-detail" onClick={() => child && void openChildDetail(child)} type="button">Detail</button>
+                        <button className="text-button btn-edit" onClick={() => openEditVisit(visit)} type="button">Edit</button>
+                        <button className="text-button btn-delete" onClick={() => void deleteVisit(visit)} type="button">Hapus</button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )}
+
+    {tab === 'skrining' && (
+      <>
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-2 filter-grid--compact">
+            <label>Pencarian Bebas
+              <input type="text" value={skriningQuery} onChange={(e) => setSkriningQuery(e.target.value)}
+                placeholder="Cari nama anak, NIK, posyandu, atau tanggal... (langsung menyaring)" />
+            </label>
+            <div className="filter-summary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>Menampilkan {skriningList.length} dari {finalVisits.length} kunjungan final</span>
+              <button className="secondary" type="button" onClick={() => setSkriningQuery('')}>Reset Pencarian</button>
+            </div>
+          </div>
+        </div>
+        <div className="data-table-container">
+          <table className="data-table">
+            <thead><tr><th style={{ width: '50px' }}>No</th><th>Tanggal Ukur</th><th>Nama Anak</th><th>Posyandu</th><th>Daya Dengar</th><th>Daya Lihat</th><th>Karies</th><th>Batuk (TB)</th><th>Kusta</th><th>Scabies</th><th>Riwayat Gula</th><th>Aksi</th></tr></thead>
+            <tbody>
+              {skriningList.length === 0 && (
+                <tr><td colSpan={12} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data skrining yang cocok. Ubah kata kunci atau klik Reset Pencarian.</td></tr>
+              )}
+              {skriningList.map((visit, index) => {
+                const child = childrenById.get(visit.child_id)
+                return (
+                  <tr key={visit.id}>
+                    <td style={{ textAlign: 'center', fontWeight: 600 }}>{index + 1}</td>
+                    <td>{visit.exam_date || '-'}</td>
+                    <td><div style={{ fontWeight: 500 }}>{child?.full_name || '-'}</div><small style={{ color: 'var(--muted)', fontSize: '11px' }}>NIK: {child?.nik || '-'}</small></td>
+                    <td>{posyanduName(visit.posyandu_id)}</td>
+                    <td>{dash(visit.hearing_ability)}</td>
+                    <td>{dash(visit.vision_ability)}</td>
+                    <td style={{ textAlign: 'center' }}>{dash(visit.caries_count)}</td>
+                    <td>{dash(visit.cough_status)}</td>
+                    <td>{dash(visit.leprosy_status)}</td>
+                    <td>{dash(visit.scabies_status)}</td>
+                    <td>{dash(visit.blood_sugar_history)}</td>
+                    <td>
+                      <div className="entry-actions">
+                        <button className="text-button btn-detail" onClick={() => child && void openChildDetail(child)} type="button">Detail</button>
+                        <button className="text-button btn-edit" onClick={() => openEditVisit(visit)} type="button">Edit</button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )}
+
+    {tab === 'monitoring' && (
+      <div className="data-table-container">
+        <table className="data-table">
+          <thead><tr><th style={{ width: '50px' }}>No</th><th>Nama Posyandu</th><th>Wilayah</th><th>Nama Kader</th><th>Anak Unik</th><th>Kunjungan</th><th>Terakhir Diukur</th><th>Draft</th></tr></thead>
+          <tbody>
+            {recapByPosyandu.length === 0 && (
+              <tr><td colSpan={8} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Belum ada posyandu dalam cakupan Anda.</td></tr>
+            )}
+            {recapByPosyandu.map((row, index) => (
+              <tr key={row.posyandu.id}>
+                <td style={{ textAlign: 'center', fontWeight: 600 }}>{index + 1}</td>
+                <td style={{ fontWeight: 500 }}>{row.posyandu.name}</td>
+                <td>{row.posyandu.wilayah}</td>
+                <td>{row.kader}</td>
+                <td style={{ textAlign: 'center' }}>{row.anakUnik}</td>
+                <td style={{ textAlign: 'center' }}>{row.kunjungan}</td>
+                <td>{row.terakhir}</td>
+                <td style={{ textAlign: 'center' }}>{row.draft > 0 ? <span style={{ color: '#b45309', fontWeight: 700 }}>{row.draft}</span> : '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+
+    {tab === 'laporan' && (
+      <>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
+          <button className="secondary" onClick={exportLaporanExcel} type="button" disabled={recapByPosyandu.length === 0}>Export Excel</button>
+          <button className="secondary" onClick={() => window.print()} type="button">Cetak / Simpan PDF</button>
+        </div>
+        <div className="data-table-container">
+          <table className="data-table">
+            <thead><tr><th style={{ width: '50px' }}>No</th><th>Posyandu</th><th>Wilayah</th><th>Nama Kader</th><th>Anak Unik</th><th>Kunjungan</th><th>Baru</th><th>Lama</th><th>Diukur</th><th>Skrining</th><th>Draft</th><th>Terakhir</th></tr></thead>
+            <tbody>
+              {recapByPosyandu.length === 0 && (
+                <tr><td colSpan={12} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Belum ada posyandu dalam cakupan Anda.</td></tr>
+              )}
+              {recapByPosyandu.map((row, index) => (
+                <tr key={`lap-${row.posyandu.id}`}>
+                  <td style={{ textAlign: 'center', fontWeight: 600 }}>{index + 1}</td>
+                  <td style={{ fontWeight: 500 }}>{row.posyandu.name}</td>
+                  <td>{row.posyandu.wilayah}</td>
+                  <td>{row.kader}</td>
+                  <td style={{ textAlign: 'center' }}>{row.anakUnik}</td>
+                  <td style={{ textAlign: 'center' }}>{row.kunjungan}</td>
+                  <td style={{ textAlign: 'center' }}>{row.baru}</td>
+                  <td style={{ textAlign: 'center' }}>{row.lama}</td>
+                  <td style={{ textAlign: 'center' }}>{row.diukur}</td>
+                  <td style={{ textAlign: 'center' }}>{row.skrining}</td>
+                  <td style={{ textAlign: 'center' }}>{row.draft}</td>
+                  <td>{row.terakhir}</td>
+                </tr>
+              ))}
+              {recapByPosyandu.length > 0 && (
+                <tr style={{ fontWeight: 700 }}>
+                  <td /><td>TOTAL</td><td /><td />
+                  <td style={{ textAlign: 'center' }}>{new Set(finalVisits.map((v) => v.child_id)).size}</td>
+                  <td style={{ textAlign: 'center' }}>{finalVisits.length}</td>
+                  <td style={{ textAlign: 'center' }}>{finalVisits.filter((v) => v.patient_target === 'Baru').length}</td>
+                  <td style={{ textAlign: 'center' }}>{finalVisits.filter((v) => v.patient_target === 'Lama').length}</td>
+                  <td style={{ textAlign: 'center' }}>{new Set(finalVisits.filter(measured).map((v) => v.child_id)).size}</td>
+                  <td style={{ textAlign: 'center' }}>{new Set(finalVisits.filter(screeningFilled).map((v) => v.child_id)).size}</td>
+                  <td style={{ textAlign: 'center' }}>{visits.filter((v) => v.status === 'draft').length}</td>
+                  <td />
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <p style={{ fontSize: '12.5px', color: 'var(--muted)', marginTop: '10px' }}>
+          Rekap berdasarkan kunjungan final. Cetak / Simpan PDF memakai dialog cetak browser (pilih "Save as PDF").
+        </p>
+      </>
+    )}
+
+    {detailChild && (() => {
+      const child = detailChild
+      const parent = child.parent_id ? parentsById.get(child.parent_id) : undefined
+      const childVisits = visits.filter((v) => v.child_id === child.id).sort((a, b) => String(b.exam_date ?? '').localeCompare(String(a.exam_date ?? '')))
+      const Section = ({ title, children: kids }: any) => (
+        <div style={{ border: '1px solid var(--line)', borderRadius: '10px', padding: '14px', marginBottom: '12px', background: '#fff' }}>
+          <strong style={{ display: 'block', marginBottom: '10px' }}>{title}</strong>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px 14px' }}>{kids}</div>
+        </div>
+      )
+      const Field = ({ label, value }: any) => (
+        <div><span style={{ color: 'var(--muted)', fontSize: '12px' }}>{label}</span><div style={{ fontWeight: 600, fontSize: '13px' }}>{value}</div></div>
+      )
+      return (
+        <div className="modal-overlay" onClick={() => setDetailChild(null)} role="presentation">
+          <div className="modal-content" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true"
+            style={{ maxWidth: '900px', width: '96%', margin: '40px auto', background: 'var(--paper)', borderRadius: '14px', padding: '22px 24px', maxHeight: '86vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'flex-start', marginBottom: '14px' }}>
+              <div>
+                <p className="eyebrow" style={{ margin: 0 }}>DETAIL DATA (VIEW ONLY)</p>
+                <h3 style={{ margin: '4px 0 4px' }}>{child.full_name || '-'} — {ageTextFrom(child.birth_date ?? '', todayIso())}</h3>
+                <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>NIK: <strong>{child.nik || '-'}</strong> · {childVisits.length} kunjungan</p>
+              </div>
+              <button className="secondary" onClick={() => setDetailChild(null)} type="button">Tutup</button>
+            </div>
+
+            <Section title="Identitas Anak">
+              <Field label="Nama Anak" value={dash(child.full_name)} />
+              <Field label="NIK Anak" value={dash(child.nik)} />
+              <Field label="Tanggal Lahir" value={dash(child.birth_date)} />
+              <Field label="Umur (hari ini)" value={ageTextFrom(child.birth_date ?? '', todayIso())} />
+              <Field label="Jenis Kelamin" value={dash(child.gender)} />
+              <Field label="Anak-ke" value={dash(child.child_order)} />
+              <Field label="Usia Hamil (minggu)" value={dash(child.pregnancy_age)} />
+              <Field label="Berat Lahir (kg)" value={dash(child.birth_weight_kg)} />
+              <Field label="Panjang Lahir (cm)" value={dash(child.birth_length_cm)} />
+              <Field label="Lingkar Kepala Lahir (cm)" value={dash(child.birth_head_circ_cm)} />
+              <Field label="KIA" value={dash(child.kia)} />
+              <Field label="KIA Bayi Kecil" value={dash(child.kia_small_baby)} />
+              <Field label="IMD" value={dash(child.imd)} />
+            </Section>
+
+            <Section title="Orang Tua / Wali">
+              <Field label="Nama Orang Tua" value={dash(parent?.full_name)} />
+              <Field label="NIK Orang Tua" value={dash(parent?.nik)} />
+              <Field label="No. KK" value={dash(parent?.kk_number)} />
+              <Field label="HP Orang Tua" value={dash(parent?.phone)} />
+              <Field label="Alamat" value={dash(parent?.address)} />
+            </Section>
+
+            <Section title={`Riwayat Kunjungan (${childVisits.length})`}>
+              {childVisits.length === 0 && <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>Belum ada kunjungan.</p>}
+              {childVisits.map((visit) => (
+                <div key={visit.id} style={{ borderBottom: '1px dashed #edf2f7', padding: '8px 0', fontSize: '13px' }}>
+                  <strong>{visit.exam_date}</strong> · {posyanduName(visit.posyandu_id)} · {visit.status === 'draft' ? <span style={{ color: '#b45309', fontWeight: 700 }}>DRAFT</span> : 'FINAL'}
+                  <div style={{ color: 'var(--muted)', fontSize: '12.5px', marginTop: '2px' }}>
+                    Umur: {ageTextFrom(child.birth_date ?? '', visit.exam_date ?? '')} · TB/PB: {dash(visit.body_length_cm)} cm · BB: {dash(visit.weight_kg)} kg · Vit A: {dash(visit.vitamin_a)} · Karies: {dash(visit.caries_count)}
+                  </div>
+                  <button className="text-button btn-edit" onClick={() => { setDetailChild(null); openEditVisit(visit) }} type="button">Edit kunjungan ini</button>
+                </div>
+              ))}
+            </Section>
+
+            <Section title="Audit Log">
+              {detailAudits.length === 0 && <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>Belum ada catatan audit.</p>}
+              {detailAudits.map((row) => (
+                <div key={row.id} style={{ fontSize: '12.5px', padding: '3px 0' }}>
+                  {dash(row.action)} · {dash(row.entity_type)} · {row.created_at ? new Date(row.created_at).toLocaleString('id-ID') : '-'}
+                </div>
+              ))}
+            </Section>
+          </div>
+        </div>
+      )
+    })()}
   </section>
 }
 

@@ -15,6 +15,7 @@ type ModuleAccess = {
   group_tpp: boolean
   posyandu: boolean
   posyandu_master: boolean
+  ckg_posyandu: boolean
 }
 
 function normalizeRole(role: unknown): AppRole {
@@ -34,13 +35,14 @@ function normalizeModuleAccess(role: AppRole, value: unknown): ModuleAccess {
     group_tpp: source.group_tpp === true,
     posyandu: source.posyandu === true,
     posyandu_master: source.posyandu_master === true,
+    ckg_posyandu: source.ckg_posyandu === true,
   }
 
   if (role === 'super_admin') {
     return Object.fromEntries(Object.entries(access).map(([key]) => [key, true])) as ModuleAccess
   }
   if (role === 'admin') return { ...access, pengguna: false }
-  return { entry: true, wilayah: false, pengguna: false, lokasi: false, uji_air: false, uji_udara: false, pangan: false, group_tpp: false, posyandu: true, posyandu_master: false }
+  return { entry: true, wilayah: false, pengguna: false, lokasi: false, uji_air: false, uji_udara: false, pangan: false, group_tpp: false, posyandu: true, posyandu_master: false, ckg_posyandu: true }
 }
 
 // Kader boleh memegang lebih dari satu RT (1 kelurahan & 1 RW sama).

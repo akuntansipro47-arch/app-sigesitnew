@@ -3610,19 +3610,19 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
     }
   }
 
-  // Export menarik SELURUH data (bukan hanya hasil filter daftar), lengkap
-  // dengan detail per KK dan semua jawaban kuesioner — bukan sekadar ringkasan tabel.
-  // Sheet 1: ringkasan per entry (format lama). Sheet 2: satu baris per KK
-  // beserta jawaban Ya/Tidak untuk setiap pertanyaan kuesioner.
+  // Export mengikuti filter daftar yang aktif (termasuk filter tanggal),
+  // lengkap dengan detail per KK dan semua jawaban kuesioner — bukan sekadar
+  // ringkasan tabel. Sheet 1: satu baris per KK beserta jawaban Ya/Tidak untuk
+  // setiap pertanyaan kuesioner. Sheet 2: ringkasan per entry (format lama).
   const [exporting, setExporting] = useState(false)
   async function exportExcel() {
     if (!supabase) { window.alert('Koneksi belum tersedia.'); return }
-    if (entries.length === 0) { window.alert('Tidak ada data entry untuk diexport.'); return }
+    if (filteredEntries.length === 0) { window.alert('Tidak ada data entry untuk diexport.'); return }
     setExporting(true)
     try {
       const header = ['No', 'Nomor Entry', 'Tanggal', 'Nama Penginput', 'Kelurahan', 'RW', 'RT', 'KK Pertama', 'Kepala Keluarga', 'NIK', 'Total KK', 'Total Jiwa', 'Jiwa Menetap', 'Total Jamban']
       const rows: (string | number)[][] = []
-      entries.forEach((entry, idx) => {
+      filteredEntries.forEach((entry, idx) => {
         const kelName = entry.kelurahanId ? kelurahan.find(k => k.id === entry.kelurahanId)?.name : undefined
         const rwName = entry.rwId ? rw.find(r => r.id === entry.rwId)?.name : undefined
         const rtName = entry.rtId ? rt.find(r => r.id === entry.rtId)?.name : undefined
@@ -3650,7 +3650,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
       // Ambil semua jawaban kuesioner secara berhalaman dengan konkurensi
       // terbatas (8 halaman sekaligus). Mengambil sekaligus per batch besar
       // terbukti membuat PostgREST kewalahan (HTTP 500/504 pada +-624rb baris).
-      const cardIdSet = new Set(entries.flatMap((entry) => entry.familyCards.map((fc) => fc.id).filter(Boolean)))
+      const cardIdSet = new Set(filteredEntries.flatMap((entry) => entry.familyCards.map((fc) => fc.id).filter(Boolean)))
       const answerByCard = new Map<string, Map<string, boolean>>()
       const ingestResponses = (pageRows: any[]) => {
         pageRows.forEach((row: any) => {
@@ -3670,9 +3670,14 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
         const chunkSize = 1000
         for (let i = 0; i < allCardIds.length; i += chunkSize) {
           const chunk = allCardIds.slice(i, i + chunkSize)
-          const { data, error } = await client.rpc('export_questionnaire_responses', { p_card_ids: chunk })
-          if (error) throw error
-          ingestResponses((data ?? []) as any[])
+          // PostgREST membatasi respons RPC maks. 1.000 baris — paginasi per chunk
+          // sampai halaman terakhir tidak penuh.
+          for (let from = 0; ; from += 1000) {
+            const { data, error } = await client.rpc('export_questionnaire_responses', { p_card_ids: chunk }).range(from, from + 999)
+            if (error) throw error
+            ingestResponses((data ?? []) as any[])
+            if (!data || data.length < 1000) break
+          }
           setImportProgress(`Mengambil jawaban kuesioner ${Math.min(i + chunkSize, allCardIds.length)} dari ${allCardIds.length} KK…`)
         }
       }
@@ -3685,7 +3690,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
       ]
       const detailRows: (string | number)[][] = []
       let detailNo = 0
-      entries.forEach((entry) => {
+      filteredEntries.forEach((entry) => {
         const kelName = entry.kelurahanId ? kelurahan.find(k => k.id === entry.kelurahanId)?.name : undefined
         const rwName = entry.rwId ? rw.find(r => r.id === entry.rwId)?.name : undefined
         const rtName = entry.rtId ? rt.find(r => r.id === entry.rtId)?.name : undefined
@@ -3722,12 +3727,12 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
 
       const today = new Date().toISOString().slice(0, 10)
       const wb = XLSX.utils.book_new()
-      const summaryWs = XLSX.utils.aoa_to_sheet([header, ...rows])
-      summaryWs['!cols'] = header.map(() => ({ wch: 20 }))
-      XLSX.utils.book_append_sheet(wb, summaryWs, 'Data Entry')
       const detailWs = XLSX.utils.aoa_to_sheet([detailHeader, ...detailRows])
       detailWs['!cols'] = detailHeader.map((_h, i) => ({ wch: i < 15 ? 20 : 13 }))
       XLSX.utils.book_append_sheet(wb, detailWs, 'Detail KK & Jawaban')
+      const summaryWs = XLSX.utils.aoa_to_sheet([header, ...rows])
+      summaryWs['!cols'] = header.map(() => ({ wch: 20 }))
+      XLSX.utils.book_append_sheet(wb, summaryWs, 'Data Entry')
       XLSX.writeFile(wb, `data_entry_${today}.xlsx`)
     } catch (err) {
       console.error('Export Entry Data gagal:', err)
@@ -4268,7 +4273,7 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
         <p>Kelola data entry kader/relawan dengan auto-filter wilayah.</p>
       </div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <button className="secondary" onClick={() => void exportExcel()} type="button" disabled={entries.length === 0 || exporting}>{exporting ? (importProgress || 'Mengekspor…') : 'Export Excel'}</button>
+        <button className="secondary" onClick={() => void exportExcel()} type="button" disabled={filteredEntries.length === 0 || exporting}>{exporting ? (importProgress || 'Mengekspor…') : 'Export Excel'}</button>
         <button className="secondary" onClick={downloadEntryImportTemplate} type="button">Download Template</button>
         <button className="secondary" onClick={() => importInputRef.current?.click()} type="button" disabled={importing}>Import Excel</button>
         <button className="primary" onClick={() => openForm()} type="button">+ Tambah Entry</button>
@@ -5316,12 +5321,12 @@ function LokasiPage({ kelurahan, rw, rt, locations, reloadLocations }: { kelurah
   })
 
   function exportExcel() {
-    if (locations.length === 0) {
+    if (filteredLocations.length === 0) {
       window.alert('Tidak ada data lokasi untuk diexport.')
       return
     }
     const header = ['No', 'Nama Lokasi', 'Kode', 'Alamat', 'Wilayah', 'Koordinat']
-    const rows = locations.map((location, index) => {
+    const rows = filteredLocations.map((location, index) => {
       const wilayah =
         `${kelurahan.find((k) => k.id === location.kelurahanId)?.name || '-'}` +
         `${location.rwId ? ` · RW ${rw.find((r) => r.id === location.rwId)?.name || '-'}` : ''}` +
@@ -5660,7 +5665,7 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
   }
 
   function exportExcel() {
-    if (tests.length === 0) {
+    if (filteredTests.length === 0) {
       window.alert('Tidak ada data uji air untuk diexport.')
       return
     }
@@ -5686,7 +5691,7 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
       'Coliform',
       'Catatan',
     ]
-    const rows = tests.map((test) => {
+    const rows = filteredTests.map((test) => {
       const info = getLocationInfo(test.locationId)
       const lokasiCell = info.kelurahanName ? `${info.name}\n${info.kelurahanName}` : info.name
       return [
@@ -5959,7 +5964,7 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
     <div className="page-heading">
       <div><p className="eyebrow">PEMERIKSAAN</p><h1>Hasil Uji Pemeriksaan Air</h1><p>Kelola hasil uji kualitas air dari berbagai lokasi.</p></div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <button className="secondary" onClick={exportExcel} type="button" disabled={tests.length === 0}>Export Excel</button>
+        <button className="secondary" onClick={exportExcel} type="button" disabled={filteredTests.length === 0}>Export Excel</button>
         <button className="primary" onClick={() => openForm()} type="button">+ Tambah Uji Air</button>
       </div>
     </div>
@@ -6250,7 +6255,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
   }
 
   function exportExcel() {
-    if (tests.length === 0) {
+    if (filteredTests.length === 0) {
       window.alert('Tidak ada data uji udara untuk diexport.')
       return
     }
@@ -6267,7 +6272,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
       'Pencahayaan 1/2/3',
       'Catatan',
     ]
-    const rows = tests.map((test, index) => {
+    const rows = filteredTests.map((test, index) => {
       const info = getLocationInfo(test.locationId)
       const lokasiCell = info.kelurahanName ? `${info.name}\n${info.kelurahanName}` : info.name
       return [
@@ -6509,7 +6514,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
     <div className="page-heading">
       <div><p className="eyebrow">PEMERIKSAAN</p><h1>Hasil Uji Kualitas Udara</h1><p>Kelola hasil uji kualitas udara dari berbagai lokasi.</p></div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <button className="secondary" onClick={exportExcel} type="button" disabled={tests.length === 0}>Export Excel</button>
+        <button className="secondary" onClick={exportExcel} type="button" disabled={filteredTests.length === 0}>Export Excel</button>
         <button className="primary" onClick={() => openForm()} type="button">+ Tambah Uji Udara</button>
       </div>
     </div>
@@ -7587,10 +7592,10 @@ function PanganPage({ profile, kelurahan, rw, rt, foodInspections, setFoodInspec
   }
 
   function exportExcel() {
-    if (inspections.length === 0) { window.alert('Tidak ada data hasil pemeriksaan untuk diexport.'); return }
+    if (filtered.length === 0) { window.alert('Tidak ada data hasil pemeriksaan untuk diexport.'); return }
     const header = ['No', 'Tanggal', 'Hari', 'Jenis TPP', 'Kelurahan', 'RW', 'RT', 'Alamat', 'Penanggung Jawab', 'Phone', 'Hasil IKL', 'Nama Sampel', 'Boraks', 'Formalin', 'Rodamin B', 'Metanil Yellow', 'E-coli', 'Keterangan', 'Status']
     const rows: (string | number | null)[][] = []
-    inspections.forEach((item, idx) => {
+    filtered.forEach((item, idx) => {
       const tppName = item.jenisTppId ? groupTppList.find((g) => g.id === item.jenisTppId)?.name : undefined
       const kelName = item.kelurahanId ? kelurahan.find((k) => k.id === item.kelurahanId)?.name : undefined
       const rwName = item.rwId ? rw.find((r) => r.id === item.rwId)?.name : undefined
@@ -7631,7 +7636,7 @@ function PanganPage({ profile, kelurahan, rw, rt, foodInspections, setFoodInspec
     <div className="page-heading">
       <div><p className="eyebrow">PEMERIKSAAN</p><h1>Hasil Pemeriksaan Pangan/Makanan</h1><p>Kelola hasil pemeriksaan pangan/makanan (Boraks, Formalin, Rodamin B, Metanil Yellow, E-coli).</p></div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <button className="secondary" onClick={exportExcel} type="button" disabled={inspections.length === 0}>Export Excel</button>
+        <button className="secondary" onClick={exportExcel} type="button" disabled={filtered.length === 0}>Export Excel</button>
         <button className="primary" onClick={() => openForm()} type="button">+ Tambah Hasil</button>
       </div>
     </div>
@@ -9144,7 +9149,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   }
 
   function exportExcel() {
-    if (exams.length === 0) { window.alert('Tidak ada data pemeriksaan untuk diexport.'); return }
+    if (filteredExams.length === 0) { window.alert('Tidak ada data pemeriksaan untuk diexport.'); return }
     const header = [
       'No', 'Tanggal', 'Sasaran Pasien', 'Wilayah', 'Posyandu', 'Kelurahan', 'RW', 'RT', 'Nama', 'NIK', 'Tanggal Lahir', 'Umur', 'Jenis Kelamin', 'Pendidikan', 'Pekerjaan', 'Golongan Darah', 'No. Telp/HP', 'Alamat',
       'BB (kg)', 'TB (cm)', 'LP (cm)', 'LiLA (cm)', 'Sistolik', 'Diastolik', 'Gula Darah', 'Kolesterol', 'Asam Urat',
@@ -9164,7 +9169,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       'Jml Karies', 'Ket. Karies', 'Gigi Hilang', 'Jml Gigi Hilang', 'Ket. Gigi Hilang',
       'Gigi Goyang', 'Jml Gigi Goyang', 'Ket. Gigi Goyang',
     ]
-    const rows = exams.map((item, index) => {
+    const rows = filteredExams.map((item, index) => {
       const participant = participantsById.get(item.participant_id)
       const activity = Array.isArray(item.physical_activities) ? item.physical_activities[0] : null
       const activityLabels = posyanduActivityCodes(activity)
@@ -10348,7 +10353,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         <p>Identitas peserta, pemeriksaan kesehatan, dan master nama posyandu (Padasuka &amp; Setiamanah).</p>
       </div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <button className="secondary" onClick={exportExcel} type="button" disabled={exams.length === 0}>Export Excel</button>
+        <button className="secondary" onClick={exportExcel} type="button" disabled={filteredExams.length === 0}>Export Excel</button>
         {tab !== 'master' && (
           <>
             <button className="secondary" onClick={downloadPosyanduImportTemplate} type="button">Download Template</button>
@@ -11829,7 +11834,8 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
       'Jumlah Gigi Karies', 'Batuk (TB)', 'BB Turun 2 Bulan', 'Demam > 2 Minggu', 'Lesu/Kurang Aktif',
       'Pembesaran KGB', 'Radiologi Toraks',
     ]
-    const rows = finalVisits.map((visit, index) => {
+    // Mengikuti filter dashboard (periode & wilayah terpilih), sama seperti tampilan.
+    const rows = dashFinal.map((visit, index) => {
       const child = childrenById.get(visit.child_id)
       const parent = child?.parent_id ? parentsById.get(child.parent_id) : undefined
       const umur = visit.age_years !== null && visit.age_years !== undefined && visit.age_years !== ''
@@ -12464,7 +12470,7 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
       <>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '12px' }}>
           <button className="secondary" onClick={exportLaporanExcel} type="button" disabled={recapByPosyandu.length === 0}>Export Excel</button>
-          <button className="secondary" onClick={exportLaporanDetailExcel} type="button" disabled={finalVisits.length === 0}>Export Detail Excel</button>
+          <button className="secondary" onClick={exportLaporanDetailExcel} type="button" disabled={dashFinal.length === 0}>Export Detail Excel</button>
           <button className="secondary" onClick={() => window.print()} type="button">Cetak / Simpan PDF</button>
         </div>
         <div className="data-table-container">
@@ -13332,12 +13338,12 @@ function LaporanPage({ profile }: { profile?: UserProfile | null }) {
   const abjOverall = totalDiperiksa > 0 ? (totalNegatif / totalDiperiksa) * 100 : 0
 
   function exportExcel() {
-    if (reports.length === 0) {
+    if (filtered.length === 0) {
       window.alert('Tidak ada data laporan untuk diexport.')
       return
     }
     const header = ['Tanggal', 'Kelurahan', 'RW', 'Rumah Diperiksa', 'Positif Jentik', 'Negatif Jentik', 'ABJ (%)', 'Pelapor', 'Lokasi Ditemukan Jentik', 'No WhatsApp']
-    const rows = reports.map((r) => [r.tanggal, r.kelurahan, r.rw, r.diperiksa, r.positif, r.negatif, Number(r.abj.toFixed(1)), r.pelapor, r.lokasiJentik, r.wa])
+    const rows = filtered.map((r) => [r.tanggal, r.kelurahan, r.rw, r.diperiksa, r.positif, r.negatif, Number(r.abj.toFixed(1)), r.pelapor, r.lokasiJentik, r.wa])
     const today = new Date().toISOString().slice(0, 10)
     exportToExcel({ fileName: `laporan_abj_${today}.xlsx`, sheetName: 'Laporan ABJ', header, rows })
   }
@@ -13608,12 +13614,12 @@ function LaporanDbdPage({ profile }: { profile?: UserProfile | null }) {
   const cfr = totalKasus > 0 ? (totalMeninggal / totalKasus) * 100 : 0
 
   function exportExcel() {
-    if (reports.length === 0) {
+    if (filtered.length === 0) {
       window.alert('Tidak ada data laporan untuk diexport.')
       return
     }
     const header = ['Tanggal Mulai Sakit', 'Nama Pasien', 'NIK', 'Jenis Kelamin', 'Umur', 'Kelurahan', 'RW', 'RT', 'Dirawat Di', 'Mulai Dirawat', 'Selesai Dirawat', 'Kondisi Pulang', 'Trombosit Terendah', 'Gejala', 'No WhatsApp']
-    const rows = reports.map((r) => [r.tanggalSakit, r.nama, r.nik, r.kelamin, r.umur, r.kelurahan, r.rw, r.rt, r.rs, r.tanggalRawat, r.tanggalSelesai, r.kondisi, r.trombosit, r.gejala, r.wa])
+    const rows = filtered.map((r) => [r.tanggalSakit, r.nama, r.nik, r.kelamin, r.umur, r.kelurahan, r.rw, r.rt, r.rs, r.tanggalRawat, r.tanggalSelesai, r.kondisi, r.trombosit, r.gejala, r.wa])
     const today = new Date().toISOString().slice(0, 10)
     exportToExcel({ fileName: `laporan_dbd_${today}.xlsx`, sheetName: 'Laporan DBD', header, rows })
   }

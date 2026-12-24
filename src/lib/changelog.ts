@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-25-export-sesuai-filter-tanggal',
+    date: '2026-12-25',
+    title: 'Export Excel mengikuti filter tanggal (dan memuat detail lengkap)',
+    items: [
+      'Koreksi atas perubahan sebelumnya: export di semua modul kini kembali MENARIK DATA BERDASARKAN FILTER TANGGAL yang aktif di daftar (termasuk filter wilayah/pencarian) — sama seperti yang terlihat di tabel.',
+      'Entry Data: sheet pertama kini "Detail KK & Jawaban" (seluruh jawaban kuesioner per KK, sesuai filter), sheet kedua ringkasan per entry.',
+      'Untuk mengekspor semua data sekaligus, kosongkan/longgarkan rentang tanggal pada filter daftar sebelum menekan Export Excel.',
+    ],
+  },
+  {
     id: '2026-12-25-dashboard-ckg-posbindu',
     date: '2026-12-25',
     title: 'Dashboard baru di CKG dan POSBINDU',

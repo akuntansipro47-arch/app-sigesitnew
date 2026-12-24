@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-24-export-semua-data',
+    date: '2026-12-24',
+    title: 'Export Excel kini menarik SEMUA data',
+    items: [
+      'Diperbaiki: Export Excel di Entry Data tidak lagi mengikuti filter daftar (yang defaultnya bulan berjalan) — semua data entry kini ikut terekspor.',
+      'Perbaikan yang sama diterapkan di Lokasi, Uji Air, Uji Udara, Hasil Pangan/Makanan, CKG dan POSBINDU, serta Laporan Jentik (ABJ) dan Laporan DBD: export selalu menarik seluruh data dalam cakupan akses pengguna.',
+      'Filter daftar tetap berfungsi seperti biasa untuk tampilan tabel; hanya export yang kini selalu lengkap.',
+    ],
+  },
+  {
     id: '2026-12-24-ckg-identitas-layout-rapi',
     date: '2026-12-24',
     title: 'Tata letak Identitas Anak lebih rapi',

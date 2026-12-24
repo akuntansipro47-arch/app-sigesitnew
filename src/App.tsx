@@ -3518,11 +3518,13 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
     }
   }
 
+  // Export selalu menarik SEMUA data entry yang dimuat (tidak mengikuti
+  // filter/pencarian daftar) agar hasil export lengkap.
   function exportExcel() {
-    if (filteredEntries.length === 0) { window.alert('Tidak ada data entry untuk diexport.'); return }
+    if (entries.length === 0) { window.alert('Tidak ada data entry untuk diexport.'); return }
     const header = ['No', 'Nomor Entry', 'Tanggal', 'Nama Penginput', 'Kelurahan', 'RW', 'RT', 'KK Pertama', 'Kepala Keluarga', 'NIK', 'Total KK', 'Total Jiwa', 'Jiwa Menetap', 'Total Jamban']
     const rows: (string | number)[][] = []
-    filteredEntries.forEach((entry, idx) => {
+    entries.forEach((entry, idx) => {
       const kelName = entry.kelurahanId ? kelurahan.find(k => k.id === entry.kelurahanId)?.name : undefined
       const rwName = entry.rwId ? rw.find(r => r.id === entry.rwId)?.name : undefined
       const rtName = entry.rtId ? rt.find(r => r.id === entry.rtId)?.name : undefined
@@ -5128,12 +5130,12 @@ function LokasiPage({ kelurahan, rw, rt, locations, reloadLocations }: { kelurah
   })
 
   function exportExcel() {
-    if (filteredLocations.length === 0) {
+    if (locations.length === 0) {
       window.alert('Tidak ada data lokasi untuk diexport.')
       return
     }
     const header = ['No', 'Nama Lokasi', 'Kode', 'Alamat', 'Wilayah', 'Koordinat']
-    const rows = filteredLocations.map((location, index) => {
+    const rows = locations.map((location, index) => {
       const wilayah =
         `${kelurahan.find((k) => k.id === location.kelurahanId)?.name || '-'}` +
         `${location.rwId ? ` · RW ${rw.find((r) => r.id === location.rwId)?.name || '-'}` : ''}` +
@@ -5472,7 +5474,7 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
   }
 
   function exportExcel() {
-    if (filteredTests.length === 0) {
+    if (tests.length === 0) {
       window.alert('Tidak ada data uji air untuk diexport.')
       return
     }
@@ -5498,7 +5500,7 @@ function UjiAirPage({ profile, locations, kelurahan, waterTests, setWaterTests }
       'Coliform',
       'Catatan',
     ]
-    const rows = filteredTests.map((test) => {
+    const rows = tests.map((test) => {
       const info = getLocationInfo(test.locationId)
       const lokasiCell = info.kelurahanName ? `${info.name}\n${info.kelurahanName}` : info.name
       return [
@@ -6062,7 +6064,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
   }
 
   function exportExcel() {
-    if (filteredTests.length === 0) {
+    if (tests.length === 0) {
       window.alert('Tidak ada data uji udara untuk diexport.')
       return
     }
@@ -6079,7 +6081,7 @@ function UjiUdaraPage({ profile, locations, kelurahan, airTests, setAirTests }: 
       'Pencahayaan 1/2/3',
       'Catatan',
     ]
-    const rows = filteredTests.map((test, index) => {
+    const rows = tests.map((test, index) => {
       const info = getLocationInfo(test.locationId)
       const lokasiCell = info.kelurahanName ? `${info.name}\n${info.kelurahanName}` : info.name
       return [
@@ -7399,10 +7401,10 @@ function PanganPage({ profile, kelurahan, rw, rt, foodInspections, setFoodInspec
   }
 
   function exportExcel() {
-    if (filtered.length === 0) { window.alert('Tidak ada data hasil pemeriksaan untuk diexport.'); return }
+    if (inspections.length === 0) { window.alert('Tidak ada data hasil pemeriksaan untuk diexport.'); return }
     const header = ['No', 'Tanggal', 'Hari', 'Jenis TPP', 'Kelurahan', 'RW', 'RT', 'Alamat', 'Penanggung Jawab', 'Phone', 'Hasil IKL', 'Nama Sampel', 'Boraks', 'Formalin', 'Rodamin B', 'Metanil Yellow', 'E-coli', 'Keterangan', 'Status']
     const rows: (string | number | null)[][] = []
-    filtered.forEach((item, idx) => {
+    inspections.forEach((item, idx) => {
       const tppName = item.jenisTppId ? groupTppList.find((g) => g.id === item.jenisTppId)?.name : undefined
       const kelName = item.kelurahanId ? kelurahan.find((k) => k.id === item.kelurahanId)?.name : undefined
       const rwName = item.rwId ? rw.find((r) => r.id === item.rwId)?.name : undefined
@@ -8944,7 +8946,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   }
 
   function exportExcel() {
-    if (filteredExams.length === 0) { window.alert('Tidak ada data pemeriksaan untuk diexport.'); return }
+    if (exams.length === 0) { window.alert('Tidak ada data pemeriksaan untuk diexport.'); return }
     const header = [
       'No', 'Tanggal', 'Sasaran Pasien', 'Wilayah', 'Posyandu', 'Kelurahan', 'RW', 'RT', 'Nama', 'NIK', 'Tanggal Lahir', 'Umur', 'Jenis Kelamin', 'Pendidikan', 'Pekerjaan', 'Golongan Darah', 'No. Telp/HP', 'Alamat',
       'BB (kg)', 'TB (cm)', 'LP (cm)', 'LiLA (cm)', 'Sistolik', 'Diastolik', 'Gula Darah', 'Kolesterol', 'Asam Urat',
@@ -8955,7 +8957,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       'Gangguan Pendengaran Kiri', 'Gangguan Pendengaran Kanan', 'Edukasi',
       'Tingkat Kemandirian', 'Hasil Skrining Sekilas',
     ]
-    const rows = filteredExams.map((item, index) => {
+    const rows = exams.map((item, index) => {
       const participant = participantsById.get(item.participant_id)
       return [
         index + 1,
@@ -10026,7 +10028,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         <p>Identitas peserta, pemeriksaan kesehatan, dan master nama posyandu (Padasuka &amp; Setiamanah).</p>
       </div>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <button className="secondary" onClick={exportExcel} type="button" disabled={filteredExams.length === 0}>Export Excel</button>
+        <button className="secondary" onClick={exportExcel} type="button" disabled={exams.length === 0}>Export Excel</button>
         {(tab === 'daftar' || !showMasterTab) && (
           <>
             <button className="secondary" onClick={downloadPosyanduImportTemplate} type="button">Download Template</button>
@@ -12809,12 +12811,12 @@ function LaporanPage({ profile }: { profile?: UserProfile | null }) {
   const abjOverall = totalDiperiksa > 0 ? (totalNegatif / totalDiperiksa) * 100 : 0
 
   function exportExcel() {
-    if (filtered.length === 0) {
+    if (reports.length === 0) {
       window.alert('Tidak ada data laporan untuk diexport.')
       return
     }
     const header = ['Tanggal', 'Kelurahan', 'RW', 'Rumah Diperiksa', 'Positif Jentik', 'Negatif Jentik', 'ABJ (%)', 'Pelapor', 'Lokasi Ditemukan Jentik', 'No WhatsApp']
-    const rows = filtered.map((r) => [r.tanggal, r.kelurahan, r.rw, r.diperiksa, r.positif, r.negatif, Number(r.abj.toFixed(1)), r.pelapor, r.lokasiJentik, r.wa])
+    const rows = reports.map((r) => [r.tanggal, r.kelurahan, r.rw, r.diperiksa, r.positif, r.negatif, Number(r.abj.toFixed(1)), r.pelapor, r.lokasiJentik, r.wa])
     const today = new Date().toISOString().slice(0, 10)
     exportToExcel({ fileName: `laporan_abj_${today}.xlsx`, sheetName: 'Laporan ABJ', header, rows })
   }
@@ -13085,12 +13087,12 @@ function LaporanDbdPage({ profile }: { profile?: UserProfile | null }) {
   const cfr = totalKasus > 0 ? (totalMeninggal / totalKasus) * 100 : 0
 
   function exportExcel() {
-    if (filtered.length === 0) {
+    if (reports.length === 0) {
       window.alert('Tidak ada data laporan untuk diexport.')
       return
     }
     const header = ['Tanggal Mulai Sakit', 'Nama Pasien', 'NIK', 'Jenis Kelamin', 'Umur', 'Kelurahan', 'RW', 'RT', 'Dirawat Di', 'Mulai Dirawat', 'Selesai Dirawat', 'Kondisi Pulang', 'Trombosit Terendah', 'Gejala', 'No WhatsApp']
-    const rows = filtered.map((r) => [r.tanggalSakit, r.nama, r.nik, r.kelamin, r.umur, r.kelurahan, r.rw, r.rt, r.rs, r.tanggalRawat, r.tanggalSelesai, r.kondisi, r.trombosit, r.gejala, r.wa])
+    const rows = reports.map((r) => [r.tanggalSakit, r.nama, r.nik, r.kelamin, r.umur, r.kelurahan, r.rw, r.rt, r.rs, r.tanggalRawat, r.tanggalSelesai, r.kondisi, r.trombosit, r.gejala, r.wa])
     const today = new Date().toISOString().slice(0, 10)
     exportToExcel({ fileName: `laporan_dbd_${today}.xlsx`, sheetName: 'Laporan DBD', header, rows })
   }

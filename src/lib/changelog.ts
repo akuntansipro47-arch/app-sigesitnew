@@ -24,6 +24,15 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-24-ckg-identitas-layout-rapi',
+    date: '2026-12-24',
+    title: 'Tata letak Identitas Anak lebih rapi',
+    items: [
+      'Seksi 1 form CKG & POSYANDU (anak) ditata ulang per baris penuh: identitas & lokasi, tanggal lahir & umur, KIA, data orang tua, dan alamat — tidak ada lagi kolom berhimpitan/terpotong di layar.',
+      'Di tablet menjadi 2 kolom dan di HP 1 kolom seperti form lainnya.',
+    ],
+  },
+  {
     id: '2026-12-24-modul-ckg-posyandu-anak',
     date: '2026-12-24',
     title: 'Modul baru CKG & POSYANDU (anak)',

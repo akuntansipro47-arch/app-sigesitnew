@@ -9606,8 +9606,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       </label>
     )
   }
-  const numberField = (key: string, label: string, unit?: string) => (
-    <label>{label}{unit ? ` (${unit})` : ''}
+  const numberField = (key: string, label: string, unit?: string, className?: string) => (
+    <label className={className}>{label}{unit ? ` (${unit})` : ''}
       <input inputMode="decimal" placeholder="Angka" value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)} />
     </label>
   )
@@ -11216,8 +11216,8 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
       </label>
     )
   }
-  const numberField = (key: string, label: string, unit?: string) => (
-    <label>{label}{unit ? ` (${unit})` : ''}
+  const numberField = (key: string, label: string, unit?: string, className?: string) => (
+    <label className={className}>{label}{unit ? ` (${unit})` : ''}
       <input inputMode="decimal" placeholder="Angka" value={formData[key] ?? ''} onChange={(e) => set(key, e.target.value)} />
     </label>
   )
@@ -11229,7 +11229,7 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
       </select>
     </label>
   )
-  const yesNoField = (key: string, label: string) => selectField(key, label, [...CKG_YES_NO])
+  const yesNoField = (key: string, label: string, className?: string) => selectField(key, label, [...CKG_YES_NO], '— pilih —', className)
   const adaTidakField = (key: string, label: string) => selectField(key, label, ['Tidak Ada', 'Ada'])
 
   const childPosyanduOptions = posyanduList.filter((item) =>
@@ -11490,7 +11490,7 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
                 Belum ada posyandu untuk wilayah {formData.wilayah}. Tambahkan lewat tab “Master Posyandu” di modul CKG dan POSBINDU.
               </small>
             )}
-            {numberField('child_order', 'Anak-ke')}
+            {numberField('child_order', 'Anak-ke', undefined, 'posyandu-span-2')}
             {textField('birth_date', 'Tanggal Lahir', { type: 'date', className: 'posyandu-span-2' })}
             <label className="posyandu-span-3">Umur
               <input value={formAgeText} readOnly placeholder="Otomatis dari tanggal lahir" style={{ background: 'var(--bg, #f8fafc)' }} />
@@ -11504,20 +11504,20 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
                 onBlur={(e) => void checkChildNik(e.target.value)} />
             </label>
             {textField('full_name', 'Nama Anak', { placeholder: 'Sesuai akta/KK', className: 'posyandu-span-3' })}
-            {numberField('pregnancy_age', 'Usia Hamil (minggu)')}
-            {numberField('birth_weight_kg', 'Berat Lahir', 'kg')}
-            {numberField('birth_length_cm', 'Panjang Lahir', 'cm')}
-            {numberField('birth_head_circ_cm', 'Lingkar Kepala Lahir', 'cm')}
-            {yesNoField('kia', 'Punya KIA')}
-            {yesNoField('kia_small_baby', 'KIA Bayi Kecil')}
-            {yesNoField('imd', 'IMD')}
-            {textField('parent_name', 'Nama Orang Tua', { placeholder: 'Nama ibu/ayah' })}
-            <label>NIK Orang Tua
+            {numberField('pregnancy_age', 'Usia Hamil (minggu)', undefined, 'posyandu-span-3')}
+            {numberField('birth_weight_kg', 'Berat Lahir', 'kg', 'posyandu-span-3')}
+            {numberField('birth_length_cm', 'Panjang Lahir', 'cm', 'posyandu-span-3')}
+            {numberField('birth_head_circ_cm', 'Lingkar Kepala Lahir', 'cm', 'posyandu-span-3')}
+            {yesNoField('kia', 'Punya KIA', 'posyandu-span-4')}
+            {yesNoField('kia_small_baby', 'KIA Bayi Kecil', 'posyandu-span-4')}
+            {yesNoField('imd', 'IMD', 'posyandu-span-4')}
+            {textField('parent_name', 'Nama Orang Tua', { placeholder: 'Nama ibu/ayah', className: 'posyandu-span-5' })}
+            <label className="posyandu-span-3">NIK Orang Tua
               <input inputMode="numeric" maxLength={16} placeholder="16 digit (boleh kosong)"
                 value={formData.parent_nik ?? ''}
                 onChange={(e) => set('parent_nik', e.target.value.replace(/\D/g, '').slice(0, 16))} />
             </label>
-            {textField('parent_phone', 'HP Orang Tua', { inputMode: 'tel', placeholder: '08xxxxxxxxxx' })}
+            {textField('parent_phone', 'HP Orang Tua', { inputMode: 'tel', placeholder: '08xxxxxxxxxx', className: 'posyandu-span-4' })}
             {textField('address', 'Alamat', { placeholder: 'Alamat rumah anak', className: 'posyandu-span-12' })}
           </div>
         </section>

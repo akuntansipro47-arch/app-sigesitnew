@@ -14,6 +14,7 @@ export const MODULES: ReadonlyArray<{ key: keyof ModuleAccess; label: string; ic
   { key: 'posyandu', label: 'CKG & POSBINDU', icon: '🩺' },
   { key: 'posyandu_master', label: 'Master Posyandu', icon: '🗂️' },
   { key: 'ckg_posyandu', label: 'CKG & POSYANDU (Anak)', icon: '🧒' },
+  { key: 'pemetaan', label: 'Pemetaan Data (KK & NIK)', icon: '🔗' },
 ]
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -82,6 +83,7 @@ const VIEW_TO_MODULE: Record<string, keyof ModuleAccess> = {
   group_tpp: 'group_tpp',
   posyandu: 'posyandu',
   ckg_posyandu: 'ckg_posyandu',
+  pemetaan: 'pemetaan',
 }
 
 export function canAccessView(
@@ -124,6 +126,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         posyandu: true,
         posyandu_master: true,
         ckg_posyandu: true,
+        pemetaan: true,
       }
     case 'admin':
       return {
@@ -138,6 +141,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         posyandu: false,
         posyandu_master: false,
         ckg_posyandu: false,
+        pemetaan: false,
       }
     case 'kader':
       return {
@@ -152,6 +156,7 @@ export function getDefaultModuleAccess(role: UserRole): ModuleAccess {
         posyandu: true,
         posyandu_master: false,
         ckg_posyandu: true,
+        pemetaan: false,
       }
   }
 }

@@ -24,6 +24,20 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-25-pemetaan-data-kk-nik',
+    date: '2026-12-25',
+    title: 'Modul baru: Pemetaan Data KK & NIK lintas modul',
+    items: [
+      'Modul "Pemetaan Data" (menu 🔗 Pemetaan Data, akses modul terpisah di Pengguna) menghubungkan data Entry Data, CKG & POSBINDU, dan CKG & POSYANDU berdasarkan No. Kartu Keluarga (KK) dan NIK — baca saja, tidak mengubah data modul asal.',
+      'Tab Ringkasan: statistik kelompok KK-NIK, KK/NIK unik, kelompok lintas modul, keterkaitan 3 modul, komposisi keterkaitan, dan cakupan data.',
+      'Tab Pemetaan KK: daftar kelompok keluarga dengan filter kelurahan, status keterkaitan, dan pencarian bebas; tombol Detail menampilkan seluruh data terkait (Entry Data termasuk jawaban kuesioner on-demand, CKG & POSBINDU peserta + pemeriksaan, CKG & POSYANDU orang tua + anak + kunjungan) beserta temuan.',
+      'Tab Pemetaan NIK: daftar unik NIK dengan peran di tiap modul (kepala keluarga Entry, peserta CKG & POSBINDU, orang tua/anak CKG & POSYANDU), filter modul/peran, dan detail per NIK.',
+      'Tab Temuan & Anomali: deteksi nama berbeda untuk NIK sama, NIK di beberapa KK, NIK/KK tidak 16 digit, NIK kepala/orang tua tidak cocok, KK tanpa NIK, orang tua tanpa KK, anak tanpa orang tua/kunjungan, NIK di beberapa peran/modul, dan wilayah berbeda antar modul.',
+      'Export Excel mengikuti filter tab aktif dengan 6 sheet: Pemetaan KK, Pemetaan NIK, Detail Entry Data, Detail CKG & POSBINDU, Detail CKG & POSYANDU, dan Temuan.',
+      'Akses modul diberikan terpisah melalui Pengguna (Super Admin otomatis); Kader tidak mendapat akses modul ini.',
+    ],
+  },
+  {
     id: '2026-12-25-ckg-posyandu-anak-sama-dengan-posbindu',
     date: '2026-12-25',
     title: 'Modul CKG & POSYANDU (anak) disamakan dengan CKG & POSBINDU',

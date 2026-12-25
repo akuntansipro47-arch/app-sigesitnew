@@ -9,7 +9,7 @@ import { loadSettings, saveSettings, DEFAULT_SETTINGS, themes, getThemeById, typ
 import { canAccessModule, getDefaultModuleAccess, MODULES, ROLE_LABELS } from './lib/auth'
 import { markAllChangelogSeen, readSeenChangelogId, unseenChangelogEntries, type ChangelogEntry } from './lib/changelog'
 
-type View = 'beranda' | 'entry' | 'wilayah' | 'pengguna' | 'profile' | 'lokasi' | 'pangan' | 'uji_air' | 'uji_udara' | 'group_tpp' | 'posyandu' | 'ckg_posyandu' | 'laporan' | 'laporan_dbd' | 'settings'
+type View = 'beranda' | 'entry' | 'wilayah' | 'pengguna' | 'profile' | 'lokasi' | 'pangan' | 'uji_air' | 'uji_udara' | 'group_tpp' | 'posyandu' | 'ckg_posyandu' | 'pemetaan' | 'laporan' | 'laporan_dbd' | 'settings'
 type RegionLevel = 'kelurahan' | 'rw' | 'rt'
 type Region = { id: string; name: string; code?: string; kelurahanId?: string; rwId?: string }
 // Ambil angka dari nama wilayah, toleran terhadap format "01", "1", "RW 01", "RT 2".
@@ -19,7 +19,7 @@ function extractRegionNumber(name?: string): number | null {
   return match ? Number.parseInt(match[0], 10) : null
 }
 type UserRole = 'super_admin' | 'admin' | 'kader'
-type ModuleAccess = { entry: boolean; wilayah: boolean; pengguna: boolean; lokasi: boolean; uji_air: boolean; uji_udara: boolean; pangan: boolean; group_tpp: boolean; posyandu: boolean; posyandu_master: boolean; ckg_posyandu: boolean }
+type ModuleAccess = { entry: boolean; wilayah: boolean; pengguna: boolean; lokasi: boolean; uji_air: boolean; uji_udara: boolean; pangan: boolean; group_tpp: boolean; posyandu: boolean; posyandu_master: boolean; ckg_posyandu: boolean; pemetaan: boolean }
 type UserProfile = {
   id: string
   fullName: string
@@ -1238,6 +1238,7 @@ function App() {
       uji_air: 'uji_air', uji_udara: 'uji_udara', pangan: 'pangan', group_tpp: 'group_tpp',
       posyandu: 'posyandu',
       ckg_posyandu: 'ckg_posyandu',
+      pemetaan: 'pemetaan',
     }
     const moduleKey = guarded[view]
     if (moduleKey && !canAccessModule(profile, moduleKey)) setView('beranda')
@@ -1263,6 +1264,7 @@ function App() {
     posyandu: demoMode || canAccessModule(profile, 'posyandu'),
     posyandu_master: demoMode || canAccessModule(profile, 'posyandu_master'),
     ckg_posyandu: demoMode || canAccessModule(profile, 'ckg_posyandu'),
+    pemetaan: demoMode || canAccessModule(profile, 'pemetaan'),
     laporan: true,
     laporan_dbd: true,
   }
@@ -1411,6 +1413,12 @@ function App() {
             {access.ckg_posyandu && <button className={view === 'ckg_posyandu' ? 'active' : ''} onClick={() => setView('ckg_posyandu')} type="button"><span>🧒</span> CKG &amp; POSYANDU</button>}
           </nav>
         </>}
+        {access.pemetaan && <>
+          <p className="side-label">PEMETAAN</p>
+          <nav>
+            <button className={view === 'pemetaan' ? 'active' : ''} onClick={() => setView('pemetaan')} type="button"><span>🔗</span> Pemetaan Data</button>
+          </nav>
+        </>}
         {showDataMaster && <>
           <p className="side-label">DATA MASTER</p>
           <nav>
@@ -1433,7 +1441,7 @@ function App() {
         </nav>
         {/* Modul Profil disembunyikan dari navigasi */}
       </aside>
-      <section className="content">{view === 'entry' && access.entry ? <EntryPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'wilayah' && access.wilayah ? <WilayahPage kelurahan={kelurahan} rw={rw} rt={rt} setKelurahan={setKelurahan} setRw={setRw} setRt={setRt} /> : view === 'pengguna' && access.pengguna ? <PenggunaPage kelurahan={kelurahan} rw={rw} rt={rt} currentUserId={session?.user.id} /> : view === 'profile' ? <ProfilePage /> : view === 'lokasi' && access.lokasi ? <LokasiPage kelurahan={kelurahan} rw={rw} rt={rt} locations={locations} reloadLocations={reloadLocations} /> : view === 'uji_air' && access.uji_air ? <UjiAirPage profile={profile} locations={locations} kelurahan={kelurahan} waterTests={waterTests} setWaterTests={setWaterTests} /> : view === 'uji_udara' && access.uji_udara ? <UjiUdaraPage profile={profile} locations={locations} kelurahan={kelurahan} airTests={airTests} setAirTests={setAirTests} /> : view === 'pangan' && access.pangan ? <PanganPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} foodInspections={foodInspections} setFoodInspections={setFoodInspections} /> : view === 'posyandu' && access.posyandu ? <PosyanduPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'ckg_posyandu' && access.ckg_posyandu ? <CkgPosyanduAnakPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'group_tpp' && access.group_tpp ? <GroupTppPage /> : view === 'laporan' && access.laporan ? <LaporanPage profile={profile} /> : view === 'laporan_dbd' && access.laporan_dbd ? <LaporanDbdPage profile={profile} /> : view === 'settings' ? <SettingsPage profile={profile} /> : <Dashboard view={view} setView={setView} access={access} profile={profile} pkmInfo={pkmInfo} kelurahan={kelurahan} locations={locations} />}</section>
+      <section className="content">{view === 'entry' && access.entry ? <EntryPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'wilayah' && access.wilayah ? <WilayahPage kelurahan={kelurahan} rw={rw} rt={rt} setKelurahan={setKelurahan} setRw={setRw} setRt={setRt} /> : view === 'pengguna' && access.pengguna ? <PenggunaPage kelurahan={kelurahan} rw={rw} rt={rt} currentUserId={session?.user.id} /> : view === 'profile' ? <ProfilePage /> : view === 'lokasi' && access.lokasi ? <LokasiPage kelurahan={kelurahan} rw={rw} rt={rt} locations={locations} reloadLocations={reloadLocations} /> : view === 'uji_air' && access.uji_air ? <UjiAirPage profile={profile} locations={locations} kelurahan={kelurahan} waterTests={waterTests} setWaterTests={setWaterTests} /> : view === 'uji_udara' && access.uji_udara ? <UjiUdaraPage profile={profile} locations={locations} kelurahan={kelurahan} airTests={airTests} setAirTests={setAirTests} /> : view === 'pangan' && access.pangan ? <PanganPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} foodInspections={foodInspections} setFoodInspections={setFoodInspections} /> : view === 'posyandu' && access.posyandu ? <PosyanduPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'ckg_posyandu' && access.ckg_posyandu ? <CkgPosyanduAnakPage profile={profile} kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'pemetaan' && access.pemetaan ? <PemetaanPage kelurahan={kelurahan} rw={rw} rt={rt} /> : view === 'group_tpp' && access.group_tpp ? <GroupTppPage /> : view === 'laporan' && access.laporan ? <LaporanPage profile={profile} /> : view === 'laporan_dbd' && access.laporan_dbd ? <LaporanDbdPage profile={profile} /> : view === 'settings' ? <SettingsPage profile={profile} /> : <Dashboard view={view} setView={setView} access={access} profile={profile} pkmInfo={pkmInfo} kelurahan={kelurahan} locations={locations} />}</section>
     </section>
   </main>
 }
@@ -13873,6 +13881,2027 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
                 </div>
               ))}
             </Section>
+          </div>
+        </div>
+      )
+    })()}
+  </section>
+}
+
+// ==================== Modul Pemetaan Data (KK & NIK) ====================
+// Menghubungkan data Entry Data, CKG & POSBINDU (dewasa), dan CKG & POSYANDU
+// (anak) berdasarkan No. Kartu Keluarga (KK) dan NIK. Modul ini BACA SAJA:
+// tidak mengubah data pada modul asal. Relasi dibentuk dengan union-find
+// atas token `kk:<nomor>` dan `nik:<nomor>` sehingga:
+//   - data dengan KK sama otomatis satu keluarga;
+//   - NIK yang sama antar modul/peran otomatis saling terhubung;
+//   - anak pada CKG & POSYANDU terhubung ke keluarga melalui data orang tuanya;
+//   - peserta CKG & POSBINDU terhubung ke keluarga bila NIK-nya cocok.
+type PemetaanFindingSeverity = 'tinggi' | 'sedang' | 'info'
+
+type PemetaanFinding = {
+  id: string
+  groupKey: string
+  kategori: string
+  kategoriLabel: string
+  severity: PemetaanFindingSeverity
+  kk: string
+  nik: string
+  judul: string
+  detail: string
+}
+
+type PemetaanGroup = {
+  key: string
+  kkNumbers: string[]
+  niks: string[]
+  cards: Record<string, any>[]
+  participants: Record<string, any>[]
+  exams: Record<string, any>[]
+  parents: Record<string, any>[]
+  children: Record<string, any>[]
+  visits: Record<string, any>[]
+  hasEntry: boolean
+  hasAdult: boolean
+  hasAnak: boolean
+  moduleCount: number
+  namaUtama: string
+  namaList: string[]
+  alamatList: string[]
+  kelurahanIds: string[]
+  wilayahLabels: string[]
+  linkMethods: string[]
+  narrative: string
+  findings: PemetaanFinding[]
+}
+
+type PemetaanNikRow = {
+  nik: string
+  groupKey: string
+  kkNumbers: string[]
+  namaUtama: string
+  namaList: { modul: string; nama: string }[]
+  peran: string[]
+  hasEntry: boolean
+  hasAdult: boolean
+  hasAnak: boolean
+  entryCards: Record<string, any>[]
+  adultParticipants: Record<string, any>[]
+  adultExamCount: number
+  parents: Record<string, any>[]
+  children: Record<string, any>[]
+  childVisitCount: number
+  findings: PemetaanFinding[]
+  ringkasan: string
+}
+
+type PemetaanCombo = { key: string; label: string; count: number }
+
+type PemetaanModel = {
+  groups: PemetaanGroup[]
+  groupsByKey: Map<string, PemetaanGroup>
+  nikRows: PemetaanNikRow[]
+  findings: PemetaanFinding[]
+  entriesById: Map<string, Record<string, any>>
+  parentsById: Map<string, Record<string, any>>
+  childrenById: Map<string, Record<string, any>>
+  posyanduById: Map<string, Record<string, any>>
+  officersById: Map<string, Record<string, any>>
+  stats: {
+    totalGroups: number
+    totalKk: number
+    totalNik: number
+    entryCards: number
+    entryRows: number
+    participants: number
+    exams: number
+    parents: number
+    children: number
+    visits: number
+    combos: PemetaanCombo[]
+    findingsBySeverity: { tinggi: number; sedang: number; info: number }
+    groupsWithFindings: number
+    groupsNoKk: number
+    participantsLinked: number
+  }
+}
+
+const PEMETAAN_CATEGORY_LABELS: Record<string, string> = {
+  'nik-nama-beda': 'Nama berbeda untuk NIK sama',
+  'nik-bio-beda': 'Tanggal lahir / jenis kelamin berbeda',
+  'nik-peran-ganda': 'NIK muncul di beberapa peran/modul',
+  'nik-multi-kk': 'Satu NIK terhubung ke beberapa No. KK',
+  'nik-tidak-valid': 'NIK tidak 16 digit',
+  'nik-tanpa-kk': 'NIK belum terhubung No. KK',
+  'kk-nama-beda': 'Nama kepala keluarga berbeda untuk KK sama',
+  'kk-nik-beda': 'NIK kepala keluarga berbeda untuk KK sama',
+  'entry-anak-nik-beda': 'NIK Entry tidak cocok dengan NIK orang tua CKG & POSYANDU',
+  'entry-anak-nama-beda': 'Nama Entry berbeda dengan nama orang tua CKG & POSYANDU',
+  'kk-tidak-valid': 'No. KK bukan 16 digit',
+  'kk-tanpa-nik': 'KK belum memiliki NIK kepala keluarga (Entry Data)',
+  'kk-tanpa-nik-anak': 'KK belum memiliki NIK orang tua (CKG & POSYANDU)',
+  'ortu-tanpa-kk': 'Orang tua CKG & POSYANDU belum memiliki No. KK',
+  'anak-tanpa-ortu': 'Anak belum terkait data orang tua',
+  'anak-tanpa-kunjungan': 'Anak belum memiliki kunjungan',
+  'wilayah-beda': 'Wilayah berbeda antar modul',
+}
+
+const PEMETAAN_PILLAR_LABELS: Record<string, string> = {
+  fasilitas_jamban: 'Fasilitas Jamban',
+  jamban: 'Jamban',
+  ctps: 'CTPS',
+  sumber_air: 'Sumber Air',
+  sampah: 'Sampah',
+  limbah: 'Limbah',
+  pkurt: 'PKURT',
+}
+
+const mapDigits = (value: unknown): string => String(value ?? '').replace(/\D/g, '')
+const mapNorm = (value: unknown): string => String(value ?? '').toLowerCase().replace(/\s+/g, ' ').trim()
+
+function mapAgeText(birthDate: unknown, refDate: unknown): string {
+  const parts = posyanduAgeParts(String(birthDate ?? ''), String(refDate ?? ''))
+  return parts ? posyanduAgeText(parts) : '-'
+}
+
+function pemetaanPageOf<T>(list: T[], page: number, size: number): { items: T[]; safe: number; totalPages: number } {
+  const totalPages = Math.max(1, Math.ceil(list.length / size))
+  const safe = Math.min(Math.max(1, page), totalPages)
+  return { items: list.slice((safe - 1) * size, safe * size), safe, totalPages }
+}
+
+function MapChip({ tone, children }: { tone: 'entry' | 'adult' | 'anak' | 'danger' | 'warn' | 'ok' | 'muted'; children: ReactNode }) {
+  const palette = {
+    entry: { fg: '#1d4ed8', bg: '#eff6ff', bd: '#bfdbfe' },
+    adult: { fg: '#0f766e', bg: '#f0fdfa', bd: '#99f6e4' },
+    anak: { fg: '#7c3aed', bg: '#f5f3ff', bd: '#ddd6fe' },
+    danger: { fg: '#b91c1c', bg: '#fef2f2', bd: '#fecaca' },
+    warn: { fg: '#b45309', bg: '#fffbeb', bd: '#fde68a' },
+    ok: { fg: '#15803d', bg: '#f0fdf4', bd: '#bbf7d0' },
+    muted: { fg: '#475569', bg: '#f8fafc', bd: '#e2e8f0' },
+  }[tone]
+  return (
+    <span style={{ display: 'inline-block', padding: '2px 8px', borderRadius: '999px', fontSize: '11.5px', fontWeight: 700, color: palette.fg, background: palette.bg, border: `1px solid ${palette.bd}`, whiteSpace: 'nowrap', lineHeight: 1.5 }}>
+      {children}
+    </span>
+  )
+}
+
+function MapSection({ title, count, children }: { title: string; count?: number; children: ReactNode }) {
+  return (
+    <div style={{ border: '1px solid var(--line)', borderRadius: '10px', padding: '14px', marginBottom: '12px', background: '#fff' }}>
+      <strong style={{ display: 'block', marginBottom: '10px' }}>{title}{typeof count === 'number' ? ` (${count})` : ''}</strong>
+      {children}
+    </div>
+  )
+}
+
+function MapField({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div>
+      <span style={{ color: 'var(--muted)', fontSize: '12px' }}>{label}</span>
+      <div style={{ fontWeight: 600, fontSize: '13px', wordBreak: 'break-word' }}>{value}</div>
+    </div>
+  )
+}
+
+function MapFields({ children }: { children: ReactNode }) {
+  return <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '8px 14px' }}>{children}</div>
+}
+
+const PEMETAAN_DASH = (value: unknown) => (value === null || value === undefined || value === '' ? '-' : String(value))
+
+function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]; rt: Region[] }) {
+  const [tab, setTab] = useState<'ringkasan' | 'kk' | 'nik' | 'temuan'>('ringkasan')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const [entriesRaw, setEntriesRaw] = useState<Record<string, any>[]>([])
+  const [cardsRaw, setCardsRaw] = useState<Record<string, any>[]>([])
+  const [participantsRaw, setParticipantsRaw] = useState<Record<string, any>[]>([])
+  const [examsRaw, setExamsRaw] = useState<Record<string, any>[]>([])
+  const [posyanduRaw, setPosyanduRaw] = useState<Record<string, any>[]>([])
+  const [parentsRaw, setParentsRaw] = useState<Record<string, any>[]>([])
+  const [childrenRaw, setChildrenRaw] = useState<Record<string, any>[]>([])
+  const [visitsRaw, setVisitsRaw] = useState<Record<string, any>[]>([])
+  const [officersRaw, setOfficersRaw] = useState<Record<string, any>[]>([])
+
+  // Filter tab Pemetaan KK
+  const [kkSearch, setKkSearch] = useState('')
+  const [kkKelurahanId, setKkKelurahanId] = useState('')
+  const [kkRelation, setKkRelation] = useState('all')
+  const [kkPage, setKkPage] = useState(1)
+
+  // Filter tab Pemetaan NIK
+  const [nikSearch, setNikSearch] = useState('')
+  const [nikModule, setNikModule] = useState('all')
+  const [nikPeran, setNikPeran] = useState('all')
+  const [nikPage, setNikPage] = useState(1)
+
+  // Filter tab Temuan
+  const [temuanSearch, setTemuanSearch] = useState('')
+  const [temuanKategori, setTemuanKategori] = useState('all')
+  const [temuanSeverity, setTemuanSeverity] = useState('all')
+  const [temuanPage, setTemuanPage] = useState(1)
+
+  // Modal detail
+  const [viewGroupKey, setViewGroupKey] = useState<string | null>(null)
+  const [viewNik, setViewNik] = useState<string | null>(null)
+  const [answerState, setAnswerState] = useState<{ cardId: string; loading: boolean; error: string; answers: Map<string, boolean> | null } | null>(null)
+
+  const PAGE_SIZE = 50
+
+  const kelName = (id?: string | null) => kelurahan.find((item) => item.id === id)?.name || '-'
+  const rwNameOf = (id?: string | null) => rw.find((item) => item.id === id)?.name || '-'
+  const rtNameOf = (id?: string | null) => rt.find((item) => item.id === id)?.name || '-'
+  const wilayahText = (kelId?: string | null, rwId?: string | null, rtId?: string | null) => {
+    const parts: string[] = []
+    if (kelId) parts.push(kelName(kelId))
+    if (rwId) parts.push(`RW ${rwNameOf(rwId)}`)
+    if (rtId) parts.push(`RT ${rtNameOf(rtId)}`)
+    return parts.length ? parts.join(' / ') : '-'
+  }
+
+  async function loadAll() {
+    if (!supabase) { setLoading(false); return }
+    setLoading(true)
+    setError('')
+    try {
+      const client = supabase
+      const [entryRows, cardRows, participantRows, examRows, posyanduRows, parentRows, childRows, visitRows, officerRes] = await Promise.all([
+        fetchAllRows<Record<string, any>>('entries', 'id, entry_number, entry_date, officer_id, created_by, kelurahan_id, rw_id, rt_id'),
+        fetchAllRows<Record<string, any>>('family_cards', 'id, entry_id, kk_number, kk_sequence, kepala_keluarga, nik_kepala_keluarga, address, total_jiwa, jiwa_menetap, jamban_count'),
+        fetchAllRows<Record<string, any>>('posyandu_participants', '*'),
+        fetchAllRows<Record<string, any>>('posyandu_examinations', '*', undefined, { column: 'exam_date', ascending: false }),
+        fetchAllRows<Record<string, any>>('posyandu', 'id, name, wilayah, kader_id'),
+        fetchAllRows<Record<string, any>>('ckg_parents', '*', undefined, { column: 'full_name', ascending: true }),
+        fetchAllRows<Record<string, any>>('ckg_children', '*', undefined, { column: 'full_name', ascending: true }),
+        fetchAllRows<Record<string, any>>('ckg_visits', '*', undefined, { column: 'exam_date', ascending: false }),
+        (async () => {
+          try {
+            const res = await client.rpc('pemetaan_officers')
+            return res.error ? [] : ((res.data ?? []) as Record<string, any>[])
+          } catch {
+            return [] as Record<string, any>[]
+          }
+        })(),
+      ])
+      setEntriesRaw(entryRows)
+      setCardsRaw(cardRows)
+      setParticipantsRaw(participantRows)
+      setExamsRaw(examRows)
+      setPosyanduRaw(posyanduRows)
+      setParentsRaw(parentRows)
+      setChildrenRaw(childRows)
+      setVisitsRaw(visitRows)
+      setOfficersRaw(officerRes)
+    } catch (err) {
+      console.error('Gagal memuat data pemetaan:', err)
+      setError(`Gagal memuat data pemetaan: ${err instanceof Error ? err.message : 'koneksi bermasalah'}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void loadAll() }, [])
+  useEffect(() => { setKkPage(1) }, [kkSearch, kkKelurahanId, kkRelation])
+  useEffect(() => { setNikPage(1) }, [nikSearch, nikModule, nikPeran])
+  useEffect(() => { setTemuanPage(1) }, [temuanSearch, temuanKategori, temuanSeverity])
+
+  const model = useMemo<PemetaanModel>(() => {
+    const entriesById = new Map<string, Record<string, any>>()
+    entriesRaw.forEach((row) => entriesById.set(row.id, row))
+    const participantsById = new Map<string, Record<string, any>>()
+    participantsRaw.forEach((row) => participantsById.set(row.id, row))
+    const parentsById = new Map<string, Record<string, any>>()
+    parentsRaw.forEach((row) => parentsById.set(row.id, row))
+    const childrenById = new Map<string, Record<string, any>>()
+    childrenRaw.forEach((row) => childrenById.set(row.id, row))
+    const posyanduById = new Map<string, Record<string, any>>()
+    posyanduRaw.forEach((row) => posyanduById.set(row.id, row))
+    const officersById = new Map<string, Record<string, any>>()
+    officersRaw.forEach((row) => officersById.set(row.id, row))
+
+    // ---------- Union-Find atas token KK & NIK ----------
+    const uf = new Map<string, string>()
+    const find = (x: string): string => {
+      if (!uf.has(x)) uf.set(x, x)
+      let root = x
+      while (uf.get(root) !== root) root = uf.get(root) as string
+      let cur = x
+      while (uf.get(cur) !== root) {
+        const next = uf.get(cur) as string
+        uf.set(cur, root)
+        cur = next
+      }
+      return root
+    }
+    const union = (a: string, b: string) => {
+      const ra = find(a)
+      const rb = find(b)
+      if (ra !== rb) uf.set(ra, rb)
+    }
+    const kkToken = (kk: string) => `kk:${kk}`
+    const nikToken = (nik: string) => `nik:${nik}`
+
+    // Phase A: daftarkan token & sambungkan relasi.
+    cardsRaw.forEach((card) => {
+      const kk = mapDigits(card.kk_number)
+      const nik = mapDigits(card.nik_kepala_keluarga)
+      if (kk) find(kkToken(kk))
+      if (nik) find(nikToken(nik))
+      if (kk && nik) union(kkToken(kk), nikToken(nik))
+      if (!kk && !nik) find(`card:${card.id}`)
+    })
+    parentsRaw.forEach((parent) => {
+      const kk = mapDigits(parent.kk_number)
+      const nik = mapDigits(parent.nik)
+      if (kk) find(kkToken(kk))
+      if (nik) find(nikToken(nik))
+      if (kk && nik) union(kkToken(kk), nikToken(nik))
+      if (!kk && !nik) find(`parent:${parent.id}`)
+    })
+    childrenRaw.forEach((child) => {
+      const nik = mapDigits(child.nik)
+      if (nik) find(nikToken(nik))
+      const parent = child.parent_id ? parentsById.get(child.parent_id) : undefined
+      if (parent) {
+        const pNik = mapDigits(parent.nik)
+        const pKk = mapDigits(parent.kk_number)
+        const base = pNik ? nikToken(pNik) : pKk ? kkToken(pKk) : `parent:${parent.id}`
+        if (nik) union(base, nikToken(nik))
+      } else if (!nik) {
+        find(`child:${child.id}`)
+      }
+    })
+    participantsRaw.forEach((participant) => {
+      const nik = mapDigits(participant.nik)
+      if (nik) find(nikToken(nik))
+      else find(`participant:${participant.id}`)
+    })
+
+    // Phase B: kumpulkan record per akar komponen.
+    type Acc = {
+      kk: Set<string>
+      nik: Set<string>
+      cards: Record<string, any>[]
+      participants: Record<string, any>[]
+      exams: Record<string, any>[]
+      parents: Record<string, any>[]
+      children: Record<string, any>[]
+      visits: Record<string, any>[]
+    }
+    const acc = new Map<string, Acc>()
+    const ensureAcc = (root: string): Acc => {
+      let item = acc.get(root)
+      if (!item) {
+        item = { kk: new Set(), nik: new Set(), cards: [], participants: [], exams: [], parents: [], children: [], visits: [] }
+        acc.set(root, item)
+      }
+      return item
+    }
+    Array.from(uf.keys()).forEach((token) => {
+      const root = find(token)
+      const item = ensureAcc(root)
+      if (token.startsWith('kk:')) item.kk.add(token.slice(3))
+      else if (token.startsWith('nik:')) item.nik.add(token.slice(4))
+    })
+    cardsRaw.forEach((card) => {
+      const kk = mapDigits(card.kk_number)
+      const nik = mapDigits(card.nik_kepala_keluarga)
+      const token = kk ? kkToken(kk) : nik ? nikToken(nik) : `card:${card.id}`
+      ensureAcc(find(token)).cards.push(card)
+    })
+    parentsRaw.forEach((parent) => {
+      const kk = mapDigits(parent.kk_number)
+      const nik = mapDigits(parent.nik)
+      const token = kk ? kkToken(kk) : nik ? nikToken(nik) : `parent:${parent.id}`
+      ensureAcc(find(token)).parents.push(parent)
+    })
+    childrenRaw.forEach((child) => {
+      const nik = mapDigits(child.nik)
+      const token = nik ? nikToken(nik) : `child:${child.id}`
+      ensureAcc(find(token)).children.push(child)
+    })
+    const participantRoot = new Map<string, string>()
+    participantsRaw.forEach((participant) => {
+      const nik = mapDigits(participant.nik)
+      const token = nik ? nikToken(nik) : `participant:${participant.id}`
+      const root = find(token)
+      participantRoot.set(participant.id, root)
+      ensureAcc(root).participants.push(participant)
+    })
+    examsRaw.forEach((exam) => {
+      const root = participantRoot.get(exam.participant_id)
+      if (root) ensureAcc(root).exams.push(exam)
+    })
+    const childRoot = new Map<string, string>()
+    childrenRaw.forEach((child) => {
+      const nik = mapDigits(child.nik)
+      const root = find(nik ? nikToken(nik) : `child:${child.id}`)
+      childRoot.set(child.id, root)
+    })
+    visitsRaw.forEach((visit) => {
+      const root = childRoot.get(visit.child_id)
+      if (root) ensureAcc(root).visits.push(visit)
+    })
+
+    // ---------- Bangun grup keluarga ----------
+    const groups: PemetaanGroup[] = []
+    const groupsByKey = new Map<string, PemetaanGroup>()
+    const allFindings: PemetaanFinding[] = []
+    let findingSeq = 0
+
+    const entryOfCard = (card: Record<string, any>) => entriesById.get(card.entry_id)
+    const pushFinding = (
+      group: PemetaanGroup,
+      kategori: string,
+      severity: PemetaanFindingSeverity,
+      judul: string,
+      detail: string,
+      opts?: { kk?: string; nik?: string },
+    ) => {
+      findingSeq += 1
+      const finding: PemetaanFinding = {
+        id: `f-${findingSeq}`,
+        groupKey: group.key,
+        kategori,
+        kategoriLabel: PEMETAAN_CATEGORY_LABELS[kategori] ?? kategori,
+        severity,
+        kk: opts?.kk ?? (group.kkNumbers[0] ?? ''),
+        nik: opts?.nik ?? '',
+        judul,
+        detail,
+      }
+      group.findings.push(finding)
+      allFindings.push(finding)
+    }
+
+    acc.forEach((item, root) => {
+      const kkNumbers = Array.from(item.kk).sort()
+      const niks = Array.from(item.nik).sort()
+      const key = kkNumbers.length ? `kk:${kkNumbers[0]}` : niks.length ? `nik:${niks[0]}` : root
+      const cards = [...item.cards].sort((a, b) => String(a.kk_number ?? '').localeCompare(String(b.kk_number ?? '')) || String(a.kk_sequence ?? '').localeCompare(String(b.kk_sequence ?? '')))
+      const participants = [...item.participants].sort((a, b) => String(a.full_name ?? '').localeCompare(String(b.full_name ?? '')))
+      const parents = [...item.parents].sort((a, b) => String(a.full_name ?? '').localeCompare(String(b.full_name ?? '')))
+      const children = [...item.children].sort((a, b) => String(a.full_name ?? '').localeCompare(String(b.full_name ?? '')))
+      const exams = [...item.exams].sort((a, b) => String(b.exam_date ?? '').localeCompare(String(a.exam_date ?? '')))
+      const visits = [...item.visits].sort((a, b) => String(b.exam_date ?? '').localeCompare(String(a.exam_date ?? '')))
+
+      const namaListRaw: string[] = []
+      const alamatRaw: string[] = []
+      const kelSet = new Set<string>()
+      const wilayahSet = new Set<string>()
+      const addNama = (v: unknown) => { const s = String(v ?? '').trim(); if (s) namaListRaw.push(s) }
+      const addAlamat = (v: unknown) => { const s = String(v ?? '').trim(); if (s) alamatRaw.push(s) }
+      cards.forEach((card) => {
+        addNama(card.kepala_keluarga)
+        addAlamat(card.address)
+        const entry = entryOfCard(card)
+        if (entry) {
+          if (entry.kelurahan_id) kelSet.add(String(entry.kelurahan_id))
+          const w = wilayahText(entry.kelurahan_id, entry.rw_id, entry.rt_id)
+          if (w !== '-') wilayahSet.add(`Entry: ${w}`)
+        }
+      })
+      participants.forEach((participant) => {
+        addNama(participant.full_name)
+        addAlamat(participant.address)
+        if (participant.kelurahan_id) kelSet.add(String(participant.kelurahan_id))
+        const w = wilayahText(participant.kelurahan_id, participant.rw_id, participant.rt_id)
+        if (w !== '-') wilayahSet.add(`CKG & POSBINDU: ${w}`)
+      })
+      parents.forEach((parent) => {
+        addNama(parent.full_name)
+        addAlamat(parent.address)
+      })
+      children.forEach((child) => addNama(child.full_name))
+      visits.forEach((visit) => {
+        if (visit.kelurahan_id) kelSet.add(String(visit.kelurahan_id))
+        const w = wilayahText(visit.kelurahan_id, visit.rw_id, visit.rt_id)
+        if (w !== '-') wilayahSet.add(`CKG & POSYANDU: ${w}`)
+      })
+
+      const namaList = Array.from(new Set(namaListRaw))
+      const namaUtama = String(cards[0]?.kepala_keluarga ?? '').trim()
+        || String(parents[0]?.full_name ?? '').trim()
+        || String(participants[0]?.full_name ?? '').trim()
+        || String(children[0]?.full_name ?? '').trim()
+        || '-'
+      const alamatList = Array.from(new Set(alamatRaw))
+
+      const hasEntry = cards.length > 0
+      const hasAdult = participants.length > 0
+      const hasAnak = parents.length > 0 || children.length > 0
+      const moduleCount = (hasEntry ? 1 : 0) + (hasAdult ? 1 : 0) + (hasAnak ? 1 : 0)
+
+      // Metode keterkaitan langsung yang benar-benar cocok.
+      const cardKks = new Set(cards.map((c) => mapDigits(c.kk_number)).filter(Boolean))
+      const cardNiks = new Set(cards.map((c) => mapDigits(c.nik_kepala_keluarga)).filter(Boolean))
+      const partNiks = new Set(participants.map((p) => mapDigits(p.nik)).filter(Boolean))
+      const parentKks = new Set(parents.map((p) => mapDigits(p.kk_number)).filter(Boolean))
+      const parentNiks = new Set(parents.map((p) => mapDigits(p.nik)).filter(Boolean))
+      const childNiks = new Set(children.map((c) => mapDigits(c.nik)).filter(Boolean))
+      const anakNiks = new Set<string>([...parentNiks, ...childNiks])
+      const intersects = (a: Set<string>, b: Set<string>) => Array.from(a).some((v) => b.has(v))
+      const linkMethods: string[] = []
+      if (cardKks.size && parentKks.size && intersects(cardKks, parentKks)) linkMethods.push('Entry ↔ CKG & POSYANDU: No. KK sama')
+      if (cardNiks.size && anakNiks.size && intersects(cardNiks, anakNiks)) linkMethods.push('Entry ↔ CKG & POSYANDU: NIK sama')
+      if (cardNiks.size && partNiks.size && intersects(cardNiks, partNiks)) linkMethods.push('Entry ↔ CKG & POSBINDU: NIK kepala keluarga sama')
+      if (partNiks.size && anakNiks.size && intersects(partNiks, anakNiks)) linkMethods.push('CKG & POSBINDU ↔ CKG & POSYANDU: NIK sama')
+
+      const summaryParts: string[] = []
+      if (hasEntry) summaryParts.push(`Entry Data: ${cards.length} kartu KK dari ${new Set(cards.map((c) => c.entry_id)).size} entry`)
+      if (hasAdult) summaryParts.push(`CKG & POSBINDU: ${participants.length} peserta, ${exams.length} pemeriksaan`)
+      if (hasAnak) summaryParts.push(`CKG & POSYANDU: ${parents.length} orang tua, ${children.length} anak, ${visits.length} kunjungan`)
+      let narrative = summaryParts.join(' · ')
+      if (linkMethods.length) narrative += `. Keterkaitan: ${linkMethods.join('; ')}.`
+      else if (moduleCount > 1) narrative += '. Terhubung tidak langsung melalui rangkaian No. KK/NIK antar data.'
+      else narrative += '. Data baru berada pada satu modul.'
+
+      const group: PemetaanGroup = {
+        key,
+        kkNumbers,
+        niks,
+        cards,
+        participants,
+        exams,
+        parents,
+        children,
+        visits,
+        hasEntry,
+        hasAdult,
+        hasAnak,
+        moduleCount,
+        namaUtama,
+        namaList,
+        alamatList,
+        kelurahanIds: Array.from(kelSet),
+        wilayahLabels: Array.from(wilayahSet),
+        linkMethods,
+        narrative,
+        findings: [],
+      }
+
+      // ---------- Temuan / anomali per NIK ----------
+      const addYes = (...args: Parameters<typeof pushFinding>) => pushFinding(...args)
+      const kkNikSources = new Map<string, Map<string, Set<string>>>() // nik -> kk -> source
+      const recordKkForNik = (nik: string, kk: string, source: string) => {
+        if (!nik || !kk) return
+        const map = kkNikSources.get(nik) ?? new Map<string, Set<string>>()
+        const set = map.get(kk) ?? new Set<string>()
+        set.add(source)
+        map.set(kk, set)
+        kkNikSources.set(nik, map)
+      }
+
+      niks.forEach((nik) => {
+        const entryCards = cards.filter((c) => mapDigits(c.nik_kepala_keluarga) === nik)
+        const adultRows = participants.filter((p) => mapDigits(p.nik) === nik)
+        const parentRows = parents.filter((p) => mapDigits(p.nik) === nik)
+        const childRows = children.filter((c) => mapDigits(c.nik) === nik)
+
+        const variantNames: { modul: string; nama: string }[] = []
+        entryCards.forEach((c) => variantNames.push({ modul: 'Entry Data (Kepala Keluarga)', nama: String(c.kepala_keluarga ?? '').trim() }))
+        adultRows.forEach((p) => variantNames.push({ modul: 'CKG & POSBINDU (Peserta)', nama: String(p.full_name ?? '').trim() }))
+        parentRows.forEach((p) => variantNames.push({ modul: 'CKG & POSYANDU (Orang Tua)', nama: String(p.full_name ?? '').trim() }))
+        childRows.forEach((c) => variantNames.push({ modul: 'CKG & POSYANDU (Anak)', nama: String(c.full_name ?? '').trim() }))
+        const distinctNames = Array.from(new Set(variantNames.map((v) => mapNorm(v.nama)).filter(Boolean)))
+
+        if (distinctNames.length > 1) {
+          addYes(group, 'nik-nama-beda', 'sedang', `Nama berbeda untuk NIK ${nik}`,
+            variantNames.filter((v) => v.nama).map((v) => `${v.modul}: ${v.nama}`).join('; '), { nik })
+        }
+
+        if (nik.length !== 16) {
+          const modules = Array.from(new Set(variantNames.map((v) => v.modul)))
+          addYes(group, 'nik-tidak-valid', 'sedang', `NIK ${nik} bukan 16 digit (${nik.length} digit)`,
+            `Ditemukan pada: ${modules.join('; ') || 'data terkait'}`, { nik })
+        }
+
+        if (adultRows.length && childRows.length) {
+          const adult = adultRows[0]
+          const child = childRows[0]
+          const diffs: string[] = []
+          if (adult.birth_date && child.birth_date && String(adult.birth_date) !== String(child.birth_date)) {
+            diffs.push(`Tanggal lahir CKG & POSBINDU ${adult.birth_date} vs CKG & POSYANDU ${child.birth_date}`)
+          }
+          if (adult.gender && child.gender && String(adult.gender) !== String(child.gender)) {
+            diffs.push(`Jenis kelamin CKG & POSBINDU ${adult.gender} vs CKG & POSYANDU ${child.gender}`)
+          }
+          if (diffs.length) addYes(group, 'nik-bio-beda', 'sedang', `Data biologis berbeda untuk NIK ${nik}`, diffs.join('; '), { nik })
+          addYes(group, 'nik-peran-ganda', 'info', `NIK ${nik} tercatat di CKG & POSBINDU (dewasa) dan CKG & POSYANDU (anak)`,
+            `Dewasa: ${adult.full_name || '-'} · Anak: ${child.full_name || '-'}`, { nik })
+        }
+        if (parentRows.length && childRows.length) {
+          addYes(group, 'nik-peran-ganda', 'info', `NIK ${nik} tercatat sebagai orang tua sekaligus anak di CKG & POSYANDU`,
+            `Orang tua: ${parentRows[0].full_name || '-'} · Anak: ${childRows[0].full_name || '-'}`, { nik })
+        }
+
+        entryCards.forEach((c) => recordKkForNik(nik, mapDigits(c.kk_number), 'Entry Data'))
+        parentRows.forEach((p) => recordKkForNik(nik, mapDigits(p.kk_number), 'CKG & POSYANDU (orang tua)'))
+        childRows.forEach((c) => {
+          const parent = c.parent_id ? parentsById.get(c.parent_id) : undefined
+          recordKkForNik(nik, mapDigits(parent?.kk_number), 'CKG & POSYANDU (anak)')
+        })
+        const kkMap = kkNikSources.get(nik)
+        if (kkMap && kkMap.size > 1) {
+          addYes(group, 'nik-multi-kk', 'tinggi', `NIK ${nik} terhubung ke ${kkMap.size} No. KK berbeda`,
+            Array.from(kkMap.entries()).map(([kk, src]) => `KK ${kk} (${Array.from(src).join(', ')})`).join('; '), { nik })
+        }
+      })
+
+      // ---------- Temuan per KK ----------
+      kkNumbers.forEach((kk) => {
+        const cardsKk = cards.filter((c) => mapDigits(c.kk_number) === kk)
+        const parentsKk = parents.filter((p) => mapDigits(p.kk_number) === kk)
+        const entryNames = Array.from(new Set(cardsKk.map((c) => String(c.kepala_keluarga ?? '').trim()).filter(Boolean)))
+        const entryNiks = Array.from(new Set(cardsKk.map((c) => mapDigits(c.nik_kepala_keluarga)).filter(Boolean)))
+        const parentNames = Array.from(new Set(parentsKk.map((p) => String(p.full_name ?? '').trim()).filter(Boolean)))
+        const parentNiks = Array.from(new Set(parentsKk.map((p) => mapDigits(p.nik)).filter(Boolean)))
+
+        if (new Set(entryNames.map(mapNorm)).size > 1) {
+          addYes(group, 'kk-nama-beda', 'sedang', `Nama kepala keluarga berbeda untuk KK ${kk}`, `Entry Data: ${entryNames.join('; ')}`, { kk })
+        }
+        if (entryNiks.length > 1) {
+          addYes(group, 'kk-nik-beda', 'sedang', `NIK kepala keluarga berbeda untuk KK ${kk}`, `Entry Data: ${entryNiks.join('; ')}`, { kk })
+        }
+        if (cardsKk.length && parentsKk.length) {
+          if (entryNiks.length && parentNiks.length && !entryNiks.some((n) => parentNiks.includes(n))) {
+            addYes(group, 'entry-anak-nik-beda', 'sedang', `NIK kepala keluarga Entry tidak cocok dengan NIK orang tua CKG & POSYANDU (KK ${kk})`,
+              `Entry Data: ${entryNiks.join(', ')} · CKG & POSYANDU: ${parentNiks.join(', ')}`, { kk })
+          }
+          const entryNameNorms = new Set(entryNames.map(mapNorm))
+          const parentNameNorms = new Set(parentNames.map(mapNorm))
+          if (entryNameNorms.size && parentNameNorms.size && !Array.from(entryNameNorms).some((n) => parentNameNorms.has(n))) {
+            addYes(group, 'entry-anak-nama-beda', 'info', `Nama kepala keluarga Entry berbeda dengan nama orang tua CKG & POSYANDU (KK ${kk})`,
+              `Entry Data: ${entryNames.join('; ')} · CKG & POSYANDU: ${parentNames.join('; ')}`, { kk })
+          }
+        }
+        if (kk.length !== 16) {
+          const sources = new Set<string>()
+          cardsKk.forEach(() => sources.add('Entry Data'))
+          parentsKk.forEach(() => sources.add('CKG & POSYANDU'))
+          addYes(group, 'kk-tidak-valid', 'info', `No. KK ${kk} bukan 16 digit (${kk.length} digit)`, `Ditemukan pada: ${Array.from(sources).join(', ')}`, { kk })
+        }
+        const cardsNoNik = cardsKk.filter((c) => !mapDigits(c.nik_kepala_keluarga))
+        if (cardsNoNik.length) {
+          addYes(group, 'kk-tanpa-nik', 'info', `No. KK ${kk} belum memiliki NIK kepala keluarga di Entry Data`,
+            `Entry: ${cardsNoNik.map((c) => `#${entryOfCard(c)?.entry_number ?? '-'} (${c.kepala_keluarga || '-'})`).join('; ')}`, { kk })
+        }
+        const parentsNoNik = parentsKk.filter((p) => !mapDigits(p.nik))
+        if (parentsNoNik.length) {
+          addYes(group, 'kk-tanpa-nik-anak', 'info', `No. KK ${kk} belum memiliki NIK orang tua di CKG & POSYANDU`,
+            `Orang tua: ${parentsNoNik.map((p) => p.full_name || '-').join('; ')}`, { kk })
+        }
+      })
+
+      // Orang tua tanpa No. KK
+      parents.forEach((parent) => {
+        if (mapDigits(parent.kk_number)) return
+        addYes(group, 'ortu-tanpa-kk', 'info', `Orang tua CKG & POSYANDU belum memiliki No. KK: ${parent.full_name || '-'}`,
+          `NIK: ${parent.nik || '-'} · KK: kosong`, { nik: mapDigits(parent.nik) })
+      })
+
+      // Anak tanpa orang tua / tanpa kunjungan
+      children.forEach((child) => {
+        const parent = child.parent_id ? parentsById.get(child.parent_id) : undefined
+        if (!parent) {
+          addYes(group, 'anak-tanpa-ortu', 'info', `Anak ${child.full_name || '-'} belum terkait data orang tua`,
+            `NIK anak: ${child.nik || '-'} · No. KK tidak diketahui`, { nik: mapDigits(child.nik) })
+        }
+        if (!visits.some((v) => v.child_id === child.id)) {
+          addYes(group, 'anak-tanpa-kunjungan', 'info', `Anak ${child.full_name || '-'} belum memiliki kunjungan`,
+            `NIK: ${child.nik || '-'} · No. KK: ${parent?.kk_number || '-'}`, { nik: mapDigits(child.nik) })
+        }
+      })
+
+      // Peserta CKG & POSBINDU belum terhubung KK
+      if (participants.length && kkNumbers.length === 0) {
+        addYes(group, 'nik-tanpa-kk', 'info', `Peserta CKG & POSBINDU belum terhubung ke No. KK (${participants.length} peserta)`,
+          participants.map((p) => `${p.full_name || '-'} (${p.nik || '-'})`).join('; '))
+      }
+
+      // Wilayah berbeda antar modul
+      if (group.kelurahanIds.length > 1) {
+        addYes(group, 'wilayah-beda', 'sedang', 'Wilayah (kelurahan) berbeda antar modul',
+          Array.from(wilayahSet).join(' | '))
+      }
+
+      groups.push(group)
+      groupsByKey.set(key, group)
+    })
+
+    // ---------- Baris pemetaan per NIK ----------
+    const nikRows: PemetaanNikRow[] = []
+    groups.forEach((group) => {
+      group.niks.forEach((nik) => {
+        const entryCards = group.cards.filter((c) => mapDigits(c.nik_kepala_keluarga) === nik)
+        const adultParticipants = group.participants.filter((p) => mapDigits(p.nik) === nik)
+        const parentRows = group.parents.filter((p) => mapDigits(p.nik) === nik)
+        const childRows = group.children.filter((c) => mapDigits(c.nik) === nik)
+        const peran: string[] = []
+        if (entryCards.length) peran.push('Kepala Keluarga (Entry Data)')
+        if (adultParticipants.length) peran.push('Peserta CKG & POSBINDU')
+        if (parentRows.length) peran.push('Orang Tua (CKG & POSYANDU)')
+        if (childRows.length) peran.push('Anak (CKG & POSYANDU)')
+        const namaList: { modul: string; nama: string }[] = []
+        entryCards.forEach((c) => namaList.push({ modul: 'Entry Data', nama: String(c.kepala_keluarga ?? '').trim() }))
+        adultParticipants.forEach((p) => namaList.push({ modul: 'CKG & POSBINDU', nama: String(p.full_name ?? '').trim() }))
+        parentRows.forEach((p) => namaList.push({ modul: 'CKG & POSYANDU (Ortu)', nama: String(p.full_name ?? '').trim() }))
+        childRows.forEach((c) => namaList.push({ modul: 'CKG & POSYANDU (Anak)', nama: String(c.full_name ?? '').trim() }))
+        const namaUtama = namaList.find((n) => n.nama)?.nama || '-'
+        const participantIds = new Set(adultParticipants.map((p) => p.id))
+        const childIds = new Set(childRows.map((c) => c.id))
+        const adultExamCount = group.exams.filter((ex) => participantIds.has(ex.participant_id)).length
+        const childVisitCount = group.visits.filter((v) => childIds.has(v.child_id)).length
+        const findings = group.findings.filter((f) => f.nik === nik)
+        const ringkasanParts: string[] = []
+        if (entryCards.length) ringkasanParts.push(`Kepala Keluarga di ${entryCards.length} kartu Entry`)
+        if (adultParticipants.length) ringkasanParts.push(`Peserta CKG & POSBINDU (${adultExamCount} pemeriksaan)`)
+        if (parentRows.length) ringkasanParts.push(`Orang tua CKG & POSYANDU (${group.children.filter((c) => c.parent_id && parentRows.some((p) => p.id === c.parent_id)).length} anak)`)
+        if (childRows.length) ringkasanParts.push(`Anak CKG & POSYANDU (${childVisitCount} kunjungan)`)
+        if (group.kkNumbers.length) ringkasanParts.push(`No. KK: ${group.kkNumbers.join(', ')}`)
+        else ringkasanParts.push('Belum terhubung ke No. KK')
+        nikRows.push({
+          nik,
+          groupKey: group.key,
+          kkNumbers: group.kkNumbers,
+          namaUtama,
+          namaList: namaList.filter((n) => n.nama),
+          peran,
+          hasEntry: entryCards.length > 0,
+          hasAdult: adultParticipants.length > 0,
+          hasAnak: parentRows.length > 0 || childRows.length > 0,
+          entryCards,
+          adultParticipants,
+          adultExamCount,
+          parents: parentRows,
+          children: childRows,
+          childVisitCount,
+          findings,
+          ringkasan: ringkasanParts.join(' · '),
+        })
+      })
+    })
+    nikRows.sort((a, b) => a.nik.localeCompare(b.nik))
+
+    // ---------- Statistik ringkasan ----------
+    const allKk = new Set<string>()
+    const allNik = new Set<string>()
+    const comboCounts = new Map<string, number>()
+    let participantsLinked = 0
+    groups.forEach((group) => {
+      group.kkNumbers.forEach((kk) => allKk.add(kk))
+      group.niks.forEach((nik) => allNik.add(nik))
+      if (group.kkNumbers.length > 0) participantsLinked += group.participants.length
+      const code = `${group.hasEntry ? 'E' : ''}${group.hasAdult ? 'D' : ''}${group.hasAnak ? 'A' : ''}`
+      comboCounts.set(code, (comboCounts.get(code) ?? 0) + 1)
+    })
+    const comboDefs: { code: string; label: string }[] = [
+      { code: 'E', label: 'Hanya Entry Data' },
+      { code: 'D', label: 'Hanya CKG & POSBINDU' },
+      { code: 'A', label: 'Hanya CKG & POSYANDU' },
+      { code: 'ED', label: 'Entry Data + CKG & POSBINDU' },
+      { code: 'EA', label: 'Entry Data + CKG & POSYANDU' },
+      { code: 'DA', label: 'CKG & POSBINDU + CKG & POSYANDU' },
+      { code: 'EDA', label: 'Ketiga modul (Entry + CKG & POSBINDU + CKG & POSYANDU)' },
+    ]
+    const combos: PemetaanCombo[] = comboDefs.map((def) => ({ key: def.code, label: def.label, count: comboCounts.get(def.code) ?? 0 }))
+    const findingsBySeverity = { tinggi: 0, sedang: 0, info: 0 }
+    allFindings.forEach((finding) => { findingsBySeverity[finding.severity] += 1 })
+    const groupsWithFindings = groups.filter((g) => g.findings.length > 0).length
+    const groupsNoKk = groups.filter((g) => g.kkNumbers.length === 0).length
+
+    return {
+      groups,
+      groupsByKey,
+      nikRows,
+      findings: allFindings,
+      entriesById,
+      parentsById,
+      childrenById,
+      posyanduById,
+      officersById,
+      stats: {
+        totalGroups: groups.length,
+        totalKk: allKk.size,
+        totalNik: allNik.size,
+        entryCards: cardsRaw.length,
+        entryRows: entriesRaw.length,
+        participants: participantsRaw.length,
+        exams: examsRaw.length,
+        parents: parentsRaw.length,
+        children: childrenRaw.length,
+        visits: visitsRaw.length,
+        combos,
+        findingsBySeverity,
+        groupsWithFindings,
+        groupsNoKk,
+        participantsLinked,
+      },
+    }
+  }, [entriesRaw, cardsRaw, participantsRaw, examsRaw, posyanduRaw, parentsRaw, childrenRaw, visitsRaw, officersRaw, kelurahan, rw, rt])
+
+  // ---------- Filter daftar ----------
+  const filteredGroups = useMemo(() => {
+    const kw = kkSearch.trim().toLowerCase()
+    return model.groups.filter((g) => {
+      if (kkKelurahanId && !g.kelurahanIds.includes(kkKelurahanId)) return false
+      if (kkRelation === 'cross' && g.moduleCount < 2) return false
+      if (kkRelation === 'all3' && g.moduleCount < 3) return false
+      if (kkRelation === 'entry' && !g.hasEntry) return false
+      if (kkRelation === 'adult' && !g.hasAdult) return false
+      if (kkRelation === 'anak' && !g.hasAnak) return false
+      if (kkRelation === 'entry-adult' && !(g.hasEntry && g.hasAdult)) return false
+      if (kkRelation === 'entry-anak' && !(g.hasEntry && g.hasAnak)) return false
+      if (kkRelation === 'adult-anak' && !(g.hasAdult && g.hasAnak)) return false
+      if (kkRelation === 'unlinked' && g.kkNumbers.length > 0) return false
+      if (!kw) return true
+      const hay = [...g.kkNumbers, ...g.niks, ...g.namaList, ...g.alamatList, ...g.linkMethods, ...g.wilayahLabels, ...g.findings.map((f) => `${f.judul} ${f.detail}`)].join(' ').toLowerCase()
+      return hay.includes(kw)
+    })
+  }, [model.groups, kkSearch, kkKelurahanId, kkRelation])
+
+  const filteredNikRows = useMemo(() => {
+    const kw = nikSearch.trim().toLowerCase()
+    return model.nikRows.filter((row) => {
+      const moduleCount = (row.hasEntry ? 1 : 0) + (row.hasAdult ? 1 : 0) + (row.hasAnak ? 1 : 0)
+      if (nikModule === 'cross' && moduleCount < 2) return false
+      if (nikModule === 'all3' && moduleCount < 3) return false
+      if (nikModule === 'entry' && !row.hasEntry) return false
+      if (nikModule === 'adult' && !row.hasAdult) return false
+      if (nikModule === 'anak' && !row.hasAnak) return false
+      if (nikModule === 'nokk' && row.kkNumbers.length > 0) return false
+      if (nikPeran === 'kepala' && !row.entryCards.length) return false
+      if (nikPeran === 'adult' && !row.adultParticipants.length) return false
+      if (nikPeran === 'ortu' && !row.parents.length) return false
+      if (nikPeran === 'anak' && !row.children.length) return false
+      if (!kw) return true
+      const hay = [row.nik, ...row.kkNumbers, ...row.namaList.map((n) => n.nama), row.ringkasan].join(' ').toLowerCase()
+      return hay.includes(kw)
+    })
+  }, [model.nikRows, nikSearch, nikModule, nikPeran])
+
+  const filteredFindings = useMemo(() => {
+    const kw = temuanSearch.trim().toLowerCase()
+    return model.findings.filter((finding) => {
+      if (temuanKategori !== 'all' && finding.kategori !== temuanKategori) return false
+      if (temuanSeverity !== 'all' && finding.severity !== temuanSeverity) return false
+      if (!kw) return true
+      const group = model.groupsByKey.get(finding.groupKey)
+      const hay = [finding.judul, finding.detail, finding.kk, finding.nik, finding.kategoriLabel, group?.namaUtama ?? '', ...(group?.kkNumbers ?? [])].join(' ').toLowerCase()
+      return hay.includes(kw)
+    })
+  }, [model.findings, model.groupsByKey, temuanSearch, temuanKategori, temuanSeverity])
+
+  const kkPaged = pemetaanPageOf(filteredGroups, kkPage, PAGE_SIZE)
+  const nikPaged = pemetaanPageOf(filteredNikRows, nikPage, PAGE_SIZE)
+  const temuanPaged = pemetaanPageOf(filteredFindings, temuanPage, PAGE_SIZE)
+
+  // ---------- Detail jawaban kuesioner Entry (dimuat saat diminta) ----------
+  async function loadCardAnswers(cardId: string) {
+    if (!supabase) return
+    setAnswerState({ cardId, loading: true, error: '', answers: null })
+    try {
+      let all: Record<string, any>[] = []
+      for (let from = 0; ; from += 1000) {
+        const { data, error: rpcError } = await supabase.rpc('export_questionnaire_responses', { p_card_ids: [cardId] }).range(from, from + 999)
+        if (rpcError) throw rpcError
+        const chunk = (data ?? []) as Record<string, any>[]
+        all = all.concat(chunk)
+        if (chunk.length < 1000) break
+      }
+      const answers = new Map<string, boolean>()
+      all.forEach((row) => answers.set(String(row.question_code), row.answer === true))
+      setAnswerState({ cardId, loading: false, error: '', answers })
+    } catch (err) {
+      setAnswerState({ cardId, loading: false, error: err instanceof Error ? err.message : 'gagal memuat jawaban', answers: null })
+    }
+  }
+
+  function openGroupDetail(key: string) {
+    setViewNik(null)
+    setAnswerState(null)
+    setViewGroupKey(key)
+  }
+
+  function openNikDetail(nik: string) {
+    setViewGroupKey(null)
+    setAnswerState(null)
+    setViewNik(nik)
+  }
+
+  // ---------- Export Excel (mengikuti filter tab aktif + detail lengkap) ----------
+  function exportPemetaanExcel() {
+    let groupList: PemetaanGroup[] = model.groups
+    let nikList: PemetaanNikRow[] = model.nikRows
+    let findingList: PemetaanFinding[] = model.findings
+    if (tab === 'kk') {
+      groupList = filteredGroups
+      const keys = new Set(groupList.map((g) => g.key))
+      nikList = model.nikRows.filter((n) => keys.has(n.groupKey))
+      findingList = model.findings.filter((f) => keys.has(f.groupKey))
+    } else if (tab === 'nik') {
+      nikList = filteredNikRows
+      const keys = new Set(nikList.map((n) => n.groupKey))
+      groupList = model.groups.filter((g) => keys.has(g.key))
+      findingList = model.findings.filter((f) => keys.has(f.groupKey))
+    } else if (tab === 'temuan') {
+      findingList = filteredFindings
+      const keys = new Set(findingList.map((f) => f.groupKey))
+      groupList = model.groups.filter((g) => keys.has(g.key))
+      nikList = model.nikRows.filter((n) => keys.has(n.groupKey))
+    }
+    if (groupList.length === 0 && nikList.length === 0 && findingList.length === 0) {
+      window.alert('Tidak ada data pemetaan untuk diexport pada filter yang aktif.')
+      return
+    }
+    const wb = XLSX.utils.book_new()
+    const addSheet = (name: string, header: string[], rows: (string | number)[][]) => {
+      const ws = XLSX.utils.aoa_to_sheet([header, ...rows])
+      ws['!cols'] = header.map((h, i) => ({ wch: i === header.length - 1 ? 42 : Math.min(32, Math.max(14, h.length + 2)) }))
+      XLSX.utils.book_append_sheet(wb, ws, name)
+    }
+    const text = (obj: Record<string, any> | undefined, key: string) => (obj?.[key] === null || obj?.[key] === undefined ? '' : obj[key])
+    const recordText = (v: unknown) => (v === null || v === undefined ? '' : String(v))
+
+    // 1. Ringkasan Pemetaan KK
+    addSheet('Pemetaan KK', [
+      'No', 'No. KK', 'Nama Utama', 'Semua NIK', 'Semua Nama', 'Wilayah', 'Modul Terkait', 'Jumlah Modul',
+      'Entry: Kartu KK', 'Entry: Jumlah Entry', 'Entry: NIK Kepala', 'CKG & POSBINDU: Peserta', 'CKG & POSBINDU: Pemeriksaan',
+      'CKG & POSYANDU: Orang Tua', 'CKG & POSYANDU: Anak', 'CKG & POSYANDU: Kunjungan',
+      'Metode Keterkaitan', 'Jumlah Temuan', 'Keterangan Keterkaitan',
+    ], groupList.map((g, i) => [
+      i + 1,
+      g.kkNumbers.join(', '),
+      g.namaUtama,
+      g.niks.join(', '),
+      g.namaList.join('; '),
+      g.wilayahLabels.join(' | '),
+      [g.hasEntry ? 'Entry Data' : '', g.hasAdult ? 'CKG & POSBINDU' : '', g.hasAnak ? 'CKG & POSYANDU' : ''].filter(Boolean).join(', '),
+      g.moduleCount,
+      g.cards.length,
+      new Set(g.cards.map((c) => c.entry_id)).size,
+      Array.from(new Set(g.cards.map((c) => mapDigits(c.nik_kepala_keluarga)).filter(Boolean))).join(', '),
+      g.participants.length,
+      g.exams.length,
+      g.parents.length,
+      g.children.length,
+      g.visits.length,
+      g.linkMethods.join('; '),
+      g.findings.length,
+      g.narrative,
+    ]))
+
+    // 2. Pemetaan NIK
+    addSheet('Pemetaan NIK', [
+      'No', 'NIK', 'Nama Utama', 'No. KK', 'Peran / Modul', 'Entry Data (Kartu KK)', 'CKG & POSBINDU (Pemeriksaan)',
+      'CKG & POSYANDU (Kunjungan Anak)', 'Jumlah Temuan', 'Ringkasan',
+    ], nikList.map((row, i) => [
+      i + 1,
+      row.nik,
+      row.namaUtama,
+      row.kkNumbers.join(', '),
+      row.peran.join('; '),
+      row.entryCards.length,
+      row.adultExamCount,
+      row.childVisitCount,
+      row.findings.length,
+      row.ringkasan,
+    ]))
+
+    // 3. Detail Entry Data
+    const entryRows: (string | number)[][] = []
+    groupList.forEach((g) => {
+      g.cards.forEach((card) => {
+        const entry = model.entriesById.get(card.entry_id)
+        const officer = entry ? model.officersById.get(entry.officer_id) : undefined
+        entryRows.push([
+          entryRows.length + 1,
+          card.kk_number ?? '',
+          card.kepala_keluarga ?? '',
+          card.nik_kepala_keluarga ?? '',
+          card.address ?? '',
+          card.total_jiwa ?? '',
+          card.jiwa_menetap ?? '',
+          card.jamban_count ?? '',
+          entry?.entry_number ?? '',
+          entry?.entry_date ?? '',
+          officer?.full_name ?? officer?.username ?? entry?.officer_id ?? '',
+          entry?.kelurahan_id ? kelName(entry.kelurahan_id) : '',
+          entry?.rw_id ? rwNameOf(entry.rw_id) : '',
+          entry?.rt_id ? rtNameOf(entry.rt_id) : '',
+          g.kkNumbers.join(', '),
+        ])
+      })
+    })
+    addSheet('Detail Entry Data', [
+      'No', 'Kelompok KK Terkait', 'No. KK', 'Kepala Keluarga', 'NIK Kepala Keluarga', 'Alamat', 'Total Jiwa', 'Jiwa Menetap', 'Total Jamban',
+      'No. Entry', 'Tanggal Entry', 'Petugas Entry', 'Kelurahan', 'RW', 'RT',
+    ], entryRows.map((row) => {
+      // susun ulang agar urutan kolom sesuai header (kelompok di kolom ke-2)
+      const [no, kk, kepala, nik, alamat, total, menetap, jamban, entryNo, entryDate, officer, kel, rwN, rtN, groupKey] = row
+      return [no, groupKey, kk, kepala, nik, alamat, total, menetap, jamban, entryNo, entryDate, officer, kel, rwN, rtN]
+    }))
+
+    // 4. Detail CKG & POSBINDU
+    const adultHeader = [
+      'No', 'Tanggal Pemeriksaan', 'Nama Peserta', 'NIK', 'Tanggal Lahir', 'Umur', 'Jenis Kelamin', 'Pendidikan', 'Pekerjaan',
+      'Golongan Darah', 'No. Telp', 'Alamat', 'Kelurahan', 'RW', 'RT', 'Posyandu', 'Wilayah', 'Sasaran Pasien',
+      'BB (kg)', 'TB (cm)', 'LP (cm)', 'LiLA (cm)', 'Sistolik', 'Diastolik', 'Jenis Gula Darah', 'Keterangan Gula Darah', 'Hasil Gula Darah', 'Kolesterol', 'Asam Urat',
+      'Status Kawin', 'Sedang Hamil', 'Rencana Hamil', 'Menggunakan KB', 'Keterangan KB',
+      'Riwayat Merokok', 'Batang/Hari', 'Jenis Rokok', 'Perokok di Rumah', 'Lokasi Merokok',
+      'Riwayat Batuk', 'Kolesterol Tinggi', 'Kusta', 'Ket. Kusta', 'Penyakit Kulit', 'Ket. Kulit', 'TB Baru', 'Ket. TB', 'Riwayat PTM Keluarga', 'Riwayat PTM Diri',
+      'Aktivitas Fisik', 'Hari Aktivitas', 'Berjalan Kaki', 'Kali Jalan/Minggu', 'Olahraga', 'Hari Olahraga',
+      'Karies Gigi', 'Jumlah Karies', 'Gigi Hilang/Dicabut', 'Jumlah Gigi Hilang', 'Gigi Goyang', 'Jumlah Gigi Goyang',
+      'Gula Berlebih', 'Garam Berlebih', 'Lemak Berlebih', 'Kurang Buah Sayur', 'Konsumsi Alkohol',
+      'Menggunakan Kacamata', 'Jenis Kacamata', 'Ukuran Kacamata', 'Pendengaran Kiri', 'Pendengaran Kanan', 'Edukasi',
+      'Tingkat Kemandirian', 'Hasil Skrining Sekilas',
+    ]
+    const adultRows: (string | number)[][] = []
+    groupList.forEach((g) => {
+      g.participants.forEach((participant) => {
+        const pExams = g.exams.filter((ex) => ex.participant_id === participant.id)
+        const examList = pExams.length ? pExams : [null]
+        examList.forEach((exam) => {
+          const ex = exam ?? {}
+          const activity = Array.isArray(ex.physical_activities) ? ex.physical_activities[0] : null
+          adultRows.push([
+            adultRows.length + 1,
+            recordText(exam ? ex.exam_date : ''),
+            participant.full_name ?? '',
+            participant.nik ?? '',
+            participant.birth_date ?? '',
+            exam ? mapAgeText(participant.birth_date, ex.exam_date) : mapAgeText(participant.birth_date, new Date().toISOString().slice(0, 10)),
+            participant.gender ?? '',
+            participant.education_level ?? '',
+            participant.occupation ?? '',
+            participant.blood_type ?? '',
+            participant.phone ?? '',
+            ex.address ?? participant.address ?? '',
+            participant.kelurahan_id ? kelName(participant.kelurahan_id) : '',
+            participant.rw_id ? rwNameOf(participant.rw_id) : '',
+            participant.rt_id ? rtNameOf(participant.rt_id) : '',
+            model.posyanduById.get(participant.posyandu_id)?.name ?? '',
+            participant.wilayah ?? '',
+            text(ex, 'patient_target'),
+            text(ex, 'weight_kg'), text(ex, 'height_cm'), text(ex, 'waist_cm'), text(ex, 'arm_cm'),
+            text(ex, 'bp_sistolik'), text(ex, 'bp_diastolik'), text(ex, 'blood_sugar_type'), text(ex, 'blood_sugar_note'), text(ex, 'blood_sugar_result'),
+            text(ex, 'cholesterol'), text(ex, 'uric_acid'), text(ex, 'marital_status'), text(ex, 'is_pregnant'), text(ex, 'pregnancy_plan'),
+            text(ex, 'kb_usage'), text(ex, 'kb_note'), text(ex, 'smoking_status'), text(ex, 'cigarettes_per_day'), text(ex, 'cigarette_type'),
+            text(ex, 'household_smoker'), text(ex, 'smoking_location'), text(ex, 'cough_history'), text(ex, 'high_cholesterol'),
+            text(ex, 'leprosy'), text(ex, 'leprosy_note'), text(ex, 'skin_disease'), text(ex, 'skin_disease_note'), text(ex, 'new_tb'), text(ex, 'new_tb_note'),
+            text(ex, 'ptm_family_history'), text(ex, 'ptm_self_history'),
+            activity?.status ?? '', activity?.days ?? '', text(ex, 'walking'), text(ex, 'walking_freq'), text(ex, 'exercise'), text(ex, 'exercise_days'),
+            text(ex, 'dental_caries'), text(ex, 'caries_count'), text(ex, 'missing_teeth'), text(ex, 'missing_count'), text(ex, 'loose_teeth'), text(ex, 'loose_count'),
+            text(ex, 'excess_sugar'), text(ex, 'excess_salt'), text(ex, 'excess_fat'), text(ex, 'low_fruit_veg'), text(ex, 'alcohol_consumption'),
+            text(ex, 'uses_glasses'), text(ex, 'glasses_type'), text(ex, 'glasses_power'), text(ex, 'hearing_left'), text(ex, 'hearing_right'), text(ex, 'education_given'),
+            text(ex, 'independence_level'), text(ex, 'elderly_screening_result'),
+          ])
+        })
+      })
+    })
+    addSheet('Detail CKG POSBINDU', adultHeader, adultRows)
+
+    // 5. Detail CKG & POSYANDU
+    const anakHeader = [
+      'No', 'Tanggal Ukur', 'Status', 'Sasaran', 'Kelurahan', 'RW', 'RT', 'Nama Posyandu',
+      'Nama Anak', 'NIK Anak', 'Tanggal Lahir', 'Umur', 'Jenis Kelamin', 'Anak-ke', 'Usia Hamil (minggu)',
+      'Berat Lahir (kg)', 'Panjang Lahir (cm)', 'Lingkar Kepala Lahir (cm)', 'KIA', 'KIA Bayi Kecil', 'IMD',
+      'Nama Orang Tua', 'NIK Orang Tua', 'No. KK', 'HP Orang Tua', 'Alamat',
+      'TB/PB (cm)', 'Cara Ukur', 'BB (kg)', 'Vit A', 'ASI 1', 'ASI 2', 'ASI 3', 'ASI 4', 'ASI 5', 'ASI 6',
+      'LILA (cm)', 'Lingkar Kepala (cm)', 'Kelas Ibu Balita', 'Punya BPJS', 'Air Bersih', 'Jamban Sehat',
+      'Imunisasi', 'Ada yang Merokok', 'Riwayat Kecacingan', 'Riwayat Ibu KEK', 'Penyakit Penyerta',
+      'Riwayat Gula Darah', 'Demografi Anak', 'Penyakit Kusta', 'Frambusia/Papiloma', 'Scabies',
+      'Daya Dengar', 'Daya Lihat', 'Serumen Impaksi', 'Infeksi Telinga', 'Kondisi Mata',
+      'Jumlah Gigi Karies', 'Batuk (TB)', 'BB Turun 2 Bulan', 'Demam > 2 Minggu', 'Lesu/Kurang Aktif',
+      'Pembesaran KGB', 'Radiologi Toraks',
+    ]
+    const anakRows: (string | number)[][] = []
+    groupList.forEach((g) => {
+      g.visits.forEach((visit) => {
+        const child = model.childrenById.get(visit.child_id)
+        const parent = child?.parent_id ? model.parentsById.get(child.parent_id) : undefined
+        const umur = visit.age_years !== null && visit.age_years !== undefined && visit.age_years !== ''
+          ? `${visit.age_years} Tahun ${visit.age_months ?? '-'} Bulan ${visit.age_days ?? '-'} Hari`
+          : posyanduAgeText(posyanduAgeParts(child?.birth_date ?? '', visit.exam_date ?? ''))
+        anakRows.push([
+          anakRows.length + 1, text(visit, 'exam_date'), text(visit, 'status'), text(visit, 'patient_target'),
+          visit.kelurahan_id ? kelName(visit.kelurahan_id) : '', visit.rw_id ? rwNameOf(visit.rw_id) : '', visit.rt_id ? rtNameOf(visit.rt_id) : '',
+          model.posyanduById.get(visit.posyandu_id)?.name ?? '',
+          child?.full_name ?? '', child?.nik ?? '', child?.birth_date ?? '', umur, child?.gender ?? '', child?.child_order ?? '', child?.pregnancy_age ?? '',
+          child?.birth_weight_kg ?? '', child?.birth_length_cm ?? '', child?.birth_head_circ_cm ?? '', child?.kia ?? '', child?.kia_small_baby ?? '', child?.imd ?? '',
+          parent?.full_name ?? '', parent?.nik ?? '', parent?.kk_number ?? '', parent?.phone ?? '', parent?.address ?? '',
+          text(visit, 'body_length_cm'), text(visit, 'measuring_method'), text(visit, 'weight_kg'), text(visit, 'vitamin_a'),
+          text(visit, 'asi_month_1'), text(visit, 'asi_month_2'), text(visit, 'asi_month_3'), text(visit, 'asi_month_4'), text(visit, 'asi_month_5'), text(visit, 'asi_month_6'),
+          text(visit, 'arm_cm'), text(visit, 'head_circ_cm'), text(visit, 'mother_toddler_class'), text(visit, 'has_bpjs'), text(visit, 'clean_water'), text(visit, 'healthy_latrine'),
+          text(visit, 'immunization'), text(visit, 'household_smoker'), text(visit, 'deworming_history'), text(visit, 'mother_kek_history'), text(visit, 'comorbid'),
+          text(visit, 'blood_sugar_history'), text(visit, 'disability_status'), text(visit, 'leprosy_status'), text(visit, 'frambusia_status'), text(visit, 'scabies_status'),
+          text(visit, 'hearing_ability'), text(visit, 'vision_ability'), text(visit, 'cerumen_impaction'), text(visit, 'ear_infection'), text(visit, 'eye_condition'),
+          text(visit, 'caries_count'), text(visit, 'cough_status'), text(visit, 'weight_loss_2mo'), text(visit, 'prolonged_fever'), text(visit, 'lethargic'),
+          text(visit, 'lymph_node_enlargement'), text(visit, 'chest_xray'),
+        ])
+      })
+    })
+    addSheet('Detail CKG POSYANDU', anakHeader, anakRows)
+
+    // 6. Temuan & Anomali
+    addSheet('Temuan', ['No', 'Tingkat', 'Kategori', 'No. KK', 'NIK', 'Judul Temuan', 'Detail', 'Nama Keluarga', 'Modul Terkait'], findingList.map((f, i) => {
+      const g = model.groupsByKey.get(f.groupKey)
+      return [
+        i + 1,
+        f.severity.toUpperCase(),
+        f.kategoriLabel,
+        f.kk,
+        f.nik,
+        f.judul,
+        f.detail,
+        g?.namaUtama ?? '',
+        g ? [g.hasEntry ? 'Entry Data' : '', g.hasAdult ? 'CKG & POSBINDU' : '', g.hasAnak ? 'CKG & POSYANDU' : ''].filter(Boolean).join(', ') : '',
+      ]
+    }))
+
+    const today = new Date().toISOString().slice(0, 10)
+    XLSX.writeFile(wb, `pemetaan_data_${today}.xlsx`)
+  }
+
+  // ---------- Render ----------
+  if (loading) return <section className="master-page"><div className="empty-state"><span>🔗</span><h2>Memuat data pemetaan lintas modul…</h2><p>Mengambil data Entry Data, CKG &amp; POSBINDU, dan CKG &amp; POSYANDU.</p></div></section>
+
+  const severityTone = (severity: PemetaanFindingSeverity) => severity === 'tinggi' ? 'danger' : severity === 'sedang' ? 'warn' : 'muted'
+  const severityLabel = (severity: PemetaanFindingSeverity) => severity === 'tinggi' ? 'TINGGI' : severity === 'sedang' ? 'SEDANG' : 'INFO'
+  const groupByKey = (key: string) => model.groupsByKey.get(key)
+
+  return <section className="master-page pemetaan-page">
+    <div className="page-heading">
+      <div>
+        <p className="eyebrow">PEMETAAN DATA</p>
+        <h1>Pemetaan Data KK &amp; NIK</h1>
+        <p>Menghubungkan dan mencocokkan data Entry Data, CKG &amp; POSBINDU, dan CKG &amp; POSYANDU berdasarkan No. Kartu Keluarga (KK) dan NIK. Modul ini baca saja — tidak mengubah data modul asal.</p>
+      </div>
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+        <button className="secondary" onClick={() => void loadAll()} type="button" disabled={loading}>Muat Ulang</button>
+        <button className="secondary" onClick={exportPemetaanExcel} type="button">Export Excel</button>
+      </div>
+    </div>
+
+    {error && <div className="error-message">{error}</div>}
+
+    <div className="module-tabs">
+      <button className={tab === 'ringkasan' ? 'active' : ''} onClick={() => setTab('ringkasan')} type="button">Ringkasan</button>
+      <button className={tab === 'kk' ? 'active' : ''} onClick={() => setTab('kk')} type="button">Pemetaan KK</button>
+      <button className={tab === 'nik' ? 'active' : ''} onClick={() => setTab('nik')} type="button">Pemetaan NIK</button>
+      <button className={tab === 'temuan' ? 'active' : ''} onClick={() => setTab('temuan')} type="button">Temuan &amp; Anomali ({model.findings.length})</button>
+    </div>
+
+    {tab === 'ringkasan' && (
+      <>
+        <div className="stat-grid">
+          <article className="stat-card"><span className="stat-icon coral">🔗</span><div><p>Kelompok Terpetakan</p><strong>{model.stats.totalGroups}</strong><small>Keluarga / kelompok KK-NIK</small></div></article>
+          <article className="stat-card"><span className="stat-icon blue">🏠</span><div><p>No. KK Unik</p><strong>{model.stats.totalKk}</strong><small>Dari Entry Data &amp; CKG &amp; POSYANDU</small></div></article>
+          <article className="stat-card"><span className="stat-icon teal">🪪</span><div><p>NIK Unik</p><strong>{model.stats.totalNik}</strong><small>Lintas ketiga modul</small></div></article>
+          <article className="stat-card"><span className="stat-icon green">🧩</span><div><p>KK Lintas Modul</p><strong>{model.groups.filter((g) => g.moduleCount >= 2).length}</strong><small>Terhubung di ≥ 2 modul</small></div></article>
+          <article className="stat-card"><span className="stat-icon purple">🧬</span><div><p>Keterkaitan 3 Modul</p><strong>{model.groups.filter((g) => g.moduleCount >= 3).length}</strong><small>Entry + CKG &amp; POSBINDU + CKG &amp; POSYANDU</small></div></article>
+          <article className="stat-card"><span className="stat-icon gold">⚠️</span><div><p>Temuan Data</p><strong>{model.findings.length}</strong><small>{model.stats.findingsBySeverity.tinggi} tinggi · {model.stats.findingsBySeverity.sedang} sedang · {model.stats.findingsBySeverity.info} info</small></div></article>
+        </div>
+
+        <div className="dash-grid">
+          <article className="insight-card">
+            <header>
+              <span className="insight-icon">🧩</span>
+              <h3>Komposisi Keterkaitan Modul</h3>
+              <em className="badge neutral">{model.stats.totalGroups} kelompok</em>
+            </header>
+            <p className="insight-hint">Jumlah kelompok KK-NIK menurut modul tempat datanya ditemukan.</p>
+            <ul className="insight-list">
+              {model.stats.combos.map((combo) => (
+                <li key={combo.key}><span>{combo.label}</span><b>{combo.count} kelompok</b></li>
+              ))}
+            </ul>
+          </article>
+
+          <article className="insight-card">
+            <header>
+              <span className="insight-icon">📊</span>
+              <h3>Cakupan Data &amp; Kualitas Pemetaan</h3>
+            </header>
+            <ul className="insight-list" style={{ marginTop: '10px' }}>
+              <li><span>Entry Data</span><b>{model.stats.entryCards} kartu KK · {model.stats.entryRows} entry</b></li>
+              <li><span>CKG &amp; POSBINDU (dewasa)</span><b>{model.stats.participants} peserta · {model.stats.exams} pemeriksaan</b></li>
+              <li><span>CKG &amp; POSYANDU (anak)</span><b>{model.stats.parents} orang tua · {model.stats.children} anak · {model.stats.visits} kunjungan</b></li>
+              <li><span>Peserta CKG &amp; POSBINDU terhubung ke No. KK</span><b>{model.stats.participantsLinked} dari {model.stats.participants}</b></li>
+              <li><span>Kelompok dengan temuan / anomali</span><b>{model.stats.groupsWithFindings} kelompok</b></li>
+              <li><span>Kelompok belum terhubung ke No. KK</span><b>{model.stats.groupsNoKk} kelompok</b></li>
+              <li><span>Temuan berat / sedang / info</span><b>{model.stats.findingsBySeverity.tinggi} / {model.stats.findingsBySeverity.sedang} / {model.stats.findingsBySeverity.info}</b></li>
+            </ul>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px' }}>
+              <button className="secondary" onClick={() => setTab('kk')} type="button">Lihat Pemetaan KK</button>
+              <button className="secondary" onClick={() => setTab('nik')} type="button">Lihat Pemetaan NIK</button>
+              <button className="secondary" onClick={() => setTab('temuan')} type="button">Lihat Temuan</button>
+            </div>
+          </article>
+        </div>
+
+        <div className="chart-card" style={{ marginTop: '16px' }}>
+          <header>
+            <h3>Cara Kerja Pemetaan</h3>
+          </header>
+          <ul style={{ margin: '10px 0 0', paddingLeft: '18px', fontSize: '13px', color: 'var(--muted)', display: 'grid', gap: '6px' }}>
+            <li><strong>No. KK sama</strong> → kartu keluarga pada Entry Data dan orang tua pada CKG &amp; POSYANDU otomatis menjadi satu kelompok keluarga, termasuk seluruh anak di bawah orang tua tersebut.</li>
+            <li><strong>NIK sama</strong> → NIK kepala keluarga di Entry Data, NIK peserta CKG &amp; POSBINDU, NIK orang tua, dan NIK anak di CKG &amp; POSYANDU saling dihubungkan walau No. KK berbeda/kosong.</li>
+            <li><strong>Anak → Orang Tua → KK</strong> → kunjungan anak (CKG &amp; POSYANDU) terhubung ke keluarga melalui data orang tua, lalu ke Entry Data melalui No. KK/NIK orang tua; peserta dewasa terhubung melalui NIK.</li>
+            <li><strong>Temuan</strong> menandai nama yang berbeda untuk NIK sama, NIK di beberapa KK, NIK/KK tidak 16 digit, NIK kepala/orang tua yang tidak cocok, KK tanpa NIK, anak tanpa orang tua/kunjungan, serta wilayah yang berbeda antar modul.</li>
+            <li>Tab <strong>Pemetaan KK</strong> dan <strong>Pemetaan NIK</strong> menyediakan tombol <strong>Detail</strong> untuk melihat seluruh data terkait; jawaban kuesioner Entry Data dapat dimuat per kartu keluarga di dalam detail.</li>
+          </ul>
+        </div>
+      </>
+    )}
+
+    {tab === 'kk' && (
+      <>
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-4 filter-grid--compact">
+            <label>Pencarian Bebas
+              <input type="text" value={kkSearch} onChange={(e) => setKkSearch(e.target.value)}
+                placeholder="Cari No. KK, NIK, nama, alamat, wilayah, atau temuan..." />
+            </label>
+            <label>Kelurahan
+              <select value={kkKelurahanId} onChange={(e) => setKkKelurahanId(e.target.value)}>
+                <option value="">Semua Kelurahan</option>
+                {kelurahan.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label>Status Keterkaitan
+              <select value={kkRelation} onChange={(e) => setKkRelation(e.target.value)}>
+                <option value="all">Semua</option>
+                <option value="cross">Lintas modul (≥ 2 modul)</option>
+                <option value="all3">Ketiga modul</option>
+                <option value="entry-adult">Entry Data + CKG &amp; POSBINDU</option>
+                <option value="entry-anak">Entry Data + CKG &amp; POSYANDU</option>
+                <option value="adult-anak">CKG &amp; POSBINDU + CKG &amp; POSYANDU</option>
+                <option value="entry">Entry Data</option>
+                <option value="adult">CKG &amp; POSBINDU</option>
+                <option value="anak">CKG &amp; POSYANDU</option>
+                <option value="unlinked">Belum terhubung ke No. KK</option>
+              </select>
+            </label>
+            <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>
+                Menampilkan {kkPaged.items.length > 0 ? `${(kkPaged.safe - 1) * PAGE_SIZE + 1}–${(kkPaged.safe - 1) * PAGE_SIZE + kkPaged.items.length} ` : ''}dari {filteredGroups.length} kelompok{filteredGroups.length !== model.groups.length ? ` (total ${model.groups.length} kelompok)` : ''}{kkPaged.totalPages > 1 ? ` · Halaman ${kkPaged.safe} dari ${kkPaged.totalPages}` : ''}
+              </span>
+              <button className="secondary" type="button" onClick={() => { setKkSearch(''); setKkKelurahanId(''); setKkRelation('all') }}>Reset Filter</button>
+            </div>
+            {kkPaged.totalPages > 1 && (
+              <div className="filter-pager" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button className="secondary" type="button" disabled={kkPaged.safe <= 1} onClick={() => setKkPage(kkPaged.safe - 1)}>← Sebelumnya</button>
+                <span style={{ color: 'var(--muted)' }}>Halaman {kkPaged.safe} dari {kkPaged.totalPages} (per halaman {PAGE_SIZE} kelompok)</span>
+                <button className="secondary" type="button" disabled={kkPaged.safe >= kkPaged.totalPages} onClick={() => setKkPage(kkPaged.safe + 1)}>Berikutnya →</button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="data-table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th style={{ width: '50px' }}>No</th>
+                <th>No. KK</th>
+                <th>Nama Keluarga</th>
+                <th>NIK</th>
+                <th>Wilayah</th>
+                <th>Entry Data</th>
+                <th>CKG &amp; POSBINDU</th>
+                <th>CKG &amp; POSYANDU</th>
+                <th>Keterkaitan</th>
+                <th>Temuan</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredGroups.length === 0 && (
+                <tr><td colSpan={11} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada kelompok KK-NIK yang cocok dengan filter aktif. Ubah kata kunci/filter atau klik Reset Filter.</td></tr>
+              )}
+              {kkPaged.items.map((g, index) => (
+                <tr key={g.key}>
+                  <td style={{ textAlign: 'center', fontWeight: 600 }}>{(kkPaged.safe - 1) * PAGE_SIZE + index + 1}</td>
+                  <td>
+                    {g.kkNumbers.length === 0 && <span style={{ color: 'var(--muted)' }}>—</span>}
+                    {g.kkNumbers.slice(0, 2).map((kk) => <div key={kk} style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{kk}</div>)}
+                    {g.kkNumbers.length > 2 && <small style={{ color: 'var(--muted)' }}>+{g.kkNumbers.length - 2} KK lain</small>}
+                  </td>
+                  <td>
+                    <div style={{ fontWeight: 500 }}>{g.namaUtama}</div>
+                    <small style={{ color: 'var(--muted)' }}>{g.namaList.length} nama · {g.niks.length} NIK</small>
+                  </td>
+                  <td>
+                    {g.niks.length === 0 && <span style={{ color: 'var(--muted)' }}>—</span>}
+                    {g.niks.slice(0, 2).map((nik) => <div key={nik} style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>{nik}</div>)}
+                    {g.niks.length > 2 && <small style={{ color: 'var(--muted)' }}>+{g.niks.length - 2} NIK lain</small>}
+                  </td>
+                  <td style={{ fontSize: '12px' }}>
+                    {g.wilayahLabels.length === 0 ? '-' : g.wilayahLabels.slice(0, 2).map((w) => <div key={w}>{w}</div>)}
+                    {g.wilayahLabels.length > 2 && <small style={{ color: 'var(--muted)' }}>+{g.wilayahLabels.length - 2} lainnya</small>}
+                  </td>
+                  <td>
+                    {g.hasEntry ? <MapChip tone="entry">Entry: {g.cards.length} KK</MapChip> : <span style={{ color: 'var(--muted)' }}>—</span>}
+                  </td>
+                  <td>
+                    {g.hasAdult ? <MapChip tone="adult">CKG &amp; POSBINDU: {g.participants.length} peserta · {g.exams.length} periksa</MapChip> : <span style={{ color: 'var(--muted)' }}>—</span>}
+                  </td>
+                  <td>
+                    {g.hasAnak ? <MapChip tone="anak">CKG &amp; POSYANDU: {g.children.length} anak · {g.visits.length} kunjungan</MapChip> : <span style={{ color: 'var(--muted)' }}>—</span>}
+                  </td>
+                  <td style={{ fontSize: '12px' }}>
+                    {g.linkMethods.length > 0
+                      ? g.linkMethods.map((m) => <div key={m} style={{ marginBottom: '3px' }}>{m}</div>)
+                      : <span style={{ color: 'var(--muted)' }}>{g.moduleCount > 1 ? 'Terhubung tidak langsung' : 'Satu modul'}</span>}
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    {g.findings.length > 0 ? <MapChip tone={g.findings.some((f) => f.severity === 'tinggi') ? 'danger' : g.findings.some((f) => f.severity === 'sedang') ? 'warn' : 'muted'}>{g.findings.length} temuan</MapChip> : <span style={{ color: 'var(--muted)' }}>—</span>}
+                  </td>
+                  <td>
+                    <button className="text-button btn-detail" onClick={() => openGroupDetail(g.key)} type="button">Detail</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {kkPaged.totalPages > 1 && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', padding: '16px', flexWrap: 'wrap', borderTop: '1px solid var(--line)' }}>
+              <button className="secondary" type="button" disabled={kkPaged.safe <= 1} onClick={() => setKkPage(kkPaged.safe - 1)}>← Sebelumnya</button>
+              <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Halaman {kkPaged.safe} dari {kkPaged.totalPages}</span>
+              <button className="secondary" type="button" disabled={kkPaged.safe >= kkPaged.totalPages} onClick={() => setKkPage(kkPaged.safe + 1)}>Berikutnya →</button>
+            </div>
+          )}
+        </div>
+      </>
+    )}
+
+    {tab === 'nik' && (
+      <>
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-4 filter-grid--compact">
+            <label>Pencarian Bebas
+              <input type="text" value={nikSearch} onChange={(e) => setNikSearch(e.target.value)}
+                placeholder="Cari NIK, nama, atau No. KK..." />
+            </label>
+            <label>Kehadiran Modul
+              <select value={nikModule} onChange={(e) => setNikModule(e.target.value)}>
+                <option value="all">Semua NIK</option>
+                <option value="cross">Lintas modul (≥ 2 modul)</option>
+                <option value="all3">Ketiga modul</option>
+                <option value="entry">Ada di Entry Data</option>
+                <option value="adult">Ada di CKG &amp; POSBINDU</option>
+                <option value="anak">Ada di CKG &amp; POSYANDU</option>
+                <option value="nokk">Belum terhubung No. KK</option>
+              </select>
+            </label>
+            <label>Peran
+              <select value={nikPeran} onChange={(e) => setNikPeran(e.target.value)}>
+                <option value="all">Semua peran</option>
+                <option value="kepala">Kepala Keluarga (Entry Data)</option>
+                <option value="adult">Peserta CKG &amp; POSBINDU</option>
+                <option value="ortu">Orang Tua (CKG &amp; POSYANDU)</option>
+                <option value="anak">Anak (CKG &amp; POSYANDU)</option>
+              </select>
+            </label>
+            <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>
+                Menampilkan {nikPaged.items.length > 0 ? `${(nikPaged.safe - 1) * PAGE_SIZE + 1}–${(nikPaged.safe - 1) * PAGE_SIZE + nikPaged.items.length} ` : ''}dari {filteredNikRows.length} NIK{nikPaged.totalPages > 1 ? ` · Halaman ${nikPaged.safe} dari ${nikPaged.totalPages}` : ''}
+              </span>
+              <button className="secondary" type="button" onClick={() => { setNikSearch(''); setNikModule('all'); setNikPeran('all') }}>Reset Filter</button>
+            </div>
+            {nikPaged.totalPages > 1 && (
+              <div className="filter-pager" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button className="secondary" type="button" disabled={nikPaged.safe <= 1} onClick={() => setNikPage(nikPaged.safe - 1)}>← Sebelumnya</button>
+                <span style={{ color: 'var(--muted)' }}>Halaman {nikPaged.safe} dari {nikPaged.totalPages} (per halaman {PAGE_SIZE} NIK)</span>
+                <button className="secondary" type="button" disabled={nikPaged.safe >= nikPaged.totalPages} onClick={() => setNikPage(nikPaged.safe + 1)}>Berikutnya →</button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="data-table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th style={{ width: '50px' }}>No</th>
+                <th>NIK</th>
+                <th>Nama</th>
+                <th>No. KK</th>
+                <th>Peran &amp; Modul</th>
+                <th>Jumlah Data</th>
+                <th>Temuan</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredNikRows.length === 0 && (
+                <tr><td colSpan={8} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada NIK yang cocok dengan filter aktif. Ubah kata kunci/filter atau klik Reset Filter.</td></tr>
+              )}
+              {nikPaged.items.map((row, index) => (
+                <tr key={row.nik}>
+                  <td style={{ textAlign: 'center', fontWeight: 600 }}>{(nikPaged.safe - 1) * PAGE_SIZE + index + 1}</td>
+                  <td style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{row.nik}</td>
+                  <td>
+                    <div style={{ fontWeight: 500 }}>{row.namaUtama}</div>
+                    {new Set(row.namaList.map((n) => mapNorm(n.nama))).size > 1 && <small style={{ color: '#b45309' }}>nama berbeda antar sumber</small>}
+                  </td>
+                  <td style={{ fontSize: '12px' }}>{row.kkNumbers.length ? row.kkNumbers.join(', ') : <span style={{ color: 'var(--muted)' }}>Belum terhubung</span>}</td>
+                  <td>
+                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                      {row.hasEntry && <MapChip tone="entry">Entry Data</MapChip>}
+                      {row.hasAdult && <MapChip tone="adult">CKG &amp; POSBINDU</MapChip>}
+                      {row.hasAnak && <MapChip tone="anak">CKG &amp; POSYANDU</MapChip>}
+                    </div>
+                    <small style={{ color: 'var(--muted)', display: 'block', marginTop: '3px' }}>{row.peran.join(' · ')}</small>
+                  </td>
+                  <td style={{ fontSize: '12px' }}>
+                    {row.entryCards.length > 0 && <div>Entry: {row.entryCards.length} kartu KK</div>}
+                    {row.adultParticipants.length > 0 && <div>CKG &amp; POSBINDU: {row.adultParticipants.length} peserta · {row.adultExamCount} periksa</div>}
+                    {row.parents.length > 0 && <div>Orang tua: {row.parents.length} data</div>}
+                    {row.children.length > 0 && <div>Anak: {row.children.length} data · {row.childVisitCount} kunjungan</div>}
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    {row.findings.length > 0 ? <MapChip tone={row.findings.some((f) => f.severity === 'tinggi') ? 'danger' : row.findings.some((f) => f.severity === 'sedang') ? 'warn' : 'muted'}>{row.findings.length} temuan</MapChip> : <span style={{ color: 'var(--muted)' }}>—</span>}
+                  </td>
+                  <td>
+                    <button className="text-button btn-detail" onClick={() => openNikDetail(row.nik)} type="button">Detail</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {nikPaged.totalPages > 1 && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', padding: '16px', flexWrap: 'wrap', borderTop: '1px solid var(--line)' }}>
+              <button className="secondary" type="button" disabled={nikPaged.safe <= 1} onClick={() => setNikPage(nikPaged.safe - 1)}>← Sebelumnya</button>
+              <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Halaman {nikPaged.safe} dari {nikPaged.totalPages}</span>
+              <button className="secondary" type="button" disabled={nikPaged.safe >= nikPaged.totalPages} onClick={() => setNikPage(nikPaged.safe + 1)}>Berikutnya →</button>
+            </div>
+          )}
+        </div>
+      </>
+    )}
+
+    {tab === 'temuan' && (
+      <>
+        <div className="stat-grid">
+          <article className="stat-card"><span className="stat-icon coral">🔴</span><div><p>Temuan Tinggi</p><strong>{model.stats.findingsBySeverity.tinggi}</strong><small>Perlu penanganan/verifikasi</small></div></article>
+          <article className="stat-card"><span className="stat-icon gold">🟠</span><div><p>Temuan Sedang</p><strong>{model.stats.findingsBySeverity.sedang}</strong><small>Perbedaan data antar sumber</small></div></article>
+          <article className="stat-card"><span className="stat-icon blue">🔵</span><div><p>Informasi</p><strong>{model.stats.findingsBySeverity.info}</strong><small>Kelengkapan data</small></div></article>
+          <article className="stat-card"><span className="stat-icon purple">📋</span><div><p>Kelompok Terdampak</p><strong>{model.stats.groupsWithFindings}</strong><small>Dari {model.stats.totalGroups} kelompok</small></div></article>
+        </div>
+        <div className="form-section filter-panel--compact">
+          <div className="filter-grid cols-4 filter-grid--compact">
+            <label>Pencarian Bebas
+              <input type="text" value={temuanSearch} onChange={(e) => setTemuanSearch(e.target.value)}
+                placeholder="Cari judul temuan, detail, No. KK, NIK, atau nama..." />
+            </label>
+            <label>Kategori Temuan
+              <select value={temuanKategori} onChange={(e) => setTemuanKategori(e.target.value)}>
+                <option value="all">Semua kategori</option>
+                {Object.entries(PEMETAAN_CATEGORY_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            <label>Tingkat
+              <select value={temuanSeverity} onChange={(e) => setTemuanSeverity(e.target.value)}>
+                <option value="all">Semua tingkat</option>
+                <option value="tinggi">Tinggi</option>
+                <option value="sedang">Sedang</option>
+                <option value="info">Info</option>
+              </select>
+            </label>
+            <div className="filter-summary" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+              <span className="filter-meta" style={{ color: 'var(--muted)' }}>
+                Menampilkan {temuanPaged.items.length > 0 ? `${(temuanPaged.safe - 1) * PAGE_SIZE + 1}–${(temuanPaged.safe - 1) * PAGE_SIZE + temuanPaged.items.length} ` : ''}dari {filteredFindings.length} temuan{filteredFindings.length !== model.findings.length ? ` (total ${model.findings.length} temuan)` : ''}{temuanPaged.totalPages > 1 ? ` · Halaman ${temuanPaged.safe} dari ${temuanPaged.totalPages}` : ''}
+              </span>
+              <button className="secondary" type="button" onClick={() => { setTemuanSearch(''); setTemuanKategori('all'); setTemuanSeverity('all') }}>Reset Filter</button>
+            </div>
+            {temuanPaged.totalPages > 1 && (
+              <div className="filter-pager" style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button className="secondary" type="button" disabled={temuanPaged.safe <= 1} onClick={() => setTemuanPage(temuanPaged.safe - 1)}>← Sebelumnya</button>
+                <span style={{ color: 'var(--muted)' }}>Halaman {temuanPaged.safe} dari {temuanPaged.totalPages} (per halaman {PAGE_SIZE} temuan)</span>
+                <button className="secondary" type="button" disabled={temuanPaged.safe >= temuanPaged.totalPages} onClick={() => setTemuanPage(temuanPaged.safe + 1)}>Berikutnya →</button>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="data-table-container">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th style={{ width: '50px' }}>No</th>
+                <th>Tingkat</th>
+                <th>Kategori</th>
+                <th>Temuan</th>
+                <th>No. KK / NIK</th>
+                <th>Keluarga</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredFindings.length === 0 && (
+                <tr><td colSpan={7} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada temuan yang cocok dengan filter aktif.</td></tr>
+              )}
+              {temuanPaged.items.map((finding, index) => {
+                const group = groupByKey(finding.groupKey)
+                return (
+                  <tr key={finding.id}>
+                    <td style={{ textAlign: 'center', fontWeight: 600 }}>{(temuanPaged.safe - 1) * PAGE_SIZE + index + 1}</td>
+                    <td><MapChip tone={severityTone(finding.severity)}>{severityLabel(finding.severity)}</MapChip></td>
+                    <td style={{ fontSize: '12.5px' }}>{finding.kategoriLabel}</td>
+                    <td>
+                      <div style={{ fontWeight: 600, fontSize: '13px' }}>{finding.judul}</div>
+                      <small style={{ color: 'var(--muted)', display: 'block', marginTop: '2px', lineHeight: 1.45 }}>{finding.detail}</small>
+                    </td>
+                    <td style={{ fontSize: '12px' }}>
+                      {finding.kk && <div>KK: {finding.kk}</div>}
+                      {finding.nik && <div>NIK: {finding.nik}</div>}
+                      {!finding.kk && !finding.nik && <span style={{ color: 'var(--muted)' }}>—</span>}
+                    </td>
+                    <td style={{ fontSize: '12.5px' }}>{group?.namaUtama ?? '-'}</td>
+                    <td>
+                      <button className="text-button btn-detail" onClick={() => openGroupDetail(finding.groupKey)} type="button">Detail</button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          {temuanPaged.totalPages > 1 && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', padding: '16px', flexWrap: 'wrap', borderTop: '1px solid var(--line)' }}>
+              <button className="secondary" type="button" disabled={temuanPaged.safe <= 1} onClick={() => setTemuanPage(temuanPaged.safe - 1)}>← Sebelumnya</button>
+              <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Halaman {temuanPaged.safe} dari {temuanPaged.totalPages}</span>
+              <button className="secondary" type="button" disabled={temuanPaged.safe >= temuanPaged.totalPages} onClick={() => setTemuanPage(temuanPaged.safe + 1)}>Berikutnya →</button>
+            </div>
+          )}
+        </div>
+      </>
+    )}
+
+    {/* ==================== DETAIL KELUARGA (KK) ==================== */}
+    {viewGroupKey && (() => {
+      const group = model.groupsByKey.get(viewGroupKey)
+      if (!group) return null
+      return (
+        <div className="modal-overlay" onClick={() => { setViewGroupKey(null); setAnswerState(null) }} role="presentation">
+          <div
+            className="modal-content"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            style={{ maxWidth: '1080px', width: '97%', margin: '30px auto', background: 'var(--paper)', borderRadius: '14px', padding: '22px 24px', maxHeight: '88vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'flex-start', marginBottom: '14px' }}>
+              <div>
+                <p className="eyebrow" style={{ margin: 0 }}>DETAIL PEMETAAN KELUARGA (VIEW ONLY)</p>
+                <h3 style={{ margin: '4px 0 4px' }}>{group.namaUtama} — {group.kkNumbers.length ? `KK ${group.kkNumbers.join(', ')}` : 'Belum terhubung ke No. KK'}</h3>
+                <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>{group.narrative}</p>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
+                  {group.hasEntry && <MapChip tone="entry">Entry Data: {group.cards.length} kartu KK · {new Set(group.cards.map((c) => c.entry_id)).size} entry</MapChip>}
+                  {group.hasAdult && <MapChip tone="adult">CKG &amp; POSBINDU: {group.participants.length} peserta · {group.exams.length} pemeriksaan</MapChip>}
+                  {group.hasAnak && <MapChip tone="anak">CKG &amp; POSYANDU: {group.parents.length} orang tua · {group.children.length} anak · {group.visits.length} kunjungan</MapChip>}
+                  {group.findings.length > 0 && <MapChip tone={group.findings.some((f) => f.severity === 'tinggi') ? 'danger' : group.findings.some((f) => f.severity === 'sedang') ? 'warn' : 'muted'}>{group.findings.length} temuan</MapChip>}
+                </div>
+              </div>
+              <button className="secondary" onClick={() => { setViewGroupKey(null); setAnswerState(null) }} type="button">Tutup</button>
+            </div>
+
+            <MapSection title="Ringkasan Keterkaitan">
+              <MapFields>
+                <MapField label="No. Kartu Keluarga" value={group.kkNumbers.length ? group.kkNumbers.join(', ') : '-'} />
+                <MapField label="NIK Terkait" value={group.niks.length ? group.niks.join(', ') : '-'} />
+                <MapField label="Nama-Nama Terkait" value={group.namaList.length ? group.namaList.join(' · ') : '-'} />
+                <MapField label="Alamat" value={group.alamatList.length ? group.alamatList.join(' | ') : '-'} />
+                <MapField label="Wilayah" value={group.wilayahLabels.length ? group.wilayahLabels.join(' | ') : '-'} />
+                <MapField label="Metode Keterkaitan" value={group.linkMethods.length ? group.linkMethods.join('; ') : (group.moduleCount > 1 ? 'Terhubung tidak langsung (rantai KK/NIK)' : 'Hanya satu modul')} />
+              </MapFields>
+              <div style={{ marginTop: '10px', overflowX: 'auto' }}>
+                <table className="data-table" style={{ fontSize: '12.5px' }}>
+                  <thead><tr><th>NIK</th><th>Nama</th><th>Peran / Modul</th><th>Data</th></tr></thead>
+                  <tbody>
+                    {model.nikRows.filter((row) => row.groupKey === group.key).map((row) => (
+                      <tr key={row.nik}>
+                        <td style={{ fontWeight: 600 }}>{row.nik}</td>
+                        <td>{row.namaUtama}</td>
+                        <td>{row.peran.join(' · ')}</td>
+                        <td>{row.ringkasan}</td>
+                      </tr>
+                    ))}
+                    {group.niks.length === 0 && <tr><td colSpan={4} style={{ color: 'var(--muted)' }}>Belum ada NIK pada data kelompok ini.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </MapSection>
+
+            {group.findings.length > 0 && (
+              <MapSection title="Temuan / Anomali Kelompok" count={group.findings.length}>
+                <ul style={{ margin: 0, paddingLeft: '18px', display: 'grid', gap: '6px', fontSize: '12.5px' }}>
+                  {group.findings.map((finding) => (
+                    <li key={finding.id}>
+                      <MapChip tone={severityTone(finding.severity)}>{severityLabel(finding.severity)}</MapChip>{' '}
+                      <strong>{finding.judul}</strong>
+                      <div style={{ color: 'var(--muted)', marginTop: '2px' }}>{finding.detail}</div>
+                    </li>
+                  ))}
+                </ul>
+              </MapSection>
+            )}
+
+            <MapSection title="Data Entry Data" count={group.cards.length}>
+              {group.cards.length === 0 && <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>Tidak ada data Entry Data untuk kelompok ini.</p>}
+              {group.cards.map((card) => {
+                const entry = model.entriesById.get(card.entry_id)
+                const officer = entry ? model.officersById.get(entry.officer_id) : undefined
+                const answersOpen = answerState?.cardId === card.id
+                return (
+                  <div key={card.id} style={{ border: '1px solid var(--line)', borderRadius: '8px', padding: '12px', marginBottom: '10px', background: '#fcfdff' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '8px' }}>
+                      <div>
+                        <MapChip tone="entry">Entry #{entry?.entry_number ?? '-'} · {entry?.entry_date ?? '-'}</MapChip>{' '}
+                        <span style={{ fontSize: '12.5px', color: 'var(--muted)' }}>Petugas: {officer?.full_name ?? officer?.username ?? entry?.officer_id ?? '-'} · {wilayahText(entry?.kelurahan_id, entry?.rw_id, entry?.rt_id)}</span>
+                      </div>
+                      <button className="text-button btn-detail" type="button" onClick={() => { if (answersOpen) setAnswerState(null); else void loadCardAnswers(card.id) }}>
+                        {answersOpen ? 'Tutup Jawaban Kuesioner' : 'Lihat Jawaban Kuesioner'}
+                      </button>
+                    </div>
+                    <MapFields>
+                      <MapField label="No. KK" value={card.kk_number || '-'} />
+                      <MapField label="Kepala Keluarga" value={card.kepala_keluarga || '-'} />
+                      <MapField label="NIK Kepala Keluarga" value={card.nik_kepala_keluarga || '-'} />
+                      <MapField label="Alamat" value={card.address || '-'} />
+                      <MapField label="Total Jiwa" value={PEMETAAN_DASH(card.total_jiwa)} />
+                      <MapField label="Jiwa Menetap" value={PEMETAAN_DASH(card.jiwa_menetap)} />
+                      <MapField label="Total Jamban" value={PEMETAAN_DASH(card.jamban_count)} />
+                      <MapField label="Urutan KK dalam Entry" value={PEMETAAN_DASH(card.kk_sequence)} />
+                    </MapFields>
+                    {answersOpen && (
+                      <div style={{ marginTop: '10px', borderTop: '1px dashed var(--line)', paddingTop: '10px', fontSize: '12.5px' }}>
+                        {answerState?.loading && <span style={{ color: 'var(--muted)' }}>Memuat jawaban kuesioner…</span>}
+                        {answerState?.error && <span style={{ color: '#b91c1c' }}>Gagal memuat jawaban: {answerState.error}</span>}
+                        {answerState && !answerState.loading && !answerState.error && answerState.answers && (
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px 18px' }}>
+                            {Object.keys(questionnaireData).map((pillar) => {
+                              const rows = questionnaireData[pillar].filter((q) => answerState.answers?.has(q.code))
+                              if (rows.length === 0) return null
+                              return (
+                                <div key={pillar}>
+                                  <strong style={{ display: 'block', marginBottom: '4px' }}>{PEMETAAN_PILLAR_LABELS[pillar] ?? pillar}</strong>
+                                  <ul style={{ margin: 0, paddingLeft: '16px', display: 'grid', gap: '2px' }}>
+                                    {rows.map((q) => (
+                                      <li key={q.code}><span style={{ color: 'var(--muted)' }}>{q.text}:</span> <strong>{answerState.answers?.get(q.code) ? 'Ya' : 'Tidak'}</strong></li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )
+                            })}
+                            {answerState.answers.size === 0 && <span style={{ color: 'var(--muted)' }}>Belum ada jawaban kuesioner untuk kartu keluarga ini.</span>}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </MapSection>
+
+            <MapSection title="Data CKG & POSBINDU (Dewasa)" count={group.participants.length}>
+              {group.participants.length === 0 && <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>Tidak ada peserta CKG &amp; POSBINDU yang terhubung ke kelompok ini.</p>}
+              {group.participants.map((participant) => {
+                const pExams = group.exams.filter((ex) => ex.participant_id === participant.id)
+                return (
+                  <div key={participant.id} style={{ border: '1px solid var(--line)', borderRadius: '8px', padding: '12px', marginBottom: '10px', background: '#fcfdff' }}>
+                    <div style={{ marginBottom: '8px' }}>
+                      <MapChip tone="adult">Peserta · {participant.full_name || '-'}</MapChip>{' '}
+                      <span style={{ fontSize: '12.5px', color: 'var(--muted)' }}>{pExams.length} pemeriksaan · Posyandu {model.posyanduById.get(participant.posyandu_id)?.name ?? '-'}</span>
+                    </div>
+                    <MapFields>
+                      <MapField label="NIK" value={participant.nik || '-'} />
+                      <MapField label="Tanggal Lahir / Umur" value={`${PEMETAAN_DASH(participant.birth_date)} (${mapAgeText(participant.birth_date, new Date().toISOString().slice(0, 10))})`} />
+                      <MapField label="Jenis Kelamin" value={PEMETAAN_DASH(participant.gender)} />
+                      <MapField label="Pendidikan" value={PEMETAAN_DASH(participant.education_level)} />
+                      <MapField label="Pekerjaan" value={PEMETAAN_DASH(participant.occupation)} />
+                      <MapField label="Golongan Darah" value={PEMETAAN_DASH(participant.blood_type)} />
+                      <MapField label="No. Telp/HP" value={PEMETAAN_DASH(participant.phone)} />
+                      <MapField label="Alamat" value={PEMETAAN_DASH(participant.address)} />
+                      <MapField label="Posyandu / Wilayah" value={`${model.posyanduById.get(participant.posyandu_id)?.name ?? '-'} · ${participant.wilayah || '-'}`} />
+                      <MapField label="Kelurahan / RW / RT" value={wilayahText(participant.kelurahan_id, participant.rw_id, participant.rt_id)} />
+                    </MapFields>
+                    {pExams.length > 0 && (
+                      <div style={{ marginTop: '10px', overflowX: 'auto' }}>
+                        <table className="data-table" style={{ fontSize: '12px' }}>
+                          <thead>
+                            <tr>
+                              <th>Tanggal</th><th>Sasaran</th><th>BB</th><th>TB</th><th>LP</th><th>LiLA</th><th>TD</th><th>Gula</th><th>Kolesterol</th><th>Asam Urat</th>
+                              <th>Merokok</th><th>Olahraga</th><th>Karies</th><th>Kacamata</th><th>Pendengaran</th><th>Kemandirian / Skrining</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {pExams.map((exam) => (
+                              <tr key={exam.id}>
+                                <td style={{ whiteSpace: 'nowrap' }}>{exam.exam_date || '-'}</td>
+                                <td>{exam.patient_target || '-'}</td>
+                                <td>{PEMETAAN_DASH(exam.weight_kg)}</td>
+                                <td>{PEMETAAN_DASH(exam.height_cm)}</td>
+                                <td>{PEMETAAN_DASH(exam.waist_cm)}</td>
+                                <td>{PEMETAAN_DASH(exam.arm_cm)}</td>
+                                <td>{exam.bp_sistolik && exam.bp_diastolik ? `${exam.bp_sistolik}/${exam.bp_diastolik}` : '-'}</td>
+                                <td>{exam.blood_sugar_result ?? '-'}{exam.blood_sugar_type ? ` (${exam.blood_sugar_type})` : ''}</td>
+                                <td>{PEMETAAN_DASH(exam.cholesterol)}</td>
+                                <td>{PEMETAAN_DASH(exam.uric_acid)}</td>
+                                <td>{PEMETAAN_DASH(exam.smoking_status)}</td>
+                                <td>{PEMETAAN_DASH(exam.exercise)}</td>
+                                <td>{PEMETAAN_DASH(exam.dental_caries)}{exam.caries_count ? ` (${exam.caries_count})` : ''}</td>
+                                <td>{PEMETAAN_DASH(exam.uses_glasses)}</td>
+                                <td>{[exam.hearing_left ? `Kiri: ${exam.hearing_left}` : '', exam.hearing_right ? `Kanan: ${exam.hearing_right}` : ''].filter(Boolean).join(' · ') || '-'}</td>
+                                <td>{[exam.independence_level ? (POSYANDU_INDEPENDENCE_LABELS[String(exam.independence_level)] || exam.independence_level) : '', exam.elderly_screening_result].filter(Boolean).join(' · ') || '-'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </MapSection>
+
+            <MapSection title="Data CKG & POSYANDU (Anak)" count={group.children.length}>
+              {group.parents.length > 0 && (
+                <div style={{ marginBottom: '12px' }}>
+                  <strong style={{ fontSize: '13px', display: 'block', marginBottom: '6px' }}>Orang Tua / Wali ({group.parents.length})</strong>
+                  {group.parents.map((parent) => (
+                    <div key={parent.id} style={{ border: '1px solid var(--line)', borderRadius: '8px', padding: '10px', marginBottom: '8px', background: '#fcfdff' }}>
+                      <MapFields>
+                        <MapField label="Nama Orang Tua" value={parent.full_name || '-'} />
+                        <MapField label="NIK Orang Tua" value={parent.nik || '-'} />
+                        <MapField label="No. KK" value={parent.kk_number || '-'} />
+                        <MapField label="No. HP" value={parent.phone || '-'} />
+                        <MapField label="Alamat" value={parent.address || '-'} />
+                      </MapFields>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {group.children.length === 0 && <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>Tidak ada data anak CKG &amp; POSYANDU yang terhubung ke kelompok ini.</p>}
+              {group.children.length > 0 && <strong style={{ fontSize: '13px', display: 'block', marginBottom: '6px' }}>Anak ({group.children.length})</strong>}
+              {group.children.map((child) => {
+                const parent = child.parent_id ? model.parentsById.get(child.parent_id) : undefined
+                const cVisits = group.visits.filter((v) => v.child_id === child.id)
+                return (
+                  <div key={child.id} style={{ border: '1px solid var(--line)', borderRadius: '8px', padding: '12px', marginBottom: '10px', background: '#fcfdff' }}>
+                    <div style={{ marginBottom: '8px' }}>
+                      <MapChip tone="anak">Anak · {child.full_name || '-'}</MapChip>{' '}
+                      <span style={{ fontSize: '12.5px', color: 'var(--muted)' }}>{cVisits.length} kunjungan · Orang tua: {parent?.full_name || '-'}</span>
+                    </div>
+                    <MapFields>
+                      <MapField label="NIK Anak" value={child.nik || '-'} />
+                      <MapField label="Tanggal Lahir / Umur" value={`${PEMETAAN_DASH(child.birth_date)} (${mapAgeText(child.birth_date, new Date().toISOString().slice(0, 10))})`} />
+                      <MapField label="Jenis Kelamin" value={PEMETAAN_DASH(child.gender)} />
+                      <MapField label="Anak-ke" value={PEMETAAN_DASH(child.child_order)} />
+                      <MapField label="Usia Hamil (minggu)" value={PEMETAAN_DASH(child.pregnancy_age)} />
+                      <MapField label="Berat Lahir (kg)" value={PEMETAAN_DASH(child.birth_weight_kg)} />
+                      <MapField label="Panjang Lahir (cm)" value={PEMETAAN_DASH(child.birth_length_cm)} />
+                      <MapField label="Lingkar Kepala Lahir (cm)" value={PEMETAAN_DASH(child.birth_head_circ_cm)} />
+                      <MapField label="KIA / KIA Bayi Kecil / IMD" value={`${PEMETAAN_DASH(child.kia)} / ${PEMETAAN_DASH(child.kia_small_baby)} / ${PEMETAAN_DASH(child.imd)}`} />
+                      <MapField label="Orang Tua / No. KK" value={`${parent?.full_name || '-'} (${parent?.nik || '-'}) · KK ${parent?.kk_number || '-'}`} />
+                      <MapField label="HP Orang Tua / Alamat" value={`${parent?.phone || '-'} · ${parent?.address || '-'}`} />
+                    </MapFields>
+                    {cVisits.length > 0 && (
+                      <div style={{ marginTop: '10px', overflowX: 'auto' }}>
+                        <table className="data-table" style={{ fontSize: '12px' }}>
+                          <thead>
+                            <tr>
+                              <th>Tanggal</th><th>Status</th><th>Sasaran</th><th>Posyandu</th><th>TB/PB</th><th>BB</th><th>LiLA</th><th>Lingkar Kepala</th>
+                              <th>Vit A</th><th>ASI 1–6</th><th>Imunisasi</th><th>Karies</th><th>Daya Dengar</th><th>Daya Lihat</th><th>Batuk (TB)</th><th>Kusta / Scabies</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {cVisits.map((visit) => (
+                              <tr key={visit.id}>
+                                <td style={{ whiteSpace: 'nowrap' }}>{visit.exam_date || '-'}</td>
+                                <td>{visit.status === 'draft' ? 'DRAFT' : 'FINAL'}</td>
+                                <td>{visit.patient_target || '-'}</td>
+                                <td>{model.posyanduById.get(visit.posyandu_id)?.name ?? '-'}</td>
+                                <td>{PEMETAAN_DASH(visit.body_length_cm)}</td>
+                                <td>{PEMETAAN_DASH(visit.weight_kg)}</td>
+                                <td>{PEMETAAN_DASH(visit.arm_cm)}</td>
+                                <td>{PEMETAAN_DASH(visit.head_circ_cm)}</td>
+                                <td>{PEMETAAN_DASH(visit.vitamin_a)}</td>
+                                <td>{[1, 2, 3, 4, 5, 6].map((n) => visit[`asi_month_${n}`] === 'Ya' ? n : '').filter(Boolean).join(',') || '-'}</td>
+                                <td>{PEMETAAN_DASH(visit.immunization)}</td>
+                                <td>{PEMETAAN_DASH(visit.caries_count)}</td>
+                                <td>{PEMETAAN_DASH(visit.hearing_ability)}</td>
+                                <td>{PEMETAAN_DASH(visit.vision_ability)}</td>
+                                <td>{PEMETAAN_DASH(visit.cough_status)}</td>
+                                <td>{[visit.leprosy_status && visit.leprosy_status !== 'Tidak Ada' ? `Kusta: ${visit.leprosy_status}` : '', visit.scabies_status && visit.scabies_status !== 'Tidak Ada' ? `Scabies: ${visit.scabies_status}` : ''].filter(Boolean).join(' · ') || '-'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </MapSection>
+          </div>
+        </div>
+      )
+    })()}
+
+    {/* ==================== DETAIL NIK ==================== */}
+    {viewNik && (() => {
+      const row = model.nikRows.find((item) => item.nik === viewNik)
+      if (!row) return null
+      const group = model.groupsByKey.get(row.groupKey)
+      return (
+        <div className="modal-overlay" onClick={() => setViewNik(null)} role="presentation">
+          <div
+            className="modal-content"
+            onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            style={{ maxWidth: '1000px', width: '97%', margin: '30px auto', background: 'var(--paper)', borderRadius: '14px', padding: '22px 24px', maxHeight: '88vh', overflowY: 'auto', boxShadow: '0 20px 60px rgba(0,0,0,0.25)' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'flex-start', marginBottom: '14px' }}>
+              <div>
+                <p className="eyebrow" style={{ margin: 0 }}>DETAIL PEMETAAN NIK (VIEW ONLY)</p>
+                <h3 style={{ margin: '4px 0 4px' }}>{row.namaUtama} — NIK {row.nik}</h3>
+                <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>{row.ringkasan}</p>
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
+                  {row.hasEntry && <MapChip tone="entry">Entry Data: {row.entryCards.length} kartu KK</MapChip>}
+                  {row.hasAdult && <MapChip tone="adult">CKG &amp; POSBINDU: {row.adultExamCount} pemeriksaan</MapChip>}
+                  {row.hasAnak && <MapChip tone="anak">CKG &amp; POSYANDU: {row.childVisitCount} kunjungan anak</MapChip>}
+                  {row.findings.length > 0 && <MapChip tone={row.findings.some((f) => f.severity === 'tinggi') ? 'danger' : row.findings.some((f) => f.severity === 'sedang') ? 'warn' : 'muted'}>{row.findings.length} temuan</MapChip>}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {group && <button className="secondary" onClick={() => { setViewNik(null); openGroupDetail(group.key) }} type="button">Buka Detail Keluarga</button>}
+                <button className="secondary" onClick={() => setViewNik(null)} type="button">Tutup</button>
+              </div>
+            </div>
+
+            <MapSection title="Identitas & Wujud NIK di Setiap Modul">
+              <MapFields>
+                <MapField label="NIK" value={row.nik} />
+                <MapField label="Nama Utama" value={row.namaUtama} />
+                <MapField label="No. KK" value={row.kkNumbers.length ? row.kkNumbers.join(', ') : 'Belum terhubung ke No. KK'} />
+                <MapField label="Peran" value={row.peran.join(' · ') || '-'} />
+              </MapFields>
+              {row.namaList.length > 0 && (
+                <ul style={{ margin: '10px 0 0', paddingLeft: '18px', display: 'grid', gap: '4px', fontSize: '12.5px' }}>
+                  {row.namaList.map((item, idx) => <li key={`${item.modul}-${idx}`}><strong>{item.modul}:</strong> {item.nama || '-'}</li>)}
+                </ul>
+              )}
+              {group && <p style={{ margin: '10px 0 0', fontSize: '12.5px', color: 'var(--muted)' }}>{group.narrative}</p>}
+            </MapSection>
+
+            {row.findings.length > 0 && (
+              <MapSection title="Temuan / Anomali NIK" count={row.findings.length}>
+                <ul style={{ margin: 0, paddingLeft: '18px', display: 'grid', gap: '6px', fontSize: '12.5px' }}>
+                  {row.findings.map((finding) => (
+                    <li key={finding.id}>
+                      <MapChip tone={severityTone(finding.severity)}>{severityLabel(finding.severity)}</MapChip>{' '}
+                      <strong>{finding.judul}</strong>
+                      <div style={{ color: 'var(--muted)', marginTop: '2px' }}>{finding.detail}</div>
+                    </li>
+                  ))}
+                </ul>
+              </MapSection>
+            )}
+
+            {row.entryCards.length > 0 && (
+              <MapSection title="Sebagai Kepala Keluarga di Entry Data" count={row.entryCards.length}>
+                {row.entryCards.map((card) => {
+                  const entry = model.entriesById.get(card.entry_id)
+                  const officer = entry ? model.officersById.get(entry.officer_id) : undefined
+                  return (
+                    <div key={card.id} style={{ border: '1px solid var(--line)', borderRadius: '8px', padding: '10px', marginBottom: '8px', background: '#fcfdff' }}>
+                      <div style={{ marginBottom: '6px' }}><MapChip tone="entry">Entry #{entry?.entry_number ?? '-'} · {entry?.entry_date ?? '-'}</MapChip> <span style={{ fontSize: '12px', color: 'var(--muted)' }}>Petugas: {officer?.full_name ?? officer?.username ?? '-'}</span></div>
+                      <MapFields>
+                        <MapField label="No. KK" value={card.kk_number || '-'} />
+                        <MapField label="Kepala Keluarga" value={card.kepala_keluarga || '-'} />
+                        <MapField label="Alamat" value={card.address || '-'} />
+                        <MapField label="Total Jiwa / Menetap / Jamban" value={`${PEMETAAN_DASH(card.total_jiwa)} / ${PEMETAAN_DASH(card.jiwa_menetap)} / ${PEMETAAN_DASH(card.jamban_count)}`} />
+                        <MapField label="Wilayah" value={wilayahText(entry?.kelurahan_id, entry?.rw_id, entry?.rt_id)} />
+                      </MapFields>
+                    </div>
+                  )
+                })}
+              </MapSection>
+            )}
+
+            {row.adultParticipants.length > 0 && (
+              <MapSection title="Sebagai Peserta CKG & POSBINDU (Dewasa)" count={row.adultParticipants.length}>
+                {row.adultParticipants.map((participant) => {
+                  const pExams = (group?.exams ?? []).filter((ex) => ex.participant_id === participant.id)
+                  return (
+                    <div key={participant.id} style={{ border: '1px solid var(--line)', borderRadius: '8px', padding: '10px', marginBottom: '8px', background: '#fcfdff' }}>
+                      <MapFields>
+                        <MapField label="Nama" value={participant.full_name || '-'} />
+                        <MapField label="Tanggal Lahir / Umur" value={`${PEMETAAN_DASH(participant.birth_date)} (${mapAgeText(participant.birth_date, new Date().toISOString().slice(0, 10))})`} />
+                        <MapField label="Jenis Kelamin" value={PEMETAAN_DASH(participant.gender)} />
+                        <MapField label="Pendidikan / Pekerjaan" value={`${PEMETAAN_DASH(participant.education_level)} / ${PEMETAAN_DASH(participant.occupation)}`} />
+                        <MapField label="Golongan Darah / HP" value={`${PEMETAAN_DASH(participant.blood_type)} / ${PEMETAAN_DASH(participant.phone)}`} />
+                        <MapField label="Alamat" value={PEMETAAN_DASH(participant.address)} />
+                        <MapField label="Posyandu / Wilayah" value={`${model.posyanduById.get(participant.posyandu_id)?.name ?? '-'} · ${participant.wilayah || '-'}`} />
+                        <MapField label="Kelurahan / RW / RT" value={wilayahText(participant.kelurahan_id, participant.rw_id, participant.rt_id)} />
+                      </MapFields>
+                      {pExams.length > 0 && (
+                        <div style={{ marginTop: '8px', overflowX: 'auto' }}>
+                          <table className="data-table" style={{ fontSize: '12px' }}>
+                            <thead><tr><th>Tanggal</th><th>Sasaran</th><th>BB</th><th>TB</th><th>TD</th><th>Gula</th><th>Kolesterol</th><th>Asam Urat</th><th>Merokok</th><th>Olahraga</th><th>Karies</th><th>Kacamata</th><th>Edukasi</th></tr></thead>
+                            <tbody>
+                              {pExams.map((exam) => (
+                                <tr key={exam.id}>
+                                  <td>{exam.exam_date || '-'}</td><td>{exam.patient_target || '-'}</td><td>{PEMETAAN_DASH(exam.weight_kg)}</td><td>{PEMETAAN_DASH(exam.height_cm)}</td>
+                                  <td>{exam.bp_sistolik && exam.bp_diastolik ? `${exam.bp_sistolik}/${exam.bp_diastolik}` : '-'}</td>
+                                  <td>{exam.blood_sugar_result ?? '-'}{exam.blood_sugar_type ? ` (${exam.blood_sugar_type})` : ''}</td>
+                                  <td>{PEMETAAN_DASH(exam.cholesterol)}</td><td>{PEMETAAN_DASH(exam.uric_acid)}</td><td>{PEMETAAN_DASH(exam.smoking_status)}</td>
+                                  <td>{PEMETAAN_DASH(exam.exercise)}</td><td>{PEMETAAN_DASH(exam.dental_caries)}{exam.caries_count ? ` (${exam.caries_count})` : ''}</td>
+                                  <td>{PEMETAAN_DASH(exam.uses_glasses)}</td><td>{PEMETAAN_DASH(exam.education_given)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </MapSection>
+            )}
+
+            {row.parents.length > 0 && (
+              <MapSection title="Sebagai Orang Tua di CKG & POSYANDU" count={row.parents.length}>
+                {row.parents.map((parent) => {
+                  const kids = (group?.children ?? []).filter((c) => c.parent_id === parent.id)
+                  return (
+                    <div key={parent.id} style={{ border: '1px solid var(--line)', borderRadius: '8px', padding: '10px', marginBottom: '8px', background: '#fcfdff' }}>
+                      <MapFields>
+                        <MapField label="Nama Orang Tua" value={parent.full_name || '-'} />
+                        <MapField label="No. KK" value={parent.kk_number || '-'} />
+                        <MapField label="No. HP" value={parent.phone || '-'} />
+                        <MapField label="Alamat" value={parent.address || '-'} />
+                      </MapFields>
+                      <div style={{ marginTop: '8px', fontSize: '12.5px' }}>
+                        <strong>Anak terkait ({kids.length}):</strong>
+                        {kids.length === 0 && <span style={{ color: 'var(--muted)' }}> belum ada data anak</span>}
+                        <ul style={{ margin: '4px 0 0', paddingLeft: '18px' }}>
+                          {kids.map((child) => {
+                            const cVisits = (group?.visits ?? []).filter((v) => v.child_id === child.id)
+                            return <li key={child.id}><strong>{child.full_name || '-'}</strong> · NIK {child.nik || '-'} · {mapAgeText(child.birth_date, new Date().toISOString().slice(0, 10))} · {cVisits.length} kunjungan</li>
+                          })}
+                        </ul>
+                      </div>
+                    </div>
+                  )
+                })}
+              </MapSection>
+            )}
+
+            {row.children.length > 0 && (
+              <MapSection title="Sebagai Anak di CKG & POSYANDU" count={row.children.length}>
+                {row.children.map((child) => {
+                  const parent = child.parent_id ? model.parentsById.get(child.parent_id) : undefined
+                  const cVisits = (group?.visits ?? []).filter((v) => v.child_id === child.id)
+                  return (
+                    <div key={child.id} style={{ border: '1px solid var(--line)', borderRadius: '8px', padding: '10px', marginBottom: '8px', background: '#fcfdff' }}>
+                      <MapFields>
+                        <MapField label="Nama Anak" value={child.full_name || '-'} />
+                        <MapField label="Tanggal Lahir / Umur" value={`${PEMETAAN_DASH(child.birth_date)} (${mapAgeText(child.birth_date, new Date().toISOString().slice(0, 10))})`} />
+                        <MapField label="Jenis Kelamin" value={PEMETAAN_DASH(child.gender)} />
+                        <MapField label="Anak-ke / Usia Hamil (minggu)" value={`${PEMETAAN_DASH(child.child_order)} / ${PEMETAAN_DASH(child.pregnancy_age)}`} />
+                        <MapField label="Berat / Panjang / Lingkar Kepala Lahir" value={`${PEMETAAN_DASH(child.birth_weight_kg)} kg / ${PEMETAAN_DASH(child.birth_length_cm)} cm / ${PEMETAAN_DASH(child.birth_head_circ_cm)} cm`} />
+                        <MapField label="KIA / KIA Bayi Kecil / IMD" value={`${PEMETAAN_DASH(child.kia)} / ${PEMETAAN_DASH(child.kia_small_baby)} / ${PEMETAAN_DASH(child.imd)}`} />
+                        <MapField label="Orang Tua / No. KK" value={`${parent?.full_name || '-'} (${parent?.nik || '-'}) · KK ${parent?.kk_number || '-'}`} />
+                        <MapField label="HP Orang Tua / Alamat" value={`${parent?.phone || '-'} · ${parent?.address || '-'}`} />
+                      </MapFields>
+                      {cVisits.length > 0 && (
+                        <div style={{ marginTop: '8px', overflowX: 'auto' }}>
+                          <table className="data-table" style={{ fontSize: '12px' }}>
+                            <thead><tr><th>Tanggal</th><th>Status</th><th>Posyandu</th><th>TB/PB</th><th>BB</th><th>LiLA</th><th>Lingkar Kepala</th><th>Vit A</th><th>Imunisasi</th><th>Karies</th><th>Daya Dengar</th><th>Daya Lihat</th><th>Batuk (TB)</th></tr></thead>
+                            <tbody>
+                              {cVisits.map((visit) => (
+                                <tr key={visit.id}>
+                                  <td>{visit.exam_date || '-'}</td><td>{visit.status === 'draft' ? 'DRAFT' : 'FINAL'}</td><td>{model.posyanduById.get(visit.posyandu_id)?.name ?? '-'}</td>
+                                  <td>{PEMETAAN_DASH(visit.body_length_cm)}</td><td>{PEMETAAN_DASH(visit.weight_kg)}</td><td>{PEMETAAN_DASH(visit.arm_cm)}</td><td>{PEMETAAN_DASH(visit.head_circ_cm)}</td>
+                                  <td>{PEMETAAN_DASH(visit.vitamin_a)}</td><td>{PEMETAAN_DASH(visit.immunization)}</td><td>{PEMETAAN_DASH(visit.caries_count)}</td>
+                                  <td>{PEMETAAN_DASH(visit.hearing_ability)}</td><td>{PEMETAAN_DASH(visit.vision_ability)}</td><td>{PEMETAAN_DASH(visit.cough_status)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </MapSection>
+            )}
           </div>
         </div>
       )

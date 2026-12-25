@@ -24,6 +24,18 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-25-ckg-posyandu-anak-sama-dengan-posbindu',
+    date: '2026-12-25',
+    title: 'Modul CKG & POSYANDU (anak) disamakan dengan CKG & POSBINDU',
+    items: [
+      'Struktur tab disamakan: Dashboard · Daftar Kunjungan · Master Posyandu (akses terpisah Master Posyandu), lalu Data Anak/Sasaran, Monitoring Posyandu, dan Laporan & Rekapitulasi.',
+      'Tombol header mengikuti pola CKG & POSBINDU: Export Excel (mengikuti filter daftar, detail lengkap), Download Template, Import Excel massal (validasi sebelum simpan), dan + Kunjungan Baru.',
+      'Daftar Kunjungan kini punya filter Tanggal Awal–Akhir, Wilayah/Kelurahan, RW, RT, Nama Posyandu, pencarian bebas (mengabaikan rentang tanggal), pagination 1.000 baris, pilih baris untuk Duplicate dan Hapus Terpilih (khusus Super Admin, konfirmasi ketik HAPUS).',
+      'Detail per kunjungan (view only) menampilkan seluruh isi 7 seksi; Master Posyandu memakai master yang sama (tambah/ubah/hapus, pencarian bebas, filter wilayah, pencarian kader).',
+      'Export di Monitoring & Laporan kini mengikuti filter Dashboard (periode & wilayah).',
+    ],
+  },
+  {
     id: '2026-12-25-label-ckg-posbindu',
     date: '2026-12-25',
     title: 'Label modul menjadi CKG & POSBINDU',

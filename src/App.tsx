@@ -8468,6 +8468,57 @@ function pickPosyanduFields(source: PosyanduForm, keys: readonly string[]): Posy
   return payload
 }
 
+// ==================== Navigasi form dengan tombol panah ====================
+// Pindah antar field / tombol memakai panah keyboard (Tab tetap berfungsi):
+//   • Select     : ← / → pindah field; ↑ / ↓ tetap memilih opsi.
+//   • Input teks : panah memindahkan fokus hanya saat kursor sudah di ujung
+//                  teks, sehingga koreksi ejaan tetap nyaman.
+//   • Lainnya     : ← / ↑ ke sebelumnya, → / ↓ ke berikutnya (dibungkus).
+type ArrowNavEvent = { key: string; target: EventTarget | null; preventDefault: () => void }
+
+function moveFocusWithArrows(event: ArrowNavEvent, container: HTMLElement | null) {
+  const key = event.key
+  let direction = 0
+  if (key === 'ArrowRight' || key === 'ArrowDown') direction = 1
+  else if (key === 'ArrowLeft' || key === 'ArrowUp') direction = -1
+  else return
+  const target = event.target as HTMLElement | null
+  if (!container || !target || !container.contains(target)) return
+
+  const tag = target.tagName
+  if (tag === 'SELECT') {
+    // ↑ / ↓ dipakai browser untuk memilih opsi — jangan disentuh.
+    if (key === 'ArrowUp' || key === 'ArrowDown') return
+  } else if (tag === 'INPUT' || tag === 'TEXTAREA') {
+    const el = target as HTMLInputElement
+    const type = (el.type || 'text').toLowerCase()
+    // Input tanggal/jam punya gerak panah bawaan (pindah segmen / ubah nilai)
+    // — jangan disentuh agar pengisian tetap nyaman.
+    if (['date', 'datetime-local', 'month', 'week', 'time'].includes(type)) return
+    const textLike = tag === 'TEXTAREA' || ['text', 'search', 'email', 'url', 'tel', 'password'].includes(type)
+    if (textLike && typeof el.selectionStart === 'number' && typeof el.selectionEnd === 'number') {
+      const atStart = el.selectionStart === 0 && el.selectionEnd === 0
+      const atEnd = el.selectionStart === el.value.length && el.selectionEnd === el.value.length
+      // Gerakkan kursor dulu; pindah field hanya saat sudah mencapai ujung.
+      if (direction < 0 ? !atStart : !atEnd) return
+    }
+  }
+
+  const selector = 'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])'
+  const focusables = Array.from(container.querySelectorAll<HTMLElement>(selector))
+    .filter((el) => el.offsetWidth > 0 || el.offsetHeight > 0)
+  const index = focusables.indexOf(target)
+  if (index < 0 || focusables.length === 0) return
+  const next = focusables[(index + direction + focusables.length) % focusables.length]
+  if (!next) return
+  event.preventDefault()
+  next.focus()
+  if (next instanceof HTMLInputElement || next instanceof HTMLTextAreaElement) {
+    const pos = direction > 0 ? 0 : next.value.length
+    try { next.setSelectionRange(pos, pos) } catch { /* tipe input tanpa selection (mis. date) */ }
+  }
+}
+
 function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null; kelurahan: Region[]; rw: Region[]; rt: Region[] }) {
   const [tab, setTab] = useState<'dashboard' | 'daftar' | 'master'>('dashboard')
   const [loading, setLoading] = useState(true)
@@ -9985,7 +10036,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   // ==================== FORM PEMERIKSAAN ====================
   if (formOpen) {
     return <section className="master-page posyandu-form-page">
-      <form className="entry-form compact-form posyandu-exam-form" onSubmit={handleSubmit}>
+      <form className="entry-form compact-form posyandu-exam-form" onSubmit={handleSubmit} onKeyDown={(e) => moveFocusWithArrows(e, e.currentTarget)}>
         <div className="page-heading">
           <div>
             <p className="eyebrow">POSYANDU</p>
@@ -10379,14 +10430,18 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         <h1>Pendataan & Pemeriksaan Kesehatan CKG & POSBINDU</h1>
         <p>Identitas peserta, pemeriksaan kesehatan, dan master nama posyandu (Padasuka &amp; Setiamanah).</p>
       </div>
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <button className="secondary" onClick={exportExcel} type="button" disabled={filteredExams.length === 0}>Export Excel</button>
+      <div className="page-heading-actions" onKeyDown={(e) => moveFocusWithArrows(e, e.currentTarget)}>
+        <div className="page-heading-actions-main">
+          <button className="secondary" onClick={exportExcel} type="button" disabled={filteredExams.length === 0}>Export Excel</button>
+          {tab !== 'master' && (
+            <>
+              <button className="secondary" onClick={downloadPosyanduImportTemplate} type="button">Download Template</button>
+              <button className="secondary" onClick={() => posyanduImportRef.current?.click()} type="button" disabled={importing}>Import Excel</button>
+            </>
+          )}
+        </div>
         {tab !== 'master' && (
-          <>
-            <button className="secondary" onClick={downloadPosyanduImportTemplate} type="button">Download Template</button>
-            <button className="secondary" onClick={() => posyanduImportRef.current?.click()} type="button" disabled={importing}>Import Excel</button>
-            <button className="primary" onClick={() => openForm()} type="button">+ Pemeriksaan Baru</button>
-          </>
+          <button className="primary" onClick={() => openForm()} type="button">+ Pemeriksaan Baru</button>
         )}
       </div>
       <input ref={posyanduImportRef} accept=".xlsx,.xls,.csv" onChange={handlePosyanduImportFile} style={{ display: 'none' }} type="file" />
@@ -11062,6 +11117,32 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
 // (transaksi) terpisah per tanggal ukur. Posyandu & kader memakai master
 // existing (tabel posyandu + kader_id).
 const CKG_YES_NO = ['Ya', 'Tidak'] as const
+// Jawaban Ya/Tidak pada blok Pengukuran Pertumbuhan (Kelas Ibu Balita s/d
+// Penyakit Penyerta) disimpan sebagai angka: 1 = Ya, 2 = Tidak.
+const CKG_NUM_YES_NO = ['1', '2'] as const
+const CKG_NUM_YES_NO_KEYS = [
+  'mother_toddler_class', 'has_bpjs', 'clean_water', 'healthy_latrine', 'immunization',
+  'household_smoker', 'deworming_history', 'mother_kek_history', 'comorbid',
+] as const
+/** 1 = Ya, 2 = Tidak. Nilai lama "Ya"/"Tidak" tetap diterima. */
+function ckgNumAnswer(value: unknown): string {
+  const raw = String(value ?? '').trim().toLowerCase()
+  if (raw === '1' || raw === 'ya') return '1'
+  if (raw === '2' || raw === 'tidak') return '2'
+  return ''
+}
+/** Tampilan/ekspor: selalu angka 1 atau 2; kosong tetap kosong. */
+function ckgNumText(value: unknown): string {
+  const num = ckgNumAnswer(value)
+  if (num) return num
+  return value === null || value === undefined ? '' : String(value)
+}
+/** Samakan nilai jawaban terangka saat membuka form (edit / duplicate). */
+function normalizeCkgNumAnswers<T extends Record<string, any>>(row: T): T {
+  const out: Record<string, any> = { ...row }
+  for (const key of CKG_NUM_YES_NO_KEYS) out[key] = ckgNumAnswer(out[key])
+  return out as T
+}
 const CKG_GENDER_OPTIONS = ['Laki-laki', 'Perempuan'] as const
 
 const CKG_CHILD_COLUMNS = [
@@ -11220,15 +11301,15 @@ const CKG_ANAK_IMPORT_FIELDS: CkgAnakImportField[] = [
   { header: 'ASI Bulan 6', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: CKG_YES_NO },
   { header: 'LILA (cm)', wajib: 'Opsional', cara: 'Lingkar Lengan Atas; angka ≥ 0', kind: 'number', min: 0 },
   { header: 'Lingkar Kepala (cm)', wajib: 'Opsional', cara: 'Angka ≥ 0', kind: 'number', min: 0 },
-  { header: 'Kelas Ibu Balita', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: CKG_YES_NO },
-  { header: 'Punya BPJS', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: CKG_YES_NO },
-  { header: 'Air Bersih', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: CKG_YES_NO },
-  { header: 'Jamban Sehat', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: CKG_YES_NO },
-  { header: 'Imunisasi', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: CKG_YES_NO },
-  { header: 'Ada yang Merokok', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: CKG_YES_NO },
-  { header: 'Riwayat Kecacingan', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: CKG_YES_NO },
-  { header: 'Riwayat Ibu KEK', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: CKG_YES_NO },
-  { header: 'Penyakit Penyerta', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: CKG_YES_NO },
+  { header: 'Kelas Ibu Balita', wajib: 'Opsional', cara: '1 = Ya, 2 = Tidak', kind: 'enum', options: CKG_NUM_YES_NO },
+  { header: 'Punya BPJS', wajib: 'Opsional', cara: '1 = Ya, 2 = Tidak', kind: 'enum', options: CKG_NUM_YES_NO },
+  { header: 'Air Bersih', wajib: 'Opsional', cara: '1 = Ya, 2 = Tidak', kind: 'enum', options: CKG_NUM_YES_NO },
+  { header: 'Jamban Sehat', wajib: 'Opsional', cara: '1 = Ya, 2 = Tidak', kind: 'enum', options: CKG_NUM_YES_NO },
+  { header: 'Imunisasi', wajib: 'Opsional', cara: '1 = Ya, 2 = Tidak', kind: 'enum', options: CKG_NUM_YES_NO },
+  { header: 'Ada yang Merokok', wajib: 'Opsional', cara: '1 = Ya, 2 = Tidak', kind: 'enum', options: CKG_NUM_YES_NO },
+  { header: 'Riwayat Kecacingan', wajib: 'Opsional', cara: '1 = Ya, 2 = Tidak', kind: 'enum', options: CKG_NUM_YES_NO },
+  { header: 'Riwayat Ibu KEK', wajib: 'Opsional', cara: '1 = Ya, 2 = Tidak', kind: 'enum', options: CKG_NUM_YES_NO },
+  { header: 'Penyakit Penyerta', wajib: 'Opsional', cara: '1 = Ya, 2 = Tidak', kind: 'enum', options: CKG_NUM_YES_NO },
   // ---------- 3. Faktor Risiko Gula & Penyakit ----------
   { header: 'Riwayat Gula Darah', wajib: 'Opsional', cara: 'Ya / Tidak', kind: 'enum', options: CKG_YES_NO },
   { header: 'Demografi Anak', wajib: 'Opsional', cara: 'Disabilitas / Non Disabilitas', kind: 'enum', options: ['Disabilitas', 'Non Disabilitas'] },
@@ -11278,9 +11359,9 @@ function downloadCkgAnakImportTemplate() {
     'HP Orang Tua': '081234567890', 'Alamat': 'Jl. Contoh No. 1',
     'TB / PB (cm)': 82, 'Cara Ukur': '1', 'BB (kg)': 10.5, 'Vitamin A': 'Merah',
     'ASI Bulan 1': 'Ya', 'ASI Bulan 2': 'Ya', 'ASI Bulan 3': 'Ya', 'ASI Bulan 4': 'Ya', 'ASI Bulan 5': 'Ya', 'ASI Bulan 6': 'Ya',
-    'LILA (cm)': 15, 'Lingkar Kepala (cm)': 47, 'Kelas Ibu Balita': 'Ya', 'Punya BPJS': 'Ya',
-    'Air Bersih': 'Ya', 'Jamban Sehat': 'Ya', 'Imunisasi': 'Ya', 'Ada yang Merokok': 'Tidak',
-    'Riwayat Kecacingan': 'Tidak', 'Riwayat Ibu KEK': 'Tidak', 'Penyakit Penyerta': 'Tidak',
+    'LILA (cm)': 15, 'Lingkar Kepala (cm)': 47, 'Kelas Ibu Balita': '1', 'Punya BPJS': '1',
+    'Air Bersih': '1', 'Jamban Sehat': '1', 'Imunisasi': '1', 'Ada yang Merokok': '2',
+    'Riwayat Kecacingan': '2', 'Riwayat Ibu KEK': '2', 'Penyakit Penyerta': '2',
     'Riwayat Gula Darah': 'Tidak', 'Demografi Anak': 'Non Disabilitas', 'Penyakit Kusta': 'Tidak Ada',
     'Frambusia / Papiloma (Kutil)': 'Tidak Ada', 'Scabies': 'Tidak Ada',
     'Daya Dengar': 'Sesuai Umur', 'Daya Lihat': 'Baik', 'Serumen Impaksi': 'Tidak Ada',
@@ -11296,9 +11377,9 @@ function downloadCkgAnakImportTemplate() {
     'Nama Orang Tua': 'Contoh Ayah Dua', 'NIK Orang Tua': '3273010101020003', 'No. KK': '3273010101020004',
     'HP Orang Tua': '081298765432', 'Alamat': 'Jl. Contoh No. 2',
     'TB / PB (cm)': 95, 'Cara Ukur': '1', 'BB (kg)': 13.2, 'Vitamin A': 'Biru',
-    'LILA (cm)': 16, 'Lingkar Kepala (cm)': 48, 'Kelas Ibu Balita': 'Ya', 'Punya BPJS': 'Tidak',
-    'Air Bersih': 'Ya', 'Jamban Sehat': 'Ya', 'Imunisasi': 'Ya', 'Ada yang Merokok': 'Ya',
-    'Riwayat Kecacingan': 'Tidak', 'Riwayat Ibu KEK': 'Tidak', 'Penyakit Penyerta': 'Tidak',
+    'LILA (cm)': 16, 'Lingkar Kepala (cm)': 48, 'Kelas Ibu Balita': '1', 'Punya BPJS': '2',
+    'Air Bersih': '1', 'Jamban Sehat': '1', 'Imunisasi': '1', 'Ada yang Merokok': '1',
+    'Riwayat Kecacingan': '2', 'Riwayat Ibu KEK': '2', 'Penyakit Penyerta': '2',
     'Riwayat Gula Darah': 'Tidak', 'Demografi Anak': 'Non Disabilitas', 'Penyakit Kusta': 'Tidak Ada',
     'Frambusia / Papiloma (Kutil)': 'Tidak Ada', 'Scabies': 'Tidak Ada',
     'Daya Dengar': 'Sesuai Umur', 'Daya Lihat': 'Baik', 'Serumen Impaksi': 'Ada',
@@ -11670,7 +11751,7 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
     setFocusExamDate(false)
     setFormData({
       ...emptyCkgAnakForm(),
-      ...visit,
+      ...normalizeCkgNumAnswers(visit),
       child_id: visit.child_id,
       parent_id: child?.parent_id ?? '',
       nik: child?.nik ?? '',
@@ -11845,7 +11926,9 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
       const birthDate = String(formData.birth_date ?? '')
       const ageParts = birthDate ? posyanduAgeParts(birthDate, examDate) : null
       const visitPayload = pickCkgFields({
-        ...formData,
+        // Jawaban Ya/Tidak pada blok Pengukuran Pertumbuhan selalu disimpan
+        // sebagai angka (1 = Ya, 2 = Tidak).
+        ...normalizeCkgNumAnswers(formData),
         status: targetStatus,
         age_years: ageParts?.years ?? '',
         age_months: ageParts?.months ?? '',
@@ -11924,7 +12007,7 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
     setChildResults([])
     setFormData({
       ...emptyCkgAnakForm(),
-      ...source,
+      ...normalizeCkgNumAnswers(source),
       exam_date: defaultFilterEnd(),
       child_id: source.child_id,
       parent_id: child?.parent_id ?? '',
@@ -12089,6 +12172,8 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
     </label>
   )
   const yesNoField = (key: string, label: string, className?: string) => selectField(key, label, [...CKG_YES_NO], '— pilih —', className)
+  // Jawaban terangka: 1 = Ya, 2 = Tidak (blok Pengukuran Pertumbuhan).
+  const numYesNoField = (key: string, label: string, className?: string) => selectField(key, label, [...CKG_NUM_YES_NO], '— pilih —', className)
   const adaTidakField = (key: string, label: string) => selectField(key, label, ['Tidak Ada', 'Ada'])
 
   const childPosyanduOptions = posyanduList.filter((item) =>
@@ -12385,15 +12470,15 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
         v(visit, 'asi_month_6'),
         v(visit, 'arm_cm'),
         v(visit, 'head_circ_cm'),
-        v(visit, 'mother_toddler_class'),
-        v(visit, 'has_bpjs'),
-        v(visit, 'clean_water'),
-        v(visit, 'healthy_latrine'),
-        v(visit, 'immunization'),
-        v(visit, 'household_smoker'),
-        v(visit, 'deworming_history'),
-        v(visit, 'mother_kek_history'),
-        v(visit, 'comorbid'),
+        ckgNumText(visit.mother_toddler_class),
+        ckgNumText(visit.has_bpjs),
+        ckgNumText(visit.clean_water),
+        ckgNumText(visit.healthy_latrine),
+        ckgNumText(visit.immunization),
+        ckgNumText(visit.household_smoker),
+        ckgNumText(visit.deworming_history),
+        ckgNumText(visit.mother_kek_history),
+        ckgNumText(visit.comorbid),
         v(visit, 'blood_sugar_history'),
         v(visit, 'disability_status'),
         v(visit, 'leprosy_status'),
@@ -12469,8 +12554,11 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
         if (!raw) return ''
         const options = CKG_ANAK_IMPORT_FIELD_BY_HEADER.get(name)?.options ?? []
         const match = options.find((o) => o.toLowerCase() === raw.toLowerCase())
-        if (!match) { errors.push(`${prefix} ${name} "${raw}" tidak dikenal. Pilihan: ${options.join(', ')}.`); rowError = true; return '' }
-        return match
+        if (match) return match
+        // Kompatibilitas file lama: kolom terangka (1/2) masih menerima Ya/Tidak.
+        const legacy = options.length === 2 && options.includes('1') && options.includes('2') ? ckgNumAnswer(raw) : ''
+        if (legacy) return legacy
+        errors.push(`${prefix} ${name} "${raw}" tidak dikenal. Pilihan: ${options.join(', ')}.`); rowError = true; return ''
       }
       const numOf = (name: string): number | null => {
         const raw = textOf(name)
@@ -12766,7 +12854,7 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
           const birthDate = String(row.form.birth_date ?? '')
           const ageParts = birthDate ? posyanduAgeParts(birthDate, examDate) : null
           const visitPayload = pickCkgFields({
-            ...row.form,
+            ...normalizeCkgNumAnswers(row.form),
             status: String(row.form.status || 'final'),
             age_years: ageParts?.years ?? '',
             age_months: ageParts?.months ?? '',
@@ -12803,7 +12891,7 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
   // ==================== FORM ENTRY DATA ANAK ====================
   if (formOpen) {
     return <section className="master-page posyandu-form-page">
-      <form className="entry-form compact-form posyandu-exam-form" onSubmit={(e) => { e.preventDefault(); void saveChildVisit('final') }}>
+      <form className="entry-form compact-form posyandu-exam-form" onSubmit={(e) => { e.preventDefault(); void saveChildVisit('final') }} onKeyDown={(e) => moveFocusWithArrows(e, e.currentTarget)}>
         <div className="page-heading">
           <div>
             <p className="eyebrow">CKG &amp; POSYANDU</p>
@@ -12966,15 +13054,15 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
             {yesNoField('asi_month_6', 'ASI Bulan 6')}
             {numberField('arm_cm', 'LILA', 'cm')}
             {numberField('head_circ_cm', 'Lingkar Kepala (LIKA)', 'cm')}
-            {yesNoField('mother_toddler_class', 'Kelas Ibu Balita')}
-            {yesNoField('has_bpjs', 'Punya BPJS')}
-            {yesNoField('clean_water', 'Air Bersih')}
-            {yesNoField('healthy_latrine', 'Jamban Sehat')}
-            {yesNoField('immunization', 'Imunisasi')}
-            {yesNoField('household_smoker', 'Ada yang Merokok')}
-            {yesNoField('deworming_history', 'Riwayat Kecacingan')}
-            {yesNoField('mother_kek_history', 'Riwayat Ibu KEK')}
-            {yesNoField('comorbid', 'Penyakit Penyerta')}
+            {numYesNoField('mother_toddler_class', 'Kelas Ibu Balita')}
+            {numYesNoField('has_bpjs', 'Punya BPJS')}
+            {numYesNoField('clean_water', 'Air Bersih')}
+            {numYesNoField('healthy_latrine', 'Jamban Sehat')}
+            {numYesNoField('immunization', 'Imunisasi')}
+            {numYesNoField('household_smoker', 'Ada yang Merokok')}
+            {numYesNoField('deworming_history', 'Riwayat Kecacingan')}
+            {numYesNoField('mother_kek_history', 'Riwayat Ibu KEK')}
+            {numYesNoField('comorbid', 'Penyakit Penyerta')}
           </div>
         </section>
 
@@ -13078,14 +13166,18 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
         <h1>Pendataan Anak &amp; Pemeriksaan Kesehatan CKG &amp; POSYANDU</h1>
         <p>Identitas anak, pengukuran pertumbuhan, skrining kesehatan, dan master nama posyandu (Padasuka &amp; Setiamanah).</p>
       </div>
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <button className="secondary" onClick={exportExcel} type="button" disabled={filteredVisits.length === 0}>Export Excel</button>
+      <div className="page-heading-actions" onKeyDown={(e) => moveFocusWithArrows(e, e.currentTarget)}>
+        <div className="page-heading-actions-main">
+          <button className="secondary" onClick={exportExcel} type="button" disabled={filteredVisits.length === 0}>Export Excel</button>
+          {tab !== 'master' && (
+            <>
+              <button className="secondary" onClick={downloadCkgAnakImportTemplate} type="button">Download Template</button>
+              <button className="secondary" onClick={() => ckgAnakImportRef.current?.click()} type="button" disabled={importing}>Import Excel</button>
+            </>
+          )}
+        </div>
         {tab !== 'master' && (
-          <>
-            <button className="secondary" onClick={downloadCkgAnakImportTemplate} type="button">Download Template</button>
-            <button className="secondary" onClick={() => ckgAnakImportRef.current?.click()} type="button" disabled={importing}>Import Excel</button>
-            <button className="primary" onClick={openChildForm} type="button">+ Kunjungan Baru</button>
-          </>
+          <button className="primary" onClick={openChildForm} type="button">+ Kunjungan Baru</button>
         )}
       </div>
       <input ref={ckgAnakImportRef} accept=".xlsx,.xls,.csv" onChange={handleCkgAnakImportFile} style={{ display: 'none' }} type="file" />
@@ -13544,15 +13636,15 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
                   <Field label="ASI Bulan 6" value={dash(item.asi_month_6)} />
                   <Field label="LILA (cm)" value={dash(item.arm_cm)} />
                   <Field label="Lingkar Kepala (cm)" value={dash(item.head_circ_cm)} />
-                  <Field label="Kelas Ibu Balita" value={dash(item.mother_toddler_class)} />
-                  <Field label="Punya BPJS" value={dash(item.has_bpjs)} />
-                  <Field label="Air Bersih" value={dash(item.clean_water)} />
-                  <Field label="Jamban Sehat" value={dash(item.healthy_latrine)} />
-                  <Field label="Imunisasi" value={dash(item.immunization)} />
-                  <Field label="Ada yang Merokok" value={dash(item.household_smoker)} />
-                  <Field label="Riwayat Kecacingan" value={dash(item.deworming_history)} />
-                  <Field label="Riwayat Ibu KEK" value={dash(item.mother_kek_history)} />
-                  <Field label="Penyakit Penyerta" value={dash(item.comorbid)} />
+                  <Field label="Kelas Ibu Balita" value={dash(ckgNumText(item.mother_toddler_class))} />
+                  <Field label="Punya BPJS" value={dash(ckgNumText(item.has_bpjs))} />
+                  <Field label="Air Bersih" value={dash(ckgNumText(item.clean_water))} />
+                  <Field label="Jamban Sehat" value={dash(ckgNumText(item.healthy_latrine))} />
+                  <Field label="Imunisasi" value={dash(ckgNumText(item.immunization))} />
+                  <Field label="Ada yang Merokok" value={dash(ckgNumText(item.household_smoker))} />
+                  <Field label="Riwayat Kecacingan" value={dash(ckgNumText(item.deworming_history))} />
+                  <Field label="Riwayat Ibu KEK" value={dash(ckgNumText(item.mother_kek_history))} />
+                  <Field label="Penyakit Penyerta" value={dash(ckgNumText(item.comorbid))} />
                 </Section>
 
                 <Section title="3. Faktor Risiko Gula & Penyakit">
@@ -14857,6 +14949,8 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
       XLSX.utils.book_append_sheet(wb, ws, name)
     }
     const text = (obj: Record<string, any> | undefined, key: string) => (obj?.[key] === null || obj?.[key] === undefined ? '' : obj[key])
+    // Jawaban Ya/Tidak pada CKG & POSYANDU disimpan sebagai angka (1 = Ya, 2 = Tidak).
+    const numText = (obj: Record<string, any> | undefined, key: string) => (obj ? ckgNumText(obj[key]) : '')
     const recordText = (v: unknown) => (v === null || v === undefined ? '' : String(v))
 
     // 1. Ringkasan Pemetaan KK
@@ -15029,8 +15123,8 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
           parent?.full_name ?? '', parent?.nik ?? '', parent?.kk_number ?? '', parent?.phone ?? '', parent?.address ?? '',
           text(visit, 'body_length_cm'), text(visit, 'measuring_method'), text(visit, 'weight_kg'), text(visit, 'vitamin_a'),
           text(visit, 'asi_month_1'), text(visit, 'asi_month_2'), text(visit, 'asi_month_3'), text(visit, 'asi_month_4'), text(visit, 'asi_month_5'), text(visit, 'asi_month_6'),
-          text(visit, 'arm_cm'), text(visit, 'head_circ_cm'), text(visit, 'mother_toddler_class'), text(visit, 'has_bpjs'), text(visit, 'clean_water'), text(visit, 'healthy_latrine'),
-          text(visit, 'immunization'), text(visit, 'household_smoker'), text(visit, 'deworming_history'), text(visit, 'mother_kek_history'), text(visit, 'comorbid'),
+          text(visit, 'arm_cm'), text(visit, 'head_circ_cm'), numText(visit, 'mother_toddler_class'), numText(visit, 'has_bpjs'), numText(visit, 'clean_water'), numText(visit, 'healthy_latrine'),
+          numText(visit, 'immunization'), numText(visit, 'household_smoker'), numText(visit, 'deworming_history'), numText(visit, 'mother_kek_history'), numText(visit, 'comorbid'),
           text(visit, 'blood_sugar_history'), text(visit, 'disability_status'), text(visit, 'leprosy_status'), text(visit, 'frambusia_status'), text(visit, 'scabies_status'),
           text(visit, 'hearing_ability'), text(visit, 'vision_ability'), text(visit, 'cerumen_impaction'), text(visit, 'ear_infection'), text(visit, 'eye_condition'),
           text(visit, 'caries_count'), text(visit, 'cough_status'), text(visit, 'weight_loss_2mo'), text(visit, 'prolonged_fever'), text(visit, 'lethargic'),
@@ -15726,7 +15820,7 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
                                 <td>{PEMETAAN_DASH(visit.head_circ_cm)}</td>
                                 <td>{PEMETAAN_DASH(visit.vitamin_a)}</td>
                                 <td>{[1, 2, 3, 4, 5, 6].map((n) => visit[`asi_month_${n}`] === 'Ya' ? n : '').filter(Boolean).join(',') || '-'}</td>
-                                <td>{PEMETAAN_DASH(visit.immunization)}</td>
+                                <td>{PEMETAAN_DASH(ckgNumText(visit.immunization))}</td>
                                 <td>{PEMETAAN_DASH(visit.caries_count)}</td>
                                 <td>{PEMETAAN_DASH(visit.hearing_ability)}</td>
                                 <td>{PEMETAAN_DASH(visit.vision_ability)}</td>
@@ -15925,7 +16019,7 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
                                 <tr key={visit.id}>
                                   <td>{visit.exam_date || '-'}</td><td>{visit.status === 'draft' ? 'DRAFT' : 'FINAL'}</td><td>{model.posyanduById.get(visit.posyandu_id)?.name ?? '-'}</td>
                                   <td>{PEMETAAN_DASH(visit.body_length_cm)}</td><td>{PEMETAAN_DASH(visit.weight_kg)}</td><td>{PEMETAAN_DASH(visit.arm_cm)}</td><td>{PEMETAAN_DASH(visit.head_circ_cm)}</td>
-                                  <td>{PEMETAAN_DASH(visit.vitamin_a)}</td><td>{PEMETAAN_DASH(visit.immunization)}</td><td>{PEMETAAN_DASH(visit.caries_count)}</td>
+                                  <td>{PEMETAAN_DASH(visit.vitamin_a)}</td><td>{PEMETAAN_DASH(ckgNumText(visit.immunization))}</td><td>{PEMETAAN_DASH(visit.caries_count)}</td>
                                   <td>{PEMETAAN_DASH(visit.hearing_ability)}</td><td>{PEMETAAN_DASH(visit.vision_ability)}</td><td>{PEMETAAN_DASH(visit.cough_status)}</td>
                                 </tr>
                               ))}

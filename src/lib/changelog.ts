@@ -24,6 +24,18 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-ckg-posyandu-format-panah-angka',
+    date: '2026-12-26',
+    title: 'CKG & POSYANDU: format tombol, navigasi panah, jawaban 1/2',
+    items: [
+      'Susunan tombol header CKG & POSYANDU disamakan dengan CKG & POSBINDU: Export Excel, Download Template, Import Excel sebaris, lalu tombol + Kunjungan Baru di baris bawah rata kanan.',
+      'Navigasi form memakai tombol panah keyboard: panah kanan/bawah pindah ke field atau tombol berikutnya, panah kiri/kembali ke sebelumnya (Tab tetap berfungsi; pada select panah atas/bawah tetap memilih opsi, pada teks panah berpindah hanya saat kursor sudah di ujung, pada tanggal panah tetap seperti bawaan browser).',
+      'Jawaban Ya/Tidak pada blok Pengukuran Pertumbuhan (Kelas Ibu Balita, Punya BPJS, Air Bersih, Jamban Sehat, Imunisasi, Ada yang Merokok, Riwayat Kecacingan, Riwayat Ibu KEK, Penyakit Penyerta) kini berupa angka: 1 = Ya, 2 = Tidak.',
+      'Data lama "Ya"/"Tidak" otomatis dikonversi menjadi 1/2; template import, sheet Contoh, dan Panduan memakai pilihan 1/2 (file lama berisi Ya/Tidak tetap diterima).',
+      'Detail data, export Excel, dan tampilan Pemetaan Data ikut menampilkan angka 1/2.',
+    ],
+  },
+  {
     id: '2026-12-26-ckg-posbindu-no-kk',
     date: '2026-12-26',
     title: 'CKG & POSBINDU: field No. KK pada peserta',

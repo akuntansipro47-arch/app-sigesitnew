@@ -8027,7 +8027,7 @@ function GroupTppPage() {
 // ==================== Modul Pendataan & Pemeriksaan Kesehatan Posyandu ====================
 const POSYANDU_WILAYAH = ['Padasuka', 'Setiamanah']
 
-const POSYANDU_PARTICIPANT_COLUMNS = ['nik', 'full_name', 'birth_date', 'phone', 'address', 'gender', 'education_level', 'occupation', 'blood_type', 'kelurahan_id', 'rw_id', 'rt_id', 'posyandu_id'] as const
+const POSYANDU_PARTICIPANT_COLUMNS = ['nik', 'full_name', 'kk_number', 'birth_date', 'phone', 'address', 'gender', 'education_level', 'occupation', 'blood_type', 'kelurahan_id', 'rw_id', 'rt_id', 'posyandu_id'] as const
 
 // Pilihan dropdown form CKG & POSBINDU (single-select, nilai awal kosong).
 const POSYANDU_PATIENT_TARGET_OPTIONS = ['Baru', 'Lama'] as const
@@ -8135,6 +8135,7 @@ const POSYANDU_IMPORT_FIELDS: PosyanduImportField[] = [
   { header: 'RT', wajib: 'Opsional', cara: 'Nomor RT pada RW tsb; kosongkan bila tidak diketahui', kind: 'text' },
   { header: 'Nama Posyandu', wajib: 'Wajib', cara: 'Harus ada di tab Master Posyandu dan sesuai wilayah kelurahan', kind: 'text' },
   { header: 'Nama Lengkap', wajib: 'Wajib', cara: 'Sesuai KTP', kind: 'text' },
+  { header: 'No. KK', wajib: 'Opsional', cara: '16 digit angka (format sel Teks); kosongkan bila tidak diketahui. Tersimpan pada data peserta', kind: 'text' },
   { header: 'NIK', wajib: 'Wajib', cara: '16 digit angka (format sel Teks). NIK baru membuat peserta baru; NIK lama memakai data peserta tersebut', kind: 'text' },
   { header: 'Tanggal Lahir', wajib: 'Opsional', cara: 'Format YYYY-MM-DD; tidak boleh melebihi tanggal pemeriksaan. Umur (Tahun/Bulan/Hari) dihitung & disimpan otomatis', kind: 'date' },
   { header: 'No. Telp', wajib: 'Opsional', cara: 'Format sel Teks agar nol depan tidak hilang, mis. 081234567890', kind: 'text' },
@@ -8239,7 +8240,7 @@ function downloadPosyanduImportTemplate() {
     header.map((h) => (values[h] ?? ''))
   const exampleA = exampleFrom({
     'Tanggal Pemeriksaan': '2026-12-23', 'Sasaran Pasien': 'Baru', 'Kelurahan': 'PADASUKA', 'RW': '21', 'RT': '5',
-    'Nama Posyandu': 'Melati 21B', 'Nama Lengkap': 'Contoh Peserta Satu', 'NIK': '3273010101010001',
+    'Nama Posyandu': 'Melati 21B', 'Nama Lengkap': 'Contoh Peserta Satu', 'No. KK': '3273010101010003', 'NIK': '3273010101010001',
     'Tanggal Lahir': '1980-05-12', 'No. Telp': '081234567890', 'Alamat': 'Jl. Contoh No. 1',
     'Jenis Kelamin': 'Laki-Laki', 'Status Pendidikan': 'SMA/SMK/Sederajat', 'Pekerjaan': 'Pedagang/Wiraswasta', 'Golongan Darah': 'O',
     'Berat Badan (kg)': 62.5, 'Tinggi Badan (cm)': 168, 'Lingkar Perut (cm)': 84, 'LILA (cm)': 26,
@@ -8260,7 +8261,7 @@ function downloadPosyanduImportTemplate() {
   })
   const exampleB = exampleFrom({
     'Tanggal Pemeriksaan': '2026-12-23', 'Sasaran Pasien': 'Lama', 'Kelurahan': 'SETIAMANAH',
-    'Nama Posyandu': '(2) Sedap Malam', 'Nama Lengkap': 'Contoh Peserta Dua', 'NIK': '3273010101020002',
+    'Nama Posyandu': '(2) Sedap Malam', 'Nama Lengkap': 'Contoh Peserta Dua', 'No. KK': '3273010101020004', 'NIK': '3273010101020002',
     'Tanggal Lahir': '1958-03-05', 'Alamat': 'Jl. Contoh No. 2',
     'Jenis Kelamin': 'Perempuan', 'Status Pendidikan': 'D3', 'Pekerjaan': 'Karyawan/Pegawai', 'Golongan Darah': 'A',
     'Berat Badan (kg)': 55.5, 'Tinggi Badan (cm)': 152, 'LILA (cm)': 23,
@@ -8370,6 +8371,7 @@ function emptyPosyanduForm(): PosyanduForm {
   form.exercise_types = []
   form.nik = ''
   form.full_name = ''
+  form.kk_number = ''
   form.birth_date = ''
   form.phone = ''
   form.gender = ''
@@ -8731,7 +8733,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
           let query = supabase
             .from('posyandu_participants')
             .select('*')
-            .or(`nik.eq.${keyword},full_name.ilike.%${keyword}%`)
+            .or(`nik.eq.${keyword},full_name.ilike.%${keyword}%,kk_number.ilike.%${keyword}%`)
             .order('full_name')
             .limit(8)
           if (isKader && profile?.kelurahanId) query = query.eq('kelurahan_id', profile.kelurahanId)
@@ -8755,6 +8757,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       participant_id: item.id,
       nik: item.nik ?? '',
       full_name: item.full_name ?? '',
+      kk_number: item.kk_number ?? '',
       birth_date: item.birth_date ?? '',
       phone: item.phone ?? '',
       gender: item.gender ?? '',
@@ -8782,7 +8785,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     try {
       let nikQuery = supabase
         .from('posyandu_participants')
-        .select('id, full_name')
+        .select('id, full_name, kk_number')
         .eq('nik', nik)
       if (isKader && profile?.kelurahanId) nikQuery = nikQuery.eq('kelurahan_id', profile.kelurahanId)
       if (isKader && profile?.rwId) nikQuery = nikQuery.eq('rw_id', profile.rwId)
@@ -8790,7 +8793,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       if (nikError) throw nikError
       const found = (data as Record<string, any> | undefined)?.[0]
       if (!found || found.id === formData.participant_id) return
-      setFormData((prev) => ({ ...prev, participant_id: found.id, full_name: prev.full_name || found.full_name }))
+      setFormData((prev) => ({ ...prev, participant_id: found.id, full_name: prev.full_name || found.full_name, kk_number: prev.kk_number || found.kk_number || '' }))
       setNikInfo(`NIK sudah terdaftar atas nama ${found.full_name} — data peserta lama akan dipakai ulang.`)
     } catch (err) {
       console.error('Cek NIK gagal:', err)
@@ -8830,6 +8833,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       participant_id: item.participant_id,
       nik: participant?.nik ?? '',
       full_name: participant?.full_name ?? '',
+      kk_number: participant?.kk_number ?? '',
       birth_date: participant?.birth_date ?? '',
       phone: participant?.phone ?? '',
       gender: participant?.gender ?? '',
@@ -9041,6 +9045,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       participant_id: source.participant_id,
       nik: participant?.nik ?? '',
       full_name: participant?.full_name ?? '',
+      kk_number: participant?.kk_number ?? '',
       birth_date: participant?.birth_date ?? '',
       phone: participant?.phone ?? '',
       gender: participant?.gender ?? '',
@@ -9159,7 +9164,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   function exportExcel() {
     if (filteredExams.length === 0) { window.alert('Tidak ada data pemeriksaan untuk diexport.'); return }
     const header = [
-      'No', 'Tanggal', 'Sasaran Pasien', 'Wilayah', 'Posyandu', 'Kelurahan', 'RW', 'RT', 'Nama', 'NIK', 'Tanggal Lahir', 'Umur', 'Jenis Kelamin', 'Pendidikan', 'Pekerjaan', 'Golongan Darah', 'No. Telp/HP', 'Alamat',
+      'No', 'Tanggal', 'Sasaran Pasien', 'Wilayah', 'Posyandu', 'Kelurahan', 'RW', 'RT', 'Nama', 'No. KK', 'NIK', 'Tanggal Lahir', 'Umur', 'Jenis Kelamin', 'Pendidikan', 'Pekerjaan', 'Golongan Darah', 'No. Telp/HP', 'Alamat',
       'BB (kg)', 'TB (cm)', 'LP (cm)', 'LiLA (cm)', 'Sistolik', 'Diastolik', 'Gula Darah', 'Kolesterol', 'Asam Urat',
       'Status Kawin', 'Hamil', 'Merokok', 'Riwayat Batuk', 'Olahraga', 'Karies Gigi',
       'Riwayat PTM Keluarga', 'Riwayat PTM Diri Sendiri',
@@ -9193,6 +9198,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         item.rw_id ? (rw.find((r) => r.id === item.rw_id)?.name ?? '') : '',
         item.rt_id ? (rt.find((r) => r.id === item.rt_id)?.name ?? '') : '',
         participant?.full_name ?? '',
+        participant?.kk_number ?? '',
         participant?.nik ?? '',
         participant?.birth_date ?? '',
         item.age_years !== null && item.age_years !== undefined && item.age_years !== ''
@@ -9402,6 +9408,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       if (!fullName) { errors.push(`${prefix} Nama Lengkap wajib diisi.`); return }
       const nik = cleanImportText(cellOf(rowArray, 'NIK'))
       if (!/^\d{16}$/.test(nik)) { errors.push(`${prefix} NIK harus 16 digit angka.`); return }
+      const kkNumber = cleanImportText(cellOf(rowArray, 'No. KK')).replace(/\D/g, '')
+      if (kkNumber && !/^\d{16}$/.test(kkNumber)) { errors.push(`${prefix} No. KK harus 16 digit angka.`); return }
       const birthDate = dateOf('Tanggal Lahir', false)
       if (birthDate && posyanduAgeParts(birthDate, examDate) === null) {
         errors.push(`${prefix} Tanggal Lahir tidak boleh melebihi tanggal pemeriksaan.`)
@@ -9535,6 +9543,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         address,
         nik,
         full_name: fullName,
+        kk_number: kkNumber,
         birth_date: birthDate,
         phone,
         gender,
@@ -9790,6 +9799,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     const rtName = item.rt_id ? rt.find((r) => r.id === item.rt_id)?.name ?? '' : ''
     return String(participant?.full_name ?? '').toLowerCase().includes(keyword)
       || String(participant?.nik ?? '').includes(keyword)
+      || String(participant?.kk_number ?? '').includes(keyword)
       || String(participant?.birth_date ?? '').includes(keyword)
       || String(participant?.phone ?? '').includes(keyword)
       || String(participant?.gender ?? '').toLowerCase().includes(keyword)
@@ -10029,7 +10039,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                     <li key={item.id}>
                       <button onClick={() => useParticipant(item)} type="button">
                         <strong>{item.full_name}</strong> · {item.nik}
-                        <small>{posyanduList.find((p) => p.id === item.posyandu_id)?.name ?? '-'} · {kelurahan.find((k) => k.id === item.kelurahan_id)?.name ?? '-'}</small>
+                        <small>{item.kk_number ? `KK ${item.kk_number} · ` : ''}{posyanduList.find((p) => p.id === item.posyandu_id)?.name ?? '-'} · {kelurahan.find((k) => k.id === item.kelurahan_id)?.name ?? '-'}</small>
                       </button>
                     </li>
                   ))}
@@ -10092,6 +10102,15 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
               </small>
             )}
             {textField('full_name', 'Nama Lengkap', { required: true, placeholder: 'Sesuai KTP', className: 'posyandu-span-5' })}
+            <label className="posyandu-span-3">No. KK
+              <input
+                inputMode="numeric"
+                maxLength={16}
+                placeholder="16 digit angka (opsional)"
+                value={formData.kk_number ?? ''}
+                onChange={(e) => set('kk_number', e.target.value.replace(/\D/g, '').slice(0, 16))}
+              />
+            </label>
             <label className="posyandu-span-2">NIK (16 digit)
               <input
                 inputMode="numeric"
@@ -10683,6 +10702,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 <th style={{ width: '50px' }}>No</th>
                 <th>Tanggal</th>
                 <th>Nama Peserta</th>
+                <th>No. KK</th>
                 <th>Posyandu</th>
                 <th>Lokasi</th>
                 <th>BB (kg)</th>
@@ -10694,7 +10714,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             </thead>
             <tbody>
               {filteredExams.length === 0 && (
-                <tr><td colSpan={11} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data yang cocok dengan pencarian/filter yang aktif. Ubah kata kunci atau tanggal, atau klik Reset Filter.</td></tr>
+                <tr><td colSpan={12} style={{ textAlign: 'center', padding: '24px', color: 'var(--muted)' }}>Tidak ada data yang cocok dengan pencarian/filter yang aktif. Ubah kata kunci atau tanggal, atau klik Reset Filter.</td></tr>
               )}
               {pageExams.map((item, index) => {
                 const participant = participantsById.get(item.participant_id)
@@ -10722,6 +10742,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                           NIK: {participant?.nik || '-'}
                         </small>
                       </td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{participant?.kk_number || '-'}</td>
                       <td>
                         <div style={{ fontWeight: 500 }}>{posyanduName(item.posyandu_id)}</div>
                         <small style={{ color: 'var(--muted)' }}>{item.wilayah || '-'}</small>
@@ -10825,6 +10846,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 <Section title="1. Data Identitas dan Lokasi">
                   <Field label="Sasaran Pasien" value={dash(item.patient_target)} />
                   <Field label="Nama Lengkap" value={dash(participant?.full_name)} />
+                  <Field label="No. KK" value={dash(participant?.kk_number)} />
                   <Field label="NIK" value={dash(participant?.nik)} />
                   <Field label="Tanggal Lahir" value={dash(participant?.birth_date)} />
                   <Field label="Umur" value={umurText} />
@@ -14236,8 +14258,14 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
     })
     participantsRaw.forEach((participant) => {
       const nik = mapDigits(participant.nik)
+      const kk = mapDigits(participant.kk_number)
       if (nik) find(nikToken(nik))
       else find(`participant:${participant.id}`)
+      // No. KK peserta menyatukan peserta dengan keluarganya (Entry/ortu).
+      if (kk) {
+        find(kkToken(kk))
+        union(kkToken(kk), nik ? nikToken(nik) : `participant:${participant.id}`)
+      }
     })
 
     // Phase B: kumpulkan record per akar komponen.
@@ -14286,7 +14314,8 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
     const participantRoot = new Map<string, string>()
     participantsRaw.forEach((participant) => {
       const nik = mapDigits(participant.nik)
-      const token = nik ? nikToken(nik) : `participant:${participant.id}`
+      const kk = mapDigits(participant.kk_number)
+      const token = kk ? kkToken(kk) : nik ? nikToken(nik) : `participant:${participant.id}`
       const root = find(token)
       participantRoot.set(participant.id, root)
       ensureAcc(root).participants.push(participant)
@@ -14399,6 +14428,7 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
       const cardKks = new Set(cards.map((c) => mapDigits(c.kk_number)).filter(Boolean))
       const cardNiks = new Set(cards.map((c) => mapDigits(c.nik_kepala_keluarga)).filter(Boolean))
       const partNiks = new Set(participants.map((p) => mapDigits(p.nik)).filter(Boolean))
+      const partKks = new Set(participants.map((p) => mapDigits(p.kk_number)).filter(Boolean))
       const parentKks = new Set(parents.map((p) => mapDigits(p.kk_number)).filter(Boolean))
       const parentNiks = new Set(parents.map((p) => mapDigits(p.nik)).filter(Boolean))
       const childNiks = new Set(children.map((c) => mapDigits(c.nik)).filter(Boolean))
@@ -14407,7 +14437,9 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
       const linkMethods: string[] = []
       if (cardKks.size && parentKks.size && intersects(cardKks, parentKks)) linkMethods.push('Entry ↔ CKG & POSYANDU: No. KK sama')
       if (cardNiks.size && anakNiks.size && intersects(cardNiks, anakNiks)) linkMethods.push('Entry ↔ CKG & POSYANDU: NIK sama')
+      if (cardKks.size && partKks.size && intersects(cardKks, partKks)) linkMethods.push('Entry ↔ CKG & POSBINDU: No. KK sama')
       if (cardNiks.size && partNiks.size && intersects(cardNiks, partNiks)) linkMethods.push('Entry ↔ CKG & POSBINDU: NIK kepala keluarga sama')
+      if (partKks.size && parentKks.size && intersects(partKks, parentKks)) linkMethods.push('CKG & POSBINDU ↔ CKG & POSYANDU: No. KK sama')
       if (partNiks.size && anakNiks.size && intersects(partNiks, anakNiks)) linkMethods.push('CKG & POSBINDU ↔ CKG & POSYANDU: NIK sama')
 
       const summaryParts: string[] = []
@@ -14499,6 +14531,7 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
         }
 
         entryCards.forEach((c) => recordKkForNik(nik, mapDigits(c.kk_number), 'Entry Data'))
+        adultRows.forEach((p) => recordKkForNik(nik, mapDigits(p.kk_number), 'CKG & POSBINDU (peserta)'))
         parentRows.forEach((p) => recordKkForNik(nik, mapDigits(p.kk_number), 'CKG & POSYANDU (orang tua)'))
         childRows.forEach((c) => {
           const parent = c.parent_id ? parentsById.get(c.parent_id) : undefined
@@ -14907,7 +14940,7 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
 
     // 4. Detail CKG & POSBINDU
     const adultHeader = [
-      'No', 'Tanggal Pemeriksaan', 'Nama Peserta', 'NIK', 'Tanggal Lahir', 'Umur', 'Jenis Kelamin', 'Pendidikan', 'Pekerjaan',
+      'No', 'Tanggal Pemeriksaan', 'Nama Peserta', 'No. KK', 'NIK', 'Tanggal Lahir', 'Umur', 'Jenis Kelamin', 'Pendidikan', 'Pekerjaan',
       'Golongan Darah', 'No. Telp', 'Alamat', 'Kelurahan', 'RW', 'RT', 'Posyandu', 'Wilayah', 'Sasaran Pasien',
       'BB (kg)', 'TB (cm)', 'LP (cm)', 'LiLA (cm)', 'Sistolik', 'Diastolik', 'Jenis Gula Darah', 'Keterangan Gula Darah', 'Hasil Gula Darah', 'Kolesterol', 'Asam Urat',
       'Status Kawin', 'Sedang Hamil', 'Rencana Hamil', 'Menggunakan KB', 'Keterangan KB',
@@ -14931,6 +14964,7 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
             adultRows.length + 1,
             recordText(exam ? ex.exam_date : ''),
             participant.full_name ?? '',
+            participant.kk_number ?? '',
             participant.nik ?? '',
             participant.birth_date ?? '',
             exam ? mapAgeText(participant.birth_date, ex.exam_date) : mapAgeText(participant.birth_date, new Date().toISOString().slice(0, 10)),
@@ -15110,7 +15144,7 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
           <ul style={{ margin: '10px 0 0', paddingLeft: '18px', fontSize: '13px', color: 'var(--muted)', display: 'grid', gap: '6px' }}>
             <li><strong>No. KK sama</strong> → kartu keluarga pada Entry Data dan orang tua pada CKG &amp; POSYANDU otomatis menjadi satu kelompok keluarga, termasuk seluruh anak di bawah orang tua tersebut.</li>
             <li><strong>NIK sama</strong> → NIK kepala keluarga di Entry Data, NIK peserta CKG &amp; POSBINDU, NIK orang tua, dan NIK anak di CKG &amp; POSYANDU saling dihubungkan walau No. KK berbeda/kosong.</li>
-            <li><strong>Anak → Orang Tua → KK</strong> → kunjungan anak (CKG &amp; POSYANDU) terhubung ke keluarga melalui data orang tua, lalu ke Entry Data melalui No. KK/NIK orang tua; peserta dewasa terhubung melalui NIK.</li>
+            <li><strong>Anak → Orang Tua → KK</strong> → kunjungan anak (CKG &amp; POSYANDU) terhubung ke keluarga melalui data orang tua, lalu ke Entry Data melalui No. KK/NIK orang tua; peserta dewasa terhubung melalui No. KK atau NIK.</li>
             <li><strong>Temuan</strong> menandai nama yang berbeda untuk NIK sama, NIK di beberapa KK, NIK/KK tidak 16 digit, NIK kepala/orang tua yang tidak cocok, KK tanpa NIK, anak tanpa orang tua/kunjungan, serta wilayah yang berbeda antar modul.</li>
             <li>Tab <strong>Pemetaan KK</strong> dan <strong>Pemetaan NIK</strong> menyediakan tombol <strong>Detail</strong> untuk melihat seluruh data terkait; jawaban kuesioner Entry Data dapat dimuat per kartu keluarga di dalam detail.</li>
           </ul>
@@ -15579,6 +15613,7 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
                     </div>
                     <MapFields>
                       <MapField label="NIK" value={participant.nik || '-'} />
+                      <MapField label="No. KK" value={participant.kk_number || '-'} />
                       <MapField label="Tanggal Lahir / Umur" value={`${PEMETAAN_DASH(participant.birth_date)} (${mapAgeText(participant.birth_date, new Date().toISOString().slice(0, 10))})`} />
                       <MapField label="Jenis Kelamin" value={PEMETAAN_DASH(participant.gender)} />
                       <MapField label="Pendidikan" value={PEMETAAN_DASH(participant.education_level)} />
@@ -15802,6 +15837,7 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
                     <div key={participant.id} style={{ border: '1px solid var(--line)', borderRadius: '8px', padding: '10px', marginBottom: '8px', background: '#fcfdff' }}>
                       <MapFields>
                         <MapField label="Nama" value={participant.full_name || '-'} />
+                        <MapField label="No. KK" value={participant.kk_number || '-'} />
                         <MapField label="Tanggal Lahir / Umur" value={`${PEMETAAN_DASH(participant.birth_date)} (${mapAgeText(participant.birth_date, new Date().toISOString().slice(0, 10))})`} />
                         <MapField label="Jenis Kelamin" value={PEMETAAN_DASH(participant.gender)} />
                         <MapField label="Pendidikan / Pekerjaan" value={`${PEMETAAN_DASH(participant.education_level)} / ${PEMETAAN_DASH(participant.occupation)}`} />

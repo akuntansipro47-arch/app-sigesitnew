@@ -24,6 +24,19 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-ckg-posbindu-no-kk',
+    date: '2026-12-26',
+    title: 'CKG & POSBINDU: field No. KK pada peserta',
+    items: [
+      'Form pemeriksaan CKG & POSBINDU: tambah field "No. KK" tepat setelah Nama Lengkap (opsional, maksimal 16 digit angka) dan tersimpan pada data peserta.',
+      'Daftar pemeriksaan: kolom "No. KK" tampil setelah "Nama Peserta"; pencarian bebas ikut mencari No. KK.',
+      'Detail data (view only): baris "No. KK" tampil setelah Nama Lengkap.',
+      'Export Excel: kolom "No. KK" ditambahkan setelah kolom Nama.',
+      'Import massal: template dan proses impor mendukung kolom "No. KK" (opsional, validasi 16 digit) — data peserta lama hanya ditimpa bila kolom terisi.',
+      'Pemetaan Data: peserta CKG & POSBINDU kini ikut terhubung ke keluarga lewat No. KK (metode keterkaitan "Entry ↔ CKG & POSBINDU: No. KK sama" dan "CKG & POSBINDU ↔ CKG & POSYANDU: No. KK sama"), tampil di detail keluarga/NIK serta pada sheet "Detail CKG POSBINDU".',
+    ],
+  },
+  {
     id: '2026-12-25-pemetaan-data-kk-nik',
     date: '2026-12-25',
     title: 'Modul baru: Pemetaan Data KK & NIK lintas modul',

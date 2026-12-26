@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-entry-fasilitas-jamban-praktik-sumber-air-multi',
+    date: '2026-12-26',
+    title: 'Entry Data: Fasilitas Jamban & praktik Sumber Air bisa pilih lebih dari satu',
+    items: [
+      'Bagian Fasilitas Jamban (Buang Air Besar di Jamban, Jamban Milik Sendiri, Kloset Leher Angsa) kembali memakai kotak centang (checkbox) — bisa pilih lebih dari satu, keterangan "(pilih salah satu)" dihapus.',
+      'Bagian Sumber Air dipisah menjadi dua kelompok: "Jenis Sumber Air" (8 opsi Layak/Tidak Layak) tetap pilihan tunggal (radio), sedangkan "Praktik Pengolahan & Penyimpanan" (Air diolah/Dimasak, Air baku keruh diendapkan/disaring, Air disimpan tertutup, Makanan tertutup, Pisah dari B3, Terapkan 5 kunci Pangan) kembali kotak centang — bisa pilih lebih dari satu.',
+      'Import Excel & template mengikuti aturan baru: praktik Sumber Air dan Fasilitas Jamban boleh banyak Ya; batas 1 Ya hanya berlaku untuk jenis sumber air dan pilar Jamban.',
+      'Data lama tidak diubah — perubahan aturan ini berlaku saat entry dibuka dan disimpan ulang.',
+    ],
+  },
+  {
     id: '2026-12-26-entry-filter-tanggal-default-kosong',
     date: '2026-12-26',
     title: 'Entry Data: filter tanggal default kini tanpa batas',

@@ -2828,17 +2828,27 @@ type ImportAnswer = { pillar: string; code: string; answer: boolean }
 type ImportCard = { rowNum: number; kkNumber: string; nik: string; name: string; address: string; totalJiwa: number; jiwaMenetap: number; jambanCount: number; answers: ImportAnswer[] }
 type ImportGroup = { key: string; entryDate: string; kelurahanId: string; rwId: string; rtId: string; cards: ImportCard[]; warnings: string[] }
 
-// Pilar single-choice di form (hanya boleh 1 jawaban Ya, sisanya dianggap Tidak).
-// 'fasilitas_jamban' dan 'sumber_air' pilihan tunggal atas permintaan pengguna:
-//   • fasilitas_jamban — tiga opsi dianggap satu jenis fasilitas;
-//   • sumber_air — seluruh daftar (jenis sumber layak/tidak layak + praktik
-//     pengolahan/penyimpanan seperti air_diolah, makanan_tertutup, pisah_b3,
-//     5_kunci_pangan) dipilih hanya satu. Sebelumnya pilar ini sengaja multi
-//     karena praktik-praktik itu sah dinilai Ya bersamaan; sekarang mengikuti
-//     permintaan pengguna. Data lama yang multi tidak diubah — hanya jadi satu
-//     saat entry tersebut disimpan ulang.
-// 'ctps' tetap multi (sembilan praktik CTPS independen).
-const IMPORT_SINGLE_CHOICE_PILLARS = ['jamban', 'fasilitas_jamban', 'sumber_air']
+// Pertanyaan pilihan tunggal (radio) per kelompok — di luar daftar ini boleh
+// dipilih lebih dari satu (checkbox):
+//   • pilar 'jamban' — 4 opsi jenis pembuangan tinja (satu jenis per KK);
+//   • 'sumber_air' bagian JENIS sumber air (8 opsi "Layak : ..." / "Tidak Layak : ...").
+// Praktik pengolahan/penyimpanan (Air diolah/Dimasak, Air baku keruh
+// diendapkan/disaring, Air disimpan tertutup, Makanan tertutup, Pisah dari B3,
+// Terapkan 5 kunci Pangan) dan seluruh Fasilitas Jamban (Buang Air Besar di
+// Jamban, Jamban Milik Sendiri, Kloset Leher Angsa) multi pilihan (checkbox)
+// sesuai permintaan pengguna. Data lama tidak diubah — hanya mengikuti pilihan
+// baru saat entry disimpan ulang.
+const SINGLE_CHOICE_CODES: Record<string, string[]> = {
+  jamban: questionnaireData.jamban.map((q) => q.code),
+  sumber_air: [
+    'perpipaan', 'kran_umum', 'sumur_gali_terlindung', 'sumur_gali_pompa',
+    'sumur_bor_pompa', 'mata_air_terlindung', 'air_hujan', 'sungai_tidak_terlindung',
+  ],
+}
+
+function isSingleChoiceQuestion(pillar: string, code: string): boolean {
+  return SINGLE_CHOICE_CODES[pillar]?.includes(code) ?? false
+}
 
 function importQuestionPillar(): Record<string, string> {
   const map: Record<string, string> = {}
@@ -2923,9 +2933,11 @@ function downloadEntryImportTemplate() {
   ]
   Object.entries(questionnaireData).forEach(([pillar, questions]) => {
     questions.forEach((q) => {
-      // Pilar pilihan tunggal (radio di form) hanya boleh punya 1 jawaban Ya.
-      const cara = IMPORT_SINGLE_CHOICE_PILLARS.includes(pillar)
-        ? 'Ya / Tidak — pilihan tunggal: hanya boleh 1 Ya di seluruh pilar ini (kosongkan bila tidak ditanya)'
+      // Kelompok pilihan tunggal (radio di form) hanya boleh punya 1 jawaban Ya.
+      const cara = isSingleChoiceQuestion(pillar, q.code)
+        ? (pillar === 'sumber_air'
+            ? 'Ya / Tidak — pilihan tunggal: hanya boleh 1 Ya pada jenis sumber air (kosongkan bila tidak ditanya)'
+            : 'Ya / Tidak — pilihan tunggal: hanya boleh 1 Ya di seluruh pilar ini (kosongkan bila tidak ditanya)')
         : 'Ya / Tidak (kosongkan bila tidak ditanya)'
       panduanRows.push([q.code, pillar, q.text, cara])
     })
@@ -3152,28 +3164,21 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
   const [questionnaireResponses, setQuestionnaireResponses] = useState<QuestionnaireResponse[]>([])
   const [currentKkIndex, setCurrentKkIndex] = useState(0)
 
-  function isSingleChoiceQuestionnaire(pillar: string) {
-    // Pilihan tunggal (radio): 'jamban' (jenis pembuangan tinja),
-    // 'fasilitas_jamban' (hanya 1 dari 3 opsi), dan 'sumber_air' (hanya 1 dari
-    // seluruh daftar sumber air + praktik pengolahan).
-    // 'ctps' tetap checkbox karena sembilan praktiknya independen.
-    return pillar === 'jamban' || pillar === 'fasilitas_jamban' || pillar === 'sumber_air'
-  }
-
-  // Data lama boleh berisi beberapa jawaban Ya pada pilar single-choice;
+  // Data lama boleh berisi beberapa jawaban Ya pada kelompok pilihan tunggal;
   // saat dimuat (edit/duplicate) hanya yang paling awal menurut urutan daftar
-  // pertanyaan yang dipertahankan, sisanya ditandai Tidak.
+  // pertanyaan yang dipertahankan, sisanya ditandai Tidak. Pertanyaan multi
+  // pilihan (mis. praktik sumber air, fasilitas jamban) tidak disentuh.
   function normalizeSingleChoiceResponses(responses: QuestionnaireResponse[]) {
     const winner = new Map<string, { order: number; ref: QuestionnaireResponse }>()
     for (const response of responses) {
-      if (!isSingleChoiceQuestionnaire(response.pillar) || !response.answer) continue
+      if (!isSingleChoiceQuestion(response.pillar, response.questionCode) || !response.answer) continue
       const key = `${response.familyCardId}:${response.pillar}`
       const order = questionnaireData[response.pillar]?.findIndex(q => q.code === response.questionCode) ?? Number.MAX_SAFE_INTEGER
       const current = winner.get(key)
       if (!current || order < current.order) winner.set(key, { order, ref: response })
     }
     return responses.map(response => {
-      if (!isSingleChoiceQuestionnaire(response.pillar) || !response.answer) return response
+      if (!isSingleChoiceQuestion(response.pillar, response.questionCode) || !response.answer) return response
       const key = `${response.familyCardId}:${response.pillar}`
       if (winner.get(key)?.ref === response) return response
       return { ...response, answer: false }
@@ -3876,16 +3881,16 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
     groupMap.forEach((cards) => {
       if (cards.length > 20) { errors.push(`Kelompok entry tanggal ${cards[0].entryDate} berisi ${cards.length} KK (maksimal 20 seperti form).`); return }
       const warnings: string[] = []
-      // Samakan rule form: pilar single-choice hanya 1 jawaban Ya (sisanya jadi Tidak)
+      // Samakan rule form: kelompok pilihan tunggal hanya 1 jawaban Ya (sisanya
+      // jadi Tidak). Pertanyaan checkbox (praktik sumber air, fasilitas jamban)
+      // boleh banyak Ya.
       const normalized = cards.map((c) => {
         const seen = new Set<string>()
         const answers = c.answers.map((a) => {
-          if (!IMPORT_SINGLE_CHOICE_PILLARS.includes(a.pillar) || !a.answer || seen.has(a.pillar)) {
-            if (IMPORT_SINGLE_CHOICE_PILLARS.includes(a.pillar) && a.answer && seen.has(a.pillar)) {
-              warnings.push(`Baris ${c.rowNum}: pilar ${a.pillar} hanya boleh 1 jawaban Ya — "${a.code}" dianggap Tidak.`)
-              return { ...a, answer: false }
-            }
-            return a
+          if (!isSingleChoiceQuestion(a.pillar, a.code) || !a.answer) return a
+          if (seen.has(a.pillar)) {
+            warnings.push(`Baris ${c.rowNum}: ${a.pillar === 'sumber_air' ? 'jenis sumber air' : `pilar ${a.pillar}`} hanya boleh 1 jawaban Ya — "${a.code}" dianggap Tidak.`)
+            return { ...a, answer: false }
           }
           seen.add(a.pillar)
           return a
@@ -4462,58 +4467,79 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
             {currentKkIndex === index && (
               <div style={{ marginTop: '12px' }}>
                 {Object.entries(questionnaireData).map(([pillar, questions]) => {
-                  const isSingleChoice = isSingleChoiceQuestionnaire(pillar)
+                  const singleQuestions = questions.filter(q => isSingleChoiceQuestion(pillar, q.code))
+                  const multiQuestions = questions.filter(q => !isSingleChoiceQuestion(pillar, q.code))
+                  const isMixed = singleQuestions.length > 0 && multiQuestions.length > 0
+                  const renderQuestion = (q: Question) => {
+                    const isSingle = isSingleChoiceQuestion(pillar, q.code)
+                    const tempFamilyCardId = fc.id || `temp-${index}`
+                    return (
+                      <div key={q.code} style={{ marginBottom: '6px' }}>
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <input
+                            type={isSingle ? 'radio' : 'checkbox'}
+                            name={isSingle ? `${pillar}-${tempFamilyCardId}` : undefined}
+                            checked={questionnaireResponses.find(qr => 
+                              qr.familyCardId === tempFamilyCardId && qr.pillar === pillar && qr.questionCode === q.code
+                            )?.answer || false}
+                            onChange={(e) => {
+                              if (isSingle) {
+                                setQuestionnaireResponses(prev => {
+                                  // Kelompok pilihan tunggal = pertanyaan radio pada pilar
+                                  // ini saja (praktik sumber air yang checkbox tidak ikut).
+                                  const sameGroup = (qr: QuestionnaireResponse) =>
+                                    qr.familyCardId === tempFamilyCardId && qr.pillar === pillar && isSingleChoiceQuestion(qr.pillar, qr.questionCode)
+                                  const existing = prev.filter(sameGroup)
+                                  // Jawaban lama yang sudah tersimpan (punya id) tetap
+                                  // dipertahankan di state agar disimpan ulang sebagai
+                                  // Tidak — jangan dihapus, atau baris lamanya tidak
+                                  // pernah ikut diupdate dan tetap Ya di database.
+                                  const stored = existing.filter((qr) => qr.questionCode !== q.code && qr.id !== '')
+                                  if (existing.some((qr) => qr.questionCode === q.code)) {
+                                    return prev.map((qr) =>
+                                      sameGroup(qr) ? { ...qr, answer: qr.questionCode === q.code } : qr,
+                                    )
+                                  }
+                                  return [
+                                    ...prev.filter((qr) => !sameGroup(qr)),
+                                    ...stored.map((qr) => ({ ...qr, answer: false })),
+                                    { id: '', familyCardId: tempFamilyCardId, pillar, questionCode: q.code, answer: true },
+                                  ]
+                                })
+                              } else {
+                                // Checkbox: boleh pilih lebih dari satu
+                                handleQuestionnaireChange(pillar, q.code, e.target.checked)
+                              }
+                            }}
+                          />
+                          {q.text}
+                        </label>
+                      </div>
+                    )
+                  }
                   return (
-                  <div key={pillar} style={{ marginBottom: '14px' }}>
-                    <h3 style={{ marginBottom: '8px', textTransform: 'capitalize' }}>
-                      {pillar === 'fasilitas_jamban' ? 'Fasilitas Jamban' : pillar.replace('_', ' ')}
-                      {isSingleChoice && <span style={{ marginLeft: '8px', fontSize: '12px', fontWeight: 400, textTransform: 'none', color: 'var(--muted)' }}>(pilih salah satu)</span>}
-                    </h3>
-                    {questions.map(q => {
-                      const tempFamilyCardId = fc.id || `temp-${index}`
-                      return (
-                        <div key={q.code} style={{ marginBottom: '6px' }}>
-                          <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <input
-                              type={isSingleChoice ? 'radio' : 'checkbox'}
-                              name={`${pillar}-${tempFamilyCardId}`}
-                              checked={questionnaireResponses.find(qr => 
-                                qr.familyCardId === tempFamilyCardId && qr.pillar === pillar && qr.questionCode === q.code
-                              )?.answer || false}
-                              onChange={(e) => {
-                                if (isSingleChoice) {
-                                  setQuestionnaireResponses(prev => {
-                                    const samePillar = (qr: QuestionnaireResponse) =>
-                                      qr.familyCardId === tempFamilyCardId && qr.pillar === pillar
-                                    const existing = prev.filter(samePillar)
-                                    // Jawaban lama yang sudah tersimpan (punya id) tetap
-                                    // dipertahankan di state agar disimpan ulang sebagai
-                                    // Tidak — jangan dihapus, atau baris lamanya tidak
-                                    // pernah ikut diupdate dan tetap Ya di database.
-                                    const stored = existing.filter((qr) => qr.questionCode !== q.code && qr.id !== '')
-                                    if (existing.some((qr) => qr.questionCode === q.code)) {
-                                      return prev.map((qr) =>
-                                        samePillar(qr) ? { ...qr, answer: qr.questionCode === q.code } : qr,
-                                      )
-                                    }
-                                    return [
-                                      ...prev.filter((qr) => !samePillar(qr)),
-                                      ...stored.map((qr) => ({ ...qr, answer: false })),
-                                      { id: '', familyCardId: tempFamilyCardId, pillar, questionCode: q.code, answer: true },
-                                    ]
-                                  })
-                                } else {
-                                  // For checkboxes: toggle as before
-                                  handleQuestionnaireChange(pillar, q.code, e.target.checked)
-                                }
-                              }}
-                            />
-                            {q.text}
-                          </label>
-                        </div>
-                      )
-                    })}
-                  </div>
+                    <div key={pillar} style={{ marginBottom: '14px' }}>
+                      <h3 style={{ marginBottom: '8px', textTransform: 'capitalize' }}>
+                        {pillar === 'fasilitas_jamban' ? 'Fasilitas Jamban' : pillar.replace('_', ' ')}
+                        {!isMixed && singleQuestions.length > 0 && <span style={{ marginLeft: '8px', fontSize: '12px', fontWeight: 400, textTransform: 'none', color: 'var(--muted)' }}>(pilih salah satu)</span>}
+                      </h3>
+                      {isMixed ? (
+                        <>
+                          <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: '6px' }}>
+                            Jenis Sumber Air
+                            <span style={{ marginLeft: '8px', fontSize: '12px', fontWeight: 400, color: 'var(--muted)' }}>(pilih salah satu)</span>
+                          </div>
+                          {singleQuestions.map(renderQuestion)}
+                          <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: '6px', marginTop: '10px' }}>
+                            Praktik Pengolahan &amp; Penyimpanan
+                            <span style={{ marginLeft: '8px', fontSize: '12px', fontWeight: 400, color: 'var(--muted)' }}>(boleh pilih lebih dari satu)</span>
+                          </div>
+                          {multiQuestions.map(renderQuestion)}
+                        </>
+                      ) : (
+                        questions.map(renderQuestion)
+                      )}
+                    </div>
                   )
                 })}
               </div>

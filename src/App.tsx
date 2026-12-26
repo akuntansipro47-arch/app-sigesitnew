@@ -2829,12 +2829,15 @@ type ImportCard = { rowNum: number; kkNumber: string; nik: string; name: string;
 type ImportGroup = { key: string; entryDate: string; kelurahanId: string; rwId: string; rtId: string; cards: ImportCard[]; warnings: string[] }
 
 // Pilar single-choice di form (hanya boleh 1 jawaban Ya, sisanya dianggap Tidak).
+// 'fasilitas_jamban' pilihan tunggal atas permintaan pengguna: tiga opsi
+// (Buang Air Besar di Jamban / Jamban Milik Sendiri / Kloset Leher Angsa)
+// dianggap satu jenis fasilitas sehingga hanya satu yang boleh dipilih.
 // Catatan: 'sumber_air' SENGAJA tidak masuk daftar ini. Pilar tersebut berisi
 // jenis sumber air (saling lepas) SEKALIGUS praktik pengolahan/penyimpanan
 // (air_diolah, air_disimpan_tertutup, makanan_tertutup, pisah_b3,
 // 5_kunci_pangan, ...) yang sah dinilai Ya bersamaan. Memaksakan single-choice
 // di seluruh pilar pernah membuang ribuan jawaban Ya valid saat import.
-const IMPORT_SINGLE_CHOICE_PILLARS = ['jamban']
+const IMPORT_SINGLE_CHOICE_PILLARS = ['jamban', 'fasilitas_jamban']
 
 function importQuestionPillar(): Record<string, string> {
   const map: Record<string, string> = {}
@@ -2919,7 +2922,11 @@ function downloadEntryImportTemplate() {
   ]
   Object.entries(questionnaireData).forEach(([pillar, questions]) => {
     questions.forEach((q) => {
-      panduanRows.push([q.code, pillar, q.text, 'Ya / Tidak (kosongkan bila tidak ditanya)'])
+      // Pilar pilihan tunggal (radio di form) hanya boleh punya 1 jawaban Ya.
+      const cara = IMPORT_SINGLE_CHOICE_PILLARS.includes(pillar)
+        ? 'Ya / Tidak — pilihan tunggal: hanya boleh 1 Ya di seluruh pilar ini (kosongkan bila tidak ditanya)'
+        : 'Ya / Tidak (kosongkan bila tidak ditanya)'
+      panduanRows.push([q.code, pillar, q.text, cara])
     })
   })
   const panduanWs = XLSX.utils.aoa_to_sheet([panduanHeader, ...panduanRows])
@@ -3141,19 +3148,29 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
   const [currentKkIndex, setCurrentKkIndex] = useState(0)
 
   function isSingleChoiceQuestionnaire(pillar: string) {
-    // Hanya 'jamban' yang benar-benar saling lepas (jenis pembuangan tinja).
-    // 'sumber_air' mencakup praktik independen sehingga memakai checkbox.
-    return pillar === 'jamban'
+    // Pilihan tunggal (radio): 'jamban' (jenis pembuangan tinja) dan
+    // 'fasilitas_jamban' (hanya 1 dari 3 opsi fasilitas jamban).
+    // 'sumber_air' & 'ctps' mencakup praktik independen sehingga tetap checkbox.
+    return pillar === 'jamban' || pillar === 'fasilitas_jamban'
   }
 
+  // Data lama boleh berisi beberapa jawaban Ya pada pilar single-choice;
+  // saat dimuat (edit/duplicate) hanya yang paling awal menurut urutan daftar
+  // pertanyaan yang dipertahankan, sisanya ditandai Tidak.
   function normalizeSingleChoiceResponses(responses: QuestionnaireResponse[]) {
-    const selectedKeys = new Set<string>()
+    const winner = new Map<string, { order: number; ref: QuestionnaireResponse }>()
+    for (const response of responses) {
+      if (!isSingleChoiceQuestionnaire(response.pillar) || !response.answer) continue
+      const key = `${response.familyCardId}:${response.pillar}`
+      const order = questionnaireData[response.pillar]?.findIndex(q => q.code === response.questionCode) ?? Number.MAX_SAFE_INTEGER
+      const current = winner.get(key)
+      if (!current || order < current.order) winner.set(key, { order, ref: response })
+    }
     return responses.map(response => {
       if (!isSingleChoiceQuestionnaire(response.pillar) || !response.answer) return response
       const key = `${response.familyCardId}:${response.pillar}`
-      if (selectedKeys.has(key)) return { ...response, answer: false }
-      selectedKeys.add(key)
-      return response
+      if (winner.get(key)?.ref === response) return response
+      return { ...response, answer: false }
     })
   }
 
@@ -4438,12 +4455,16 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
 
             {currentKkIndex === index && (
               <div style={{ marginTop: '12px' }}>
-                {Object.entries(questionnaireData).map(([pillar, questions]) => (
+                {Object.entries(questionnaireData).map(([pillar, questions]) => {
+                  const isSingleChoice = isSingleChoiceQuestionnaire(pillar)
+                  return (
                   <div key={pillar} style={{ marginBottom: '14px' }}>
-                    <h3 style={{ marginBottom: '8px', textTransform: 'capitalize' }}>{pillar === 'fasilitas_jamban' ? 'Fasilitas Jamban' : pillar.replace('_', ' ')}</h3>
+                    <h3 style={{ marginBottom: '8px', textTransform: 'capitalize' }}>
+                      {pillar === 'fasilitas_jamban' ? 'Fasilitas Jamban' : pillar.replace('_', ' ')}
+                      {isSingleChoice && <span style={{ marginLeft: '8px', fontSize: '12px', fontWeight: 400, textTransform: 'none', color: 'var(--muted)' }}>(pilih salah satu)</span>}
+                    </h3>
                     {questions.map(q => {
                       const tempFamilyCardId = fc.id || `temp-${index}`
-                      const isSingleChoice = isSingleChoiceQuestionnaire(pillar)
                       return (
                         <div key={q.code} style={{ marginBottom: '6px' }}>
                           <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -4456,20 +4477,23 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
                               onChange={(e) => {
                                 if (isSingleChoice) {
                                   setQuestionnaireResponses(prev => {
-                                    // Remove all existing responses for this pillar and family card
-                                    const filtered = prev.filter(qr =>
-                                      !(qr.familyCardId === tempFamilyCardId && qr.pillar === pillar)
-                                    )
-                                    // Add the new selected response
+                                    const samePillar = (qr: QuestionnaireResponse) =>
+                                      qr.familyCardId === tempFamilyCardId && qr.pillar === pillar
+                                    const existing = prev.filter(samePillar)
+                                    // Jawaban lama yang sudah tersimpan (punya id) tetap
+                                    // dipertahankan di state agar disimpan ulang sebagai
+                                    // Tidak — jangan dihapus, atau baris lamanya tidak
+                                    // pernah ikut diupdate dan tetap Ya di database.
+                                    const stored = existing.filter((qr) => qr.questionCode !== q.code && qr.id !== '')
+                                    if (existing.some((qr) => qr.questionCode === q.code)) {
+                                      return prev.map((qr) =>
+                                        samePillar(qr) ? { ...qr, answer: qr.questionCode === q.code } : qr,
+                                      )
+                                    }
                                     return [
-                                      ...filtered,
-                                      {
-                                        id: '',
-                                        familyCardId: tempFamilyCardId,
-                                        pillar,
-                                        questionCode: q.code,
-                                        answer: true
-                                      }
+                                      ...prev.filter((qr) => !samePillar(qr)),
+                                      ...stored.map((qr) => ({ ...qr, answer: false })),
+                                      { id: '', familyCardId: tempFamilyCardId, pillar, questionCode: q.code, answer: true },
                                     ]
                                   })
                                 } else {
@@ -4484,7 +4508,8 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
                       )
                     })}
                   </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>

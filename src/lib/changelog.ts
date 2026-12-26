@@ -24,6 +24,18 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-entry-fasilitas-jamban-satu-pilihan',
+    date: '2026-12-26',
+    title: 'Entry Data: Fasilitas Jamban menjadi satu pilihan',
+    items: [
+      'Bagian Fasilitas Jamban pada form Entry Data kini pilihan tunggal (radio) — hanya satu dari "Buang Air Besar di Jamban", "Jamban Milik Sendiri", atau "Kloset Leher Angsa" yang dapat dipilih, dengan keterangan "(pilih salah satu)".',
+      'Memilih opsi lain otomatis melepas opsi sebelumnya, termasuk pada entry lama yang sebelumnya tercentang lebih dari satu (tersimpan sebagai Tidak saat entry tersebut disimpan ulang).',
+      'Pilihan jawaban lama pada data Entry Data yang belum diedit tidak diubah.',
+      'Import Excel: bila satu baris mengisi lebih dari 1 Ya pada pilar Fasilitas Jamban, hanya Ya pertama yang dipakai dan sisanya menjadi Tidak (ada peringatan).',
+      'Sheet Panduan template import menjelaskan aturan pilihan tunggal untuk pilar Fasilitas Jamban.',
+    ],
+  },
+  {
     id: '2026-12-26-ckg-posyandu-format-panah-angka',
     date: '2026-12-26',
     title: 'CKG & POSYANDU: format tombol, navigasi panah, jawaban 1/2',

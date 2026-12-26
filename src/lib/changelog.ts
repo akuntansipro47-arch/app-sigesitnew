@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-entry-filter-tanggal-default-kosong',
+    date: '2026-12-26',
+    title: 'Entry Data: filter tanggal default kini tanpa batas',
+    items: [
+      'Perbaikan atas laporan "filter Kelurahan + RW hanya menampilkan 2 baris padahal pencarian menampilkan 495": penyebabnya bukan filter RW, melainkan rentang tanggal default (tgl 1 bulan berjalan s.d. hari ini) yang menyaring keluar entry ber-tanggal masa depan.',
+      'Banyak entry ber-tanggal setelah hari ini (mis. 31/12/2026 hasil impor bulk, atau 02/01/2027) — total 1.310 entry di seluruh data. Entry itu kini tetap tampil sejak awal karena Tanggal Awal & Tanggal Akhir default kini kosong (tanpa batas).',
+      'Rentang tanggal tetap berfungsi: isi Tanggal Awal/Akhir untuk menyaring, dan tombol "Reset Filter" juga mengosongkannya kembali.',
+      'Pencarian bebas tetap mengabaikan rentang tanggal seperti sebelumnya.',
+    ],
+  },
+  {
     id: '2026-12-26-entry-sumber-air-satu-pilihan',
     date: '2026-12-26',
     title: 'Entry Data: Sumber Air menjadi satu pilihan',

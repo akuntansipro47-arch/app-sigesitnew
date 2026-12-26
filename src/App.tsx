@@ -3042,9 +3042,13 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
   const [error, setError] = useState('')
   const [nextEntryNumber, setNextEntryNumber] = useState(1)
   const [searchKeyword, setSearchKeyword] = useState('')
-  // Filter rentang tanggal: default dari tgl 1 bulan berjalan s/d hari ini.
-  const [filterStart, setFilterStart] = useState(defaultFilterStart)
-  const [filterEnd, setFilterEnd] = useState(defaultFilterEnd)
+  // Filter rentang tanggal: default KOSONG (tanpa batas). Alasan: banyak entry
+  // ber-tanggal masa depan (mis. impor bulk tanggal 31/bulan atau 2027-01-02);
+  // jika default berakhir "hari ini", data itu tersembunyi diam-diam padahal
+  // pencarian bebas (yang mengabaikan tanggal) tetap menemukannya — menimbulkan
+  // kesan filter Wilayah/RW rusak. Rentang tetap berlaku bila user mengisinya.
+  const [filterStart, setFilterStart] = useState('')
+  const [filterEnd, setFilterEnd] = useState('')
   // Filter wilayah cascading di tabel hasil: kelurahan -> RW -> RT
   // (RW muncul mengikuti kelurahan terpilih; RT mengikuti RW + kelurahan).
   const [filterKelurahanId, setFilterKelurahanId] = useState('')
@@ -4588,8 +4592,8 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
                   setFilterKelurahanId(scopeByProfile ? (profile?.kelurahanId ?? '') : '')
                   setFilterRwId(scopeByProfile ? (profile?.rwId ?? '') : '')
                   setFilterRtId('')
-                  setFilterStart(defaultFilterStart())
-                  setFilterEnd(defaultFilterEnd())
+                  setFilterStart('')
+                  setFilterEnd('')
                 }}
               >
                 Reset Filter

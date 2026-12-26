@@ -2829,15 +2829,16 @@ type ImportCard = { rowNum: number; kkNumber: string; nik: string; name: string;
 type ImportGroup = { key: string; entryDate: string; kelurahanId: string; rwId: string; rtId: string; cards: ImportCard[]; warnings: string[] }
 
 // Pilar single-choice di form (hanya boleh 1 jawaban Ya, sisanya dianggap Tidak).
-// 'fasilitas_jamban' pilihan tunggal atas permintaan pengguna: tiga opsi
-// (Buang Air Besar di Jamban / Jamban Milik Sendiri / Kloset Leher Angsa)
-// dianggap satu jenis fasilitas sehingga hanya satu yang boleh dipilih.
-// Catatan: 'sumber_air' SENGAJA tidak masuk daftar ini. Pilar tersebut berisi
-// jenis sumber air (saling lepas) SEKALIGUS praktik pengolahan/penyimpanan
-// (air_diolah, air_disimpan_tertutup, makanan_tertutup, pisah_b3,
-// 5_kunci_pangan, ...) yang sah dinilai Ya bersamaan. Memaksakan single-choice
-// di seluruh pilar pernah membuang ribuan jawaban Ya valid saat import.
-const IMPORT_SINGLE_CHOICE_PILLARS = ['jamban', 'fasilitas_jamban']
+// 'fasilitas_jamban' dan 'sumber_air' pilihan tunggal atas permintaan pengguna:
+//   • fasilitas_jamban — tiga opsi dianggap satu jenis fasilitas;
+//   • sumber_air — seluruh daftar (jenis sumber layak/tidak layak + praktik
+//     pengolahan/penyimpanan seperti air_diolah, makanan_tertutup, pisah_b3,
+//     5_kunci_pangan) dipilih hanya satu. Sebelumnya pilar ini sengaja multi
+//     karena praktik-praktik itu sah dinilai Ya bersamaan; sekarang mengikuti
+//     permintaan pengguna. Data lama yang multi tidak diubah — hanya jadi satu
+//     saat entry tersebut disimpan ulang.
+// 'ctps' tetap multi (sembilan praktik CTPS independen).
+const IMPORT_SINGLE_CHOICE_PILLARS = ['jamban', 'fasilitas_jamban', 'sumber_air']
 
 function importQuestionPillar(): Record<string, string> {
   const map: Record<string, string> = {}
@@ -3148,10 +3149,11 @@ function EntryPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | null
   const [currentKkIndex, setCurrentKkIndex] = useState(0)
 
   function isSingleChoiceQuestionnaire(pillar: string) {
-    // Pilihan tunggal (radio): 'jamban' (jenis pembuangan tinja) dan
-    // 'fasilitas_jamban' (hanya 1 dari 3 opsi fasilitas jamban).
-    // 'sumber_air' & 'ctps' mencakup praktik independen sehingga tetap checkbox.
-    return pillar === 'jamban' || pillar === 'fasilitas_jamban'
+    // Pilihan tunggal (radio): 'jamban' (jenis pembuangan tinja),
+    // 'fasilitas_jamban' (hanya 1 dari 3 opsi), dan 'sumber_air' (hanya 1 dari
+    // seluruh daftar sumber air + praktik pengolahan).
+    // 'ctps' tetap checkbox karena sembilan praktiknya independen.
+    return pillar === 'jamban' || pillar === 'fasilitas_jamban' || pillar === 'sumber_air'
   }
 
   // Data lama boleh berisi beberapa jawaban Ya pada pilar single-choice;

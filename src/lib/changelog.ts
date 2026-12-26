@@ -24,6 +24,18 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-26-entry-sumber-air-satu-pilihan',
+    date: '2026-12-26',
+    title: 'Entry Data: Sumber Air menjadi satu pilihan',
+    items: [
+      'Bagian Sumber Air pada form Entry Data kini pilihan tunggal (radio) — hanya satu dari 14 pilihan ("Layak : Perpipaan" s.d. "Terapkan 5 kunci Pangan") yang dapat dipilih, dengan keterangan "(pilih salah satu)".',
+      'Memilih opsi lain otomatis melepas opsi sebelumnya. Pada entry lama yang dulu tercentang beberapa opsi, hanya satu yang tampil terpilih dan sisanya tersimpan sebagai Tidak saat entry tersebut disimpan ulang.',
+      'Pilihan jawaban lama pada data Entry Data yang belum diedit tidak diubah.',
+      'Import Excel: bila satu baris mengisi lebih dari 1 Ya pada pilar Sumber Air, hanya Ya pertama yang dipakai dan sisanya menjadi Tidak (ada peringatan); sheet Panduan template menjelaskan aturan pilihan tunggal ini.',
+      'Pilar CTPS tetap multi pilihan karena sembilan praktiknya dinilai independen.',
+    ],
+  },
+  {
     id: '2026-12-26-entry-fasilitas-jamban-satu-pilihan',
     date: '2026-12-26',
     title: 'Entry Data: Fasilitas Jamban menjadi satu pilihan',

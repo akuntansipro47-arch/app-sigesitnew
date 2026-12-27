@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-27-notifikasi-versi-baru-tab-lama',
+    date: '2026-12-27',
+    title: 'Pemberitahuan versi baru untuk tab yang sudah lama terbuka',
+    items: [
+      'Aplikasi kini mengecek versi build terbaru di server saat tab kembali aktif, saat jendela difokuskan, dan setiap 60 detik.',
+      'Bila server memiliki versi lebih baru, muncul banner di kanan bawah dengan tombol "Muat Ulang Sekarang" sehingga tab tidak lagi tertahan di kode lama/cache PWA.',
+      'Setelah pembaruan ini, tab yang masih menjalankan versi lama perlu dimuat ulang sekali secara manual (F5 / muat ulang) agar banner versi baru ikut aktif.',
+    ],
+  },
+  {
     id: '2026-12-27-import-ckg-header-opsional',
     date: '2026-12-27',
     title: 'Import Excel CKG & POSBINDU dan CKG & POSYANDU: kolom opsional tidak wajib disertakan',

@@ -8,6 +8,7 @@ import { exportToExcel } from './utils/exportExcel'
 import { loadSettings, saveSettings, DEFAULT_SETTINGS, themes, getThemeById, type AppSettings, type ThemeId, type Language } from './utils/settings'
 import { canAccessModule, getDefaultModuleAccess, MODULES, ROLE_LABELS } from './lib/auth'
 import { markAllChangelogSeen, readSeenChangelogId, unseenChangelogEntries, type ChangelogEntry } from './lib/changelog'
+import { UPDATE_AVAILABLE_EVENT, checkOutdatedBuild, reloadToLatestBuild } from './lib/pwa'
 
 type View = 'beranda' | 'entry' | 'wilayah' | 'pengguna' | 'profile' | 'lokasi' | 'pangan' | 'uji_air' | 'uji_udara' | 'group_tpp' | 'posyandu' | 'ckg_posyandu' | 'pemetaan' | 'laporan' | 'laporan_dbd' | 'settings'
 type RegionLevel = 'kelurahan' | 'rw' | 'rt'
@@ -784,6 +785,8 @@ function App() {
   const [showChangePassword, setShowChangePassword] = useState(false)
   // Pop up "Pembaruan Sistem": entri changelog yang belum dilihat pengguna.
   const [updateNotes, setUpdateNotes] = useState<ChangelogEntry[]>([])
+  // Banner "versi baru tersedia" untuk tab yang sudah lama terbuka.
+  const [availableVersion, setAvailableVersion] = useState<string | null>(null)
   const [changePasswordError, setChangePasswordError] = useState('')
   const [changePasswordSubmitting, setChangePasswordSubmitting] = useState(false)
   // Modal "buat kata sandi baru" setelah user membuka tautan Lupa password.
@@ -1109,6 +1112,21 @@ function App() {
   // Logika pindah ke src/lib/pwa.ts dan dipanggil dari main.tsx, sehingga
   // pengecekan update tetap berjalan di halaman login (tidak bergantung pada
   // selesainya pemuatan profil setelah login).
+  useEffect(() => {
+    let cancelled = false
+    const applyVersion = (version: string) => {
+      if (!cancelled && version && version !== __APP_VERSION__) setAvailableVersion(version)
+    }
+    const onUpdateAvailable = (event: Event) => {
+      applyVersion(String((event as CustomEvent<string>).detail ?? ''))
+    }
+    window.addEventListener(UPDATE_AVAILABLE_EVENT, onUpdateAvailable)
+    void checkOutdatedBuild().then((version) => { if (version) applyVersion(version) })
+    return () => {
+      cancelled = true
+      window.removeEventListener(UPDATE_AVAILABLE_EVENT, onUpdateAvailable)
+    }
+  }, [])
 
   const reloadRegions = useCallback(async () => {
     async function loadRegions() {
@@ -1422,6 +1440,12 @@ function App() {
           </div>
           <button className="primary" onClick={dismissUpdateNotes} type="button">Mengerti</button>
         </div>
+      </div>
+    )}
+    {availableVersion && (
+      <div className="update-banner" role="status" aria-live="polite">
+        <span>Versi baru SIGESIT tersedia (v{availableVersion}). Muat ulang agar perubahan terbaru aktif.</span>
+        <button className="primary" onClick={() => { void reloadToLatestBuild() }} type="button">Muat Ulang Sekarang</button>
       </div>
     )}
     <header className="topbar">

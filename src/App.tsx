@@ -8355,6 +8355,11 @@ const POSYANDU_IMPORT_FIELDS: PosyanduImportField[] = [
 ]
 
 const POSYANDU_IMPORT_HEADERS = POSYANDU_IMPORT_FIELDS.map((f) => f.header)
+// Hanya kolom bertanda "Wajib" yang harus ada di file import; kolom opsional
+// boleh dihapus / tidak disertakan dan nilainya dianggap kosong.
+const POSYANDU_REQUIRED_IMPORT_HEADERS = POSYANDU_IMPORT_FIELDS
+  .filter((f) => f.wajib === 'Wajib')
+  .map((f) => f.header)
 const POSYANDU_IMPORT_FIELD_BY_HEADER = new Map<string, PosyanduImportField>(
   POSYANDU_IMPORT_FIELDS.map((f) => [f.header, f] as const),
 )
@@ -8412,6 +8417,7 @@ function downloadPosyanduImportTemplate() {
   const panduanRows: string[][] = POSYANDU_IMPORT_FIELDS.map((f) => [f.header, f.wajib, f.cara])
   panduanRows.push(['Umur', '-', 'Tidak ada kolomnya: dihitung otomatis dari Tanggal Lahir s.d. Tanggal Pemeriksaan (Tahun/Bulan/Hari).'])
   panduanRows.push(['Kosong = belum diisi', '-', 'Kolom opsional yang dikosongkan TIDAK dianggap "Tidak" — hanya pilihan Ya/Tidak yang diketik yang tersimpan.'])
+  panduanRows.push(['Kolom opsional', '-', 'Header bertanda "Opsional" boleh dihapus / tidak disertakan — nilainya dianggap kosong. Hanya header bertanda "Wajib" yang harus ada di file.'])
   const panduanWs = XLSX.utils.aoa_to_sheet([panduanHeader, ...panduanRows])
   panduanWs['!cols'] = [{ wch: 34 }, { wch: 12 }, { wch: 100 }]
   const wb = XLSX.utils.book_new()
@@ -9503,8 +9509,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     const header = (rows[0] ?? []).map((h) => String(h ?? '').trim())
     const colIndex: Record<string, number> = {}
     header.forEach((h, i) => { if (h && colIndex[h] === undefined) colIndex[h] = i })
-    const missing = POSYANDU_IMPORT_HEADERS.filter((h) => colIndex[h] === undefined)
-    if (missing.length > 0) return { parsed: [], errors: [`Header wajib tidak ditemukan: ${missing.join(', ')}. Unduh template terbaru.`], warnings }
+    const missing = POSYANDU_REQUIRED_IMPORT_HEADERS.filter((h) => colIndex[h] === undefined)
+    if (missing.length > 0) return { parsed: [], errors: [`Header wajib tidak ditemukan: ${missing.join(', ')}. Kolom lain opsional dan boleh tidak disertakan.`], warnings }
     const unknown = header.filter((h) => h && !POSYANDU_IMPORT_FIELD_BY_HEADER.has(h))
     if (unknown.length > 0) return { parsed: [], errors: [`Header tidak dikenal: ${unknown.join(', ')}. Hapus kolom ini atau gunakan template terbaru.`], warnings }
 
@@ -11516,6 +11522,11 @@ const CKG_ANAK_IMPORT_FIELDS: CkgAnakImportField[] = [
 ]
 
 const CKG_ANAK_IMPORT_HEADERS = CKG_ANAK_IMPORT_FIELDS.map((f) => f.header)
+// Hanya kolom bertanda "Wajib" yang harus ada di file import; kolom opsional
+// boleh dihapus / tidak disertakan dan nilainya dianggap kosong.
+const CKG_ANAK_REQUIRED_IMPORT_HEADERS = CKG_ANAK_IMPORT_FIELDS
+  .filter((f) => f.wajib === 'Wajib')
+  .map((f) => f.header)
 const CKG_ANAK_IMPORT_FIELD_BY_HEADER = new Map<string, CkgAnakImportField>(
   CKG_ANAK_IMPORT_FIELDS.map((f) => [f.header, f] as const),
 )
@@ -11577,6 +11588,7 @@ function downloadCkgAnakImportTemplate() {
   const panduanRows: string[][] = CKG_ANAK_IMPORT_FIELDS.map((f) => [f.header, f.wajib, f.cara])
   panduanRows.push(['Umur', '-', 'Tidak ada kolomnya: dihitung otomatis dari Tanggal Lahir s.d. Tanggal Ukur (Tahun/Bulan/Hari).'])
   panduanRows.push(['Kosong = belum diisi', '-', 'Kolom opsional yang dikosongkan TIDAK dianggap "Tidak" — hanya pilihan Ya/Tidak yang diketik yang tersimpan.'])
+  panduanRows.push(['Kolom opsional', '-', 'Header bertanda "Opsional" boleh dihapus / tidak disertakan — nilainya dianggap kosong. Hanya header bertanda "Wajib" yang harus ada di file.'])
   const panduanWs = XLSX.utils.aoa_to_sheet([['Kolom', 'Wajib?', 'Cara Isi'], ...panduanRows])
   panduanWs['!cols'] = [{ wch: 40 }, { wch: 12 }, { wch: 100 }]
   const wb = XLSX.utils.book_new()
@@ -12712,8 +12724,8 @@ function CkgPosyanduAnakPage({ profile, kelurahan, rw, rt }: { profile: UserProf
     const header = (rows[0] ?? []).map((h) => String(h ?? '').trim())
     const colIndex: Record<string, number> = {}
     header.forEach((h, i) => { if (h && colIndex[h] === undefined) colIndex[h] = i })
-    const missing = CKG_ANAK_IMPORT_HEADERS.filter((h) => colIndex[h] === undefined)
-    if (missing.length > 0) return { parsed: [], errors: [`Header wajib tidak ditemukan: ${missing.join(', ')}. Unduh template terbaru.`], warnings }
+    const missing = CKG_ANAK_REQUIRED_IMPORT_HEADERS.filter((h) => colIndex[h] === undefined)
+    if (missing.length > 0) return { parsed: [], errors: [`Header wajib tidak ditemukan: ${missing.join(', ')}. Kolom lain opsional dan boleh tidak disertakan.`], warnings }
     const unknown = header.filter((h) => h && !CKG_ANAK_IMPORT_FIELD_BY_HEADER.has(h))
     if (unknown.length > 0) return { parsed: [], errors: [`Header tidak dikenal: ${unknown.join(', ')}. Hapus kolom ini atau gunakan template terbaru.`], warnings }
 

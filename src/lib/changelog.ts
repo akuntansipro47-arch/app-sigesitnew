@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-27-import-ckg-header-opsional',
+    date: '2026-12-27',
+    title: 'Import Excel CKG & POSBINDU dan CKG & POSYANDU: kolom opsional tidak wajib disertakan',
+    items: [
+      'File import tidak lagi harus memuat semua header/kolom — hanya kolom bertanda "Wajib" yang harus ada: Tanggal, Kelurahan, Nama Posyandu, Nama Lengkap/Anak, dan NIK.',
+      'Semua kolom bertanda "Opsional" boleh dihapus atau tidak disertakan; nilainya otomatis dianggap kosong saat import.',
+      'Urutan kolom bebas dan nama header tetap harus sama dengan template. Kolom yang tidak dikenal tetap ditolak.',
+      'Sheet Panduan pada template diperbarui dengan penjelasan aturan kolom opsional ini.',
+    ],
+  },
+  {
     id: '2026-12-27-logout-otomatis-3-menit-idle',
     date: '2026-12-27',
     title: 'Keamanan: Logout otomatis jika tidak ada aktivitas selama 3 menit',

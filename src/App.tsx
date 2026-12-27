@@ -8092,7 +8092,7 @@ const POSYANDU_GENDER_OPTIONS = ['Laki-Laki', 'Perempuan'] as const
 const POSYANDU_EDUCATION_OPTIONS = ['SD/Sederajat', 'SMP/Sederajat', 'SMA/SMK/Sederajat', 'D1', 'D3', 'D4', 'S1', 'S2', 'S3', '> S3'] as const
 const POSYANDU_OCCUPATION_OPTIONS = ['Belum Bekerja', 'Buruh', 'Dokter/Bidan', 'Dosen/Guru', 'Ibu Rumah Tangga', 'Karyawan/Pegawai', 'Pedagang/Wiraswasta', 'Pelajar', 'Pengemudi', 'Pensiunan', 'PNS', 'TNI/POLRI', 'BUMN', 'Lainnya'] as const
 const POSYANDU_BLOOD_TYPE_OPTIONS = ['A', 'B', 'O', 'AB'] as const
-const POSYANDU_PTM_HISTORY_OPTIONS = ['Benjolan Abnormal Pada Payudara', 'Kolesterol Tinggi', 'Asma', 'Diabetes', 'Kanker', 'Jantung', 'Stroke'] as const
+const POSYANDU_PTM_HISTORY_OPTIONS = ['Benjolan Abnormal Pada Payudara', 'Kolesterol Tinggi', 'Hipertensi', 'Asma', 'Diabetes', 'Kanker', 'Jantung', 'Stroke'] as const
 const POSYANDU_GLASSES_TYPE_OPTIONS = ['Plus', 'Minus', 'Silindris', 'Progresif', 'Minus + Silindris'] as const
 const POSYANDU_ELDERLY_SCREENING_OPTIONS = ['DBN', 'Rujuk', 'Tidak Dilakukan Pemeriksaan'] as const
 const POSYANDU_INDEPENDENCE_LABELS: Record<string, string> = {
@@ -8180,6 +8180,7 @@ type PosyanduImportField = {
 
 // Jenis olahraga pada form memuat opsi "Lainnya" (memicu kolom keterangan).
 const POSYANDU_EXERCISE_ITEMS = [...POSYANDU_EXERCISE_TYPES, 'Lainnya'].map((t) => ({ code: t, label: t }))
+const POSYANDU_PTM_HISTORY_ITEMS = POSYANDU_PTM_HISTORY_OPTIONS.map((t) => ({ code: t, label: t }))
 const POSYANDU_YES_NO = ['Ya', 'Tidak'] as const
 const POSYANDU_YES_NO_LAINNYA = ['Ya', 'Tidak', 'Lainnya'] as const
 
@@ -8234,8 +8235,8 @@ const POSYANDU_IMPORT_FIELDS: PosyanduImportField[] = [
   { header: 'Keterangan Penyakit Kulit', wajib: 'Opsional', cara: 'Hanya dipakai bila Riwayat Penyakit Kulit = Lainnya', kind: 'text' },
   { header: 'Riwayat TB Baru', wajib: 'Opsional', cara: 'Ya / Tidak / Lainnya', kind: 'enum', options: POSYANDU_YES_NO_LAINNYA },
   { header: 'Keterangan TB Baru', wajib: 'Opsional', cara: 'Hanya dipakai bila Riwayat TB Baru = Lainnya', kind: 'text' },
-  { header: 'Riwayat PTM Pada Keluarga', wajib: 'Opsional', cara: 'Satu pilihan: Benjolan Abnormal Pada Payudara, Kolesterol Tinggi, Asma, Diabetes, Kanker, Jantung, Stroke', kind: 'enum', options: POSYANDU_PTM_HISTORY_OPTIONS },
-  { header: 'Riwayat PTM Diri Sendiri', wajib: 'Opsional', cara: 'Satu pilihan seperti Riwayat PTM Pada Keluarga', kind: 'enum', options: POSYANDU_PTM_HISTORY_OPTIONS },
+  { header: 'Riwayat PTM Pada Keluarga', wajib: 'Opsional', cara: 'Boleh lebih dari satu, dipisah koma/titik koma: Benjolan Abnormal Pada Payudara; Kolesterol Tinggi; Hipertensi; Asma; Diabetes; Kanker; Jantung; Stroke. Kosongkan bila tidak ada', kind: 'multi', items: POSYANDU_PTM_HISTORY_ITEMS },
+  { header: 'Riwayat PTM Diri Sendiri', wajib: 'Opsional', cara: 'Boleh lebih dari satu seperti Riwayat PTM Pada Keluarga', kind: 'multi', items: POSYANDU_PTM_HISTORY_ITEMS },
   // ---------- 6. Aktivitas Fisik Harian ----------
   { header: 'Aktivitas Fisik', wajib: 'Opsional', cara: 'Ya / Tidak / Lainnya', kind: 'enum', options: POSYANDU_YES_NO_LAINNYA },
   { header: 'Jenis Aktivitas', wajib: 'Opsional', cara: 'Boleh lebih dari satu, dipisah koma/ titik koma: Memasak; Mencuci; Mengasuh Anak; Mengangkat Beban. Hanya dipakai bila Aktivitas Fisik = Ya', kind: 'multi', items: POSYANDU_ACTIVITY_ITEMS },
@@ -8305,7 +8306,7 @@ function downloadPosyanduImportTemplate() {
     'Hasil Gula Darah (mg/dL)': 100, 'Kolesterol (mg/dL)': 180, 'Asam Urat (mg/dL)': 4.5,
     'Status Perkawinan': 'Menikah', 'Sedang Hamil': 'Tidak', 'Menggunakan KB': 'Ya',
     'Riwayat Merokok': 'Tidak Pernah Merokok', 'Riwayat Batuk': 'Tidak Pernah',
-    'Riwayat PTM Diri Sendiri': 'Kolesterol Tinggi',
+    'Riwayat PTM Diri Sendiri': 'Kolesterol Tinggi; Hipertensi',
     'Aktivitas Fisik': 'Ya', 'Jenis Aktivitas': 'Memasak; Mencuci', 'Hari Aktivitas per Minggu': 5,
     'Berjalan Kaki': 'Ya', 'Kali Berjalan per Minggu': 3,
     'Olahraga': 'Ya', 'Jenis Olahraga': 'Bersepeda', 'Hari Olahraga per Minggu': 2,
@@ -8324,7 +8325,7 @@ function downloadPosyanduImportTemplate() {
     'Berat Badan (kg)': 55.5, 'Tinggi Badan (cm)': 152, 'LILA (cm)': 23,
     'Sistolik (mmHg)': 110, 'Diastolik (mmHg)': 70,
     'Status Perkawinan': 'Menikah', 'Sedang Hamil': 'Tidak',
-    'Riwayat PTM Pada Keluarga': 'Diabetes', 'Riwayat PTM Diri Sendiri': 'Jantung',
+    'Riwayat PTM Pada Keluarga': 'Diabetes; Hipertensi', 'Riwayat PTM Diri Sendiri': 'Jantung',
     'Menggunakan Kacamata': 'Ya', 'Jenis Kacamata': 'Minus', 'Ukuran Kacamata': -1.5,
     'Edukasi': 'Ya', 'Tingkat Kemandirian': 'A', 'Hasil Skrining Sekilas': 'DBN',
   })
@@ -8426,6 +8427,9 @@ function emptyPosyanduForm(): PosyanduForm {
   form.physical_activity_days = ''
   form.physical_activity_note = ''
   form.exercise_types = []
+  // Riwayat PTM keluarga & diri sendiri: multi pilihan (JSONB array).
+  form.ptm_family_history = []
+  form.ptm_self_history = []
   form.nik = ''
   form.full_name = ''
   form.kk_number = ''
@@ -8445,6 +8449,18 @@ function posyanduActivityCodes(saved: Record<string, any> | null | undefined): s
   if (!saved) return []
   if (Array.isArray(saved.codes)) return saved.codes.filter((code: unknown) => typeof code === 'string' && code)
   return typeof saved.code === 'string' && saved.code ? [saved.code] : []
+}
+
+// Riwayat PTM bisa banyak pilihan (JSONB array di database). Data lama yang
+// masih berupa teks satu nilai (sebelum migrasi) tetap dibaca sebagai array.
+function posyanduTextList(value: unknown): string[] {
+  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === 'string' && v !== '')
+  if (typeof value === 'string' && value.trim() !== '') return [value.trim()]
+  return []
+}
+
+function posyanduListText(value: unknown): string {
+  return posyanduTextList(value).join(', ')
 }
 
 function posyanduNumber(value: unknown): number | null {
@@ -8490,7 +8506,7 @@ const POSYANDU_ENUM_COLUMNS = [
   'cough_history', 'high_cholesterol', 'leprosy', 'skin_disease', 'new_tb',
   'walking', 'exercise', 'dental_caries', 'missing_teeth', 'loose_teeth',
   'gender', 'education_level', 'occupation', 'blood_type',
-  'patient_target', 'ptm_family_history', 'ptm_self_history',
+  'patient_target',
   'excess_sugar', 'excess_salt', 'excess_fat', 'low_fruit_veg', 'alcohol_consumption',
   'uses_glasses', 'glasses_type', 'hearing_left', 'hearing_right', 'education_given',
   'independence_level', 'elderly_screening_result',
@@ -8521,6 +8537,12 @@ function pickPosyanduFields(source: PosyanduForm, keys: readonly string[]): Posy
   }
   if ('exercise_types' in payload) {
     payload.exercise_types = Array.isArray(source.exercise_types) ? source.exercise_types : []
+  }
+  if ('ptm_family_history' in payload) {
+    payload.ptm_family_history = posyanduTextList(source.ptm_family_history)
+  }
+  if ('ptm_self_history' in payload) {
+    payload.ptm_self_history = posyanduTextList(source.ptm_self_history)
   }
   return payload
 }
@@ -8952,6 +8974,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       physical_activity_status: savedActivity?.status ?? '',
       physical_activity_days: savedActivity?.days ?? '',
       physical_activity_note: savedActivity?.note ?? '',
+      ptm_family_history: posyanduTextList(item.ptm_family_history),
+      ptm_self_history: posyanduTextList(item.ptm_self_history),
     })
     if (participant) setNikInfo(`Memakai peserta terdaftar: ${participant.full_name} (${participant.nik}).`)
     setFormOpen(true)
@@ -9164,6 +9188,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       physical_activity_status: savedActivity?.status ?? '',
       physical_activity_days: savedActivity?.days ?? '',
       physical_activity_note: savedActivity?.note ?? '',
+      ptm_family_history: posyanduTextList(source.ptm_family_history),
+      ptm_self_history: posyanduTextList(source.ptm_self_history),
     })
     setNikInfo(participant ? `Memakai peserta terdaftar: ${participant.full_name} (${participant.nik}).` : '')
     setDuplicateSourceLabel(`${participant?.full_name || 'peserta ini'} · ${source.exam_date}`)
@@ -9333,8 +9359,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         item.cough_history ?? '',
         item.exercise ?? '',
         item.dental_caries ?? '',
-        item.ptm_family_history ?? '',
-        item.ptm_self_history ?? '',
+        posyanduListText(item.ptm_family_history),
+        posyanduListText(item.ptm_self_history),
         item.excess_sugar ?? '',
         item.excess_salt ?? '',
         item.excess_fat ?? '',
@@ -9569,8 +9595,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       const skinNote = textOf('Keterangan Penyakit Kulit', skin === 'Lainnya')
       const tb = enumOf('Riwayat TB Baru')
       const tbNote = textOf('Keterangan TB Baru', tb === 'Lainnya')
-      const ptmFamily = enumOf('Riwayat PTM Pada Keluarga')
-      const ptmSelf = enumOf('Riwayat PTM Diri Sendiri')
+      const ptmFamily = multiOf('Riwayat PTM Pada Keluarga')
+      const ptmSelf = multiOf('Riwayat PTM Diri Sendiri')
 
       // ===== 6. Aktivitas Fisik Harian =====
       const activityStatus = enumOf('Aktivitas Fisik')
@@ -9922,8 +9948,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       || rwName.toLowerCase().includes(keyword)
       || rtName.toLowerCase().includes(keyword)
       || String(item.patient_target ?? '').toLowerCase().includes(keyword)
-      || String(item.ptm_family_history ?? '').toLowerCase().includes(keyword)
-      || String(item.ptm_self_history ?? '').toLowerCase().includes(keyword)
+      || posyanduListText(item.ptm_family_history).toLowerCase().includes(keyword)
+      || posyanduListText(item.ptm_self_history).toLowerCase().includes(keyword)
       || String(item.excess_sugar ?? '').toLowerCase().includes(keyword)
       || String(item.excess_salt ?? '').toLowerCase().includes(keyword)
       || String(item.excess_fat ?? '').toLowerCase().includes(keyword)
@@ -10077,6 +10103,30 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
   const noteField = (key: string, show: boolean, label = 'Keterangan') => show
     ? textField(key, label, { placeholder: 'Isi keterangan' })
     : null
+  // Multi pilihan (checkbox) untuk kolom JSONB array, mis. Riwayat PTM.
+  const multiCheckField = (key: string, label: string, options: readonly string[]) => {
+    const codes = posyanduTextList(formData[key])
+    return (
+      <div className="wide">
+        <span className="field-title">{label} (boleh pilih lebih dari satu)</span>
+        <div className="posyandu-checks" role="group" aria-label={label}>
+          {options.map((option) => {
+            const checked = codes.includes(option)
+            return (
+              <label key={option} className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => set(key, checked ? codes.filter((c) => c !== option) : [...codes, option])}
+                />
+                <span>{option}</span>
+              </label>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
 
   // Umur terhitung otomatis dari tanggal lahir s.d. tanggal pemeriksaan
   // (bila tanggal pemeriksaan kosong, memakai hari ini). Lansia = >= 60 tahun.
@@ -10296,8 +10346,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             {noteField('skin_disease_note', formData.skin_disease === 'Lainnya', 'Keterangan penyakit kulit')}
             {yesNoLain('new_tb', 'Riwayat TB Baru?')}
             {noteField('new_tb_note', formData.new_tb === 'Lainnya', 'Keterangan TB baru')}
-            {selectField('ptm_family_history', 'Riwayat PTM Pada Keluarga', [...POSYANDU_PTM_HISTORY_OPTIONS], '— pilih —')}
-            {selectField('ptm_self_history', 'Riwayat PTM Diri Sendiri', [...POSYANDU_PTM_HISTORY_OPTIONS], '— pilih —')}
+            {multiCheckField('ptm_family_history', 'Riwayat PTM Pada Keluarga', POSYANDU_PTM_HISTORY_OPTIONS)}
+            {multiCheckField('ptm_self_history', 'Riwayat PTM Diri Sendiri', POSYANDU_PTM_HISTORY_OPTIONS)}
           </div>
         </section>
 
@@ -11006,8 +11056,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                   <Field label="Riwayat Kusta" value={withNote(item.leprosy, item.leprosy_note)} />
                   <Field label="Riwayat Penyakit Kulit" value={withNote(item.skin_disease, item.skin_disease_note)} />
                   <Field label="Riwayat TB Baru" value={withNote(item.new_tb, item.new_tb_note)} />
-                  <Field label="Riwayat PTM pada Keluarga" value={dash(item.ptm_family_history)} />
-                  <Field label="Riwayat PTM Diri Sendiri" value={dash(item.ptm_self_history)} />
+                  <Field label="Riwayat PTM pada Keluarga" value={dash(posyanduListText(item.ptm_family_history))} />
+                  <Field label="Riwayat PTM Diri Sendiri" value={dash(posyanduListText(item.ptm_self_history))} />
                 </Section>
 
                 <Section title="6. Aktivitas Fisik Harian">
@@ -15005,7 +15055,12 @@ function PemetaanPage({ kelurahan, rw, rt }: { kelurahan: Region[]; rw: Region[]
       ws['!cols'] = header.map((h, i) => ({ wch: i === header.length - 1 ? 42 : Math.min(32, Math.max(14, h.length + 2)) }))
       XLSX.utils.book_append_sheet(wb, ws, name)
     }
-    const text = (obj: Record<string, any> | undefined, key: string) => (obj?.[key] === null || obj?.[key] === undefined ? '' : obj[key])
+    const text = (obj: Record<string, any> | undefined, key: string) => {
+      const value = obj?.[key]
+      if (value === null || value === undefined) return ''
+      // Kolom multi pilihan (mis. Riwayat PTM JSONB array) digabung dengan koma.
+      return Array.isArray(value) ? value.join(', ') : value
+    }
     // Jawaban Ya/Tidak pada CKG & POSYANDU disimpan sebagai angka (1 = Ya, 2 = Tidak).
     const numText = (obj: Record<string, any> | undefined, key: string) => (obj ? ckgNumText(obj[key]) : '')
     const recordText = (v: unknown) => (v === null || v === undefined ? '' : String(v))

@@ -24,6 +24,18 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-27-ckg-posbindu-ptm-multi-hipertensi',
+    date: '2026-12-27',
+    title: 'CKG & POSBINDU: Riwayat PTM bisa pilih lebih dari satu + opsi Hipertensi',
+    items: [
+      'Bagian "Riwayat PTM Pada Keluarga" dan "Riwayat PTM Diri Sendiri" kini memakai kotak centang (checkbox) — bisa pilih lebih dari satu, tidak lagi hanya satu pilihan.',
+      'Tambahan opsi baru: "Hipertensi" (opsi kini: Benjolan Abnormal Pada Payudara, Kolesterol Tinggi, Hipertensi, Asma, Diabetes, Kanker, Jantung, Stroke).',
+      'Export Excel, detail data, pencarian, dan export Pemetaan Data menampilkan semua pilihan PTM dipisah koma.',
+      'Import Excel & template Panduan diperbarui: kolom Riwayat PTM keluarga/diri boleh berisi lebih dari satu opsi dipisah koma atau titik koma (mis. "Diabetes; Hipertensi").',
+      'Data lama tetap aman: pilihan PTM yang sudah tersimpan otomatis terbaca di form dan detail tanpa perubahan.',
+    ],
+  },
+  {
     id: '2026-12-26-entry-fasilitas-jamban-praktik-sumber-air-multi',
     date: '2026-12-26',
     title: 'Entry Data: Fasilitas Jamban & praktik Sumber Air bisa pilih lebih dari satu',

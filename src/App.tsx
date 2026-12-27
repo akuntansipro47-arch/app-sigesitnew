@@ -600,6 +600,13 @@ function tokenSecondsLeft(token: string): number | null {
 
 const SESSION_HELP = 'Sesi login Anda sudah tidak berlaku. Silakan klik "Keluar" lalu masuk kembali.'
 
+// Logout otomatis bila tidak ada aktivitas pengguna selama 3 menit.
+// Waktu aktivitas terakhir disimpan di localStorage agar tetap berlaku saat
+// halaman dimuat ulang dan sinkron antar-tab pada perangkat yang sama.
+const IDLE_TIMEOUT_MS = 3 * 60 * 1000
+const IDLE_STORAGE_KEY = 'sigesit.idle.lastActivity'
+const IDLE_LOGOUT_MESSAGE = 'Anda telah keluar otomatis karena tidak ada aktivitas selama 3 menit. Silakan masuk kembali.'
+
 type TokenRefresh = { token: string | null; reason: string | null }
 let activeTokenRefresh: Promise<TokenRefresh> | null = null
 
@@ -773,6 +780,7 @@ function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [authReady, setAuthReady] = useState(!supabaseConfigured)
+  const [authNotice, setAuthNotice] = useState('')
   const [showChangePassword, setShowChangePassword] = useState(false)
   // Pop up "Pembaruan Sistem": entri changelog yang belum dilihat pengguna.
   const [updateNotes, setUpdateNotes] = useState<ChangelogEntry[]>([])
@@ -962,8 +970,12 @@ function App() {
     const { data: listener } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession)
       setAuthReady(true)
+      if (newSession) setAuthNotice('')
       // Tautan "Lupa password?" diterima — minta user membuat kata sandi baru.
       if (event === 'PASSWORD_RECOVERY') {
+        // Sesi baru dari tautan pemulihan: mulai hitungan idle dari sekarang.
+        localStorage.setItem(IDLE_STORAGE_KEY, String(Date.now()))
+        setAuthNotice('')
         setShowRecoveryPassword(true)
         setRecoveryError('')
         // Bersihkan parameter tautan dari URL supaya refresh tidak memicu ulang.
@@ -979,6 +991,66 @@ function App() {
     })
     return () => listener.subscription.unsubscribe()
   }, [])
+
+  // ==================== Logout otomatis setelah 3 menit idle ====================
+  useEffect(() => {
+    if (!supabaseConfigured || !supabase || !session) return
+    const client = supabase
+    const now = Date.now()
+    let lastActivity = Number(localStorage.getItem(IDLE_STORAGE_KEY)) || 0
+    // Sesi lama (sebelum fitur ini ada / belum ada penanda) mulai dihitung dari sekarang.
+    if (!lastActivity || lastActivity > now) {
+      lastActivity = now
+      localStorage.setItem(IDLE_STORAGE_KEY, String(now))
+    }
+    let lastPersist = lastActivity
+    let loggingOut = false
+
+    const markActivity = () => {
+      if (loggingOut) return
+      const t = Date.now()
+      lastActivity = t
+      // Batasi penulisan localStorage (mousemove/scroll sangat sering).
+      if (t - lastPersist >= 1000) {
+        lastPersist = t
+        localStorage.setItem(IDLE_STORAGE_KEY, String(t))
+      }
+    }
+
+    const checkIdle = () => {
+      if (loggingOut) return
+      const stored = Number(localStorage.getItem(IDLE_STORAGE_KEY)) || 0
+      if (stored > lastActivity) lastActivity = stored
+      if (Date.now() - lastActivity < IDLE_TIMEOUT_MS) return
+      loggingOut = true
+      localStorage.removeItem(IDLE_STORAGE_KEY)
+      setAuthNotice(IDLE_LOGOUT_MESSAGE)
+      void client.auth.signOut()
+    }
+
+    const activityEvents: Array<keyof WindowEventMap> = [
+      'mousemove', 'mousedown', 'pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll', 'click', 'input',
+    ]
+    activityEvents.forEach((name) => {
+      window.addEventListener(name, markActivity, { passive: true, capture: true })
+    })
+    const timer = window.setInterval(checkIdle, 1000)
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') checkIdle()
+    }
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('focus', checkIdle)
+    checkIdle()
+
+    return () => {
+      activityEvents.forEach((name) => {
+        window.removeEventListener(name, markActivity, { capture: true })
+      })
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('focus', checkIdle)
+    }
+  }, [session?.user.id])
 
   useEffect(() => {
     async function loadProfile() {
@@ -1245,7 +1317,7 @@ function App() {
   }, [profile, view])
 
   if (supabaseConfigured && !authReady) return <main className="auth-shell"><p className="auth-loading">Memuat sesi…</p></main>
-  if (supabaseConfigured && !session) return <LoginPage />
+  if (supabaseConfigured && !session) return <LoginPage notice={authNotice} />
   if (supabaseConfigured && !profile) return <main className="auth-shell"><p className="auth-loading">Memuat profil…</p></main>
 
   const displayName = profile?.fullName ?? 'Syifa Zahra'
@@ -1388,7 +1460,7 @@ function App() {
             </button>
           </>
         )}
-        <span className="topbar-copy">Copyright : Januari 2026</span><span className="topbar-version" title="Versi build aplikasi">v{typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}</span><button className={`connection ${online ? 'online' : 'offline'}`} onClick={() => setOnline(!online)} type="button"><i />{online ? 'Terhubung' : 'Offline'}</button><button className="avatar" type="button" aria-label={`Profil ${displayName}`}>{initials || 'SZ'}</button>{session && <button className="logout" onClick={() => { void supabase?.auth.signOut() }} type="button">Keluar</button>}
+        <span className="topbar-copy">Copyright : Januari 2026</span><span className="topbar-version" title="Versi build aplikasi">v{typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'}</span><button className={`connection ${online ? 'online' : 'offline'}`} onClick={() => setOnline(!online)} type="button"><i />{online ? 'Terhubung' : 'Offline'}</button><button className="avatar" type="button" aria-label={`Profil ${displayName}`}>{initials || 'SZ'}</button>{session && <button className="logout" onClick={() => { localStorage.removeItem(IDLE_STORAGE_KEY); setAuthNotice(''); void supabase?.auth.signOut() }} type="button">Keluar</button>}
       </div>
     </header>
     <section className="workspace">
@@ -6838,7 +6910,7 @@ function describeSignInError(error: { status?: number; code?: string; message?: 
   return `Gagal masuk (${error.message || 'kesalahan tidak dikenal'}). Coba lagi atau hubungi admin.`
 }
 
-function LoginPage() {
+function LoginPage({ notice = '' }: { notice?: string }) {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -6858,6 +6930,8 @@ function LoginPage() {
     const email = toAuthEmail(identifier)
     const password = String(data.get('password') ?? '')
     setSubmitting(true)
+    // Login baru selalu memulai hitungan idle dari awal.
+    localStorage.setItem(IDLE_STORAGE_KEY, String(Date.now()))
     try {
       let result = await supabase.auth.signInWithPassword({ email, password })
       // Koneksi yang putus tepat saat login (mis. jaringan seluler berganti atau
@@ -6946,6 +7020,7 @@ function LoginPage() {
       <img className="brand-logo large" src="/Aset/logo-sigesit-mark.png" alt="Logo SIGESIT Sadakeling" />
       <h1>SIGESIT<span className="brand-sub">SADAKELING</span></h1>
       <p>Masuk untuk mengelola pendataan SIGESIT SADAKELING - KOTA CIMAHI.</p>
+      {notice && <div className="auth-info" role="status">{notice}</div>}
       {(error || linkError) && <div className="auth-error">{error || linkError}</div>}
       {resetInfo && <div className="auth-info">{resetInfo}</div>}
       <label>Email / Username<input ref={emailRef} autoComplete="username" name="email" placeholder="email atau username" required type="text" /></label>

@@ -24,6 +24,17 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-27-logout-otomatis-3-menit-idle',
+    date: '2026-12-27',
+    title: 'Keamanan: Logout otomatis jika tidak ada aktivitas selama 3 menit',
+    items: [
+      'Aplikasi kini otomatis keluar (logout) jika tidak digunakan selama 3 menit — tidak ada gerakan mouse, ketikan, sentuhan, gulir, atau klik.',
+      'Aktivitas di salah satu tab ikut dihitung, sehingga tetap masuk selama masih ada yang menggunakan aplikasi.',
+      'Setelah logout otomatis, halaman login menampilkan pemberitahuan untuk masuk kembali.',
+      'Tombol "Keluar" manual tetap berfungsi seperti biasa.',
+    ],
+  },
+  {
     id: '2026-12-27-ckg-posbindu-ptm-multi-hipertensi',
     date: '2026-12-27',
     title: 'CKG & POSBINDU: Riwayat PTM bisa pilih lebih dari satu + opsi Hipertensi',

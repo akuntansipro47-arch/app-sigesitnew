@@ -601,12 +601,12 @@ function tokenSecondsLeft(token: string): number | null {
 
 const SESSION_HELP = 'Sesi login Anda sudah tidak berlaku. Silakan klik "Keluar" lalu masuk kembali.'
 
-// Logout otomatis bila tidak ada aktivitas pengguna selama 3 menit.
+// Logout otomatis bila tidak ada aktivitas pengguna selama 7 menit.
 // Waktu aktivitas terakhir disimpan di localStorage agar tetap berlaku saat
 // halaman dimuat ulang dan sinkron antar-tab pada perangkat yang sama.
-const IDLE_TIMEOUT_MS = 3 * 60 * 1000
+const IDLE_TIMEOUT_MS = 7 * 60 * 1000
 const IDLE_STORAGE_KEY = 'sigesit.idle.lastActivity'
-const IDLE_LOGOUT_MESSAGE = 'Anda telah keluar otomatis karena tidak ada aktivitas selama 3 menit. Silakan masuk kembali.'
+const IDLE_LOGOUT_MESSAGE = 'Anda telah keluar otomatis karena tidak ada aktivitas selama 7 menit. Silakan masuk kembali.'
 
 type TokenRefresh = { token: string | null; reason: string | null }
 let activeTokenRefresh: Promise<TokenRefresh> | null = null
@@ -995,7 +995,7 @@ function App() {
     return () => listener.subscription.unsubscribe()
   }, [])
 
-  // ==================== Logout otomatis setelah 3 menit idle ====================
+  // ==================== Logout otomatis setelah 7 menit idle ====================
   useEffect(() => {
     if (!supabaseConfigured || !supabase || !session) return
     const client = supabase

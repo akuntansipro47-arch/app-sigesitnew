@@ -24,6 +24,15 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-28-logout-otomatis-7-menit-idle',
+    date: '2026-12-28',
+    title: 'Logout otomatis diperpanjang menjadi 7 menit tanpa aktivitas',
+    items: [
+      'Batas waktu logout otomatis diubah dari 3 menit menjadi 7 menit sejak aktivitas terakhir pengguna.',
+      'Pemberitahuan di halaman login setelah logout otomatis ikut menyesuaikan menjadi 7 menit.',
+    ],
+  },
+  {
     id: '2026-12-27-notifikasi-versi-baru-tab-lama',
     date: '2026-12-27',
     title: 'Pemberitahuan versi baru untuk tab yang sudah lama terbuka',

@@ -24,6 +24,16 @@ export type ChangelogEntry = {
 /** Urut: terbaru di atas. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2027-01-01-posbindu-import-nik-opsional',
+    date: '2027-01-01',
+    title: 'CKG & POSBINDU: NIK pada import Excel menjadi opsional / disarankan',
+    items: [
+      'Kolom NIK pada import CKG & POSBINDU tidak lagi wajib — header NIK boleh tidak disertakan dan sel NIK boleh dikosongkan.',
+      'Bila NIK diisi, nilainya tetap harus 16 digit angka. Baris tanpa NIK tetap bisa diimpor dan peserta baru dibuat berdasarkan nama, tanggal lahir, dan posyandu.',
+      'Form pemeriksaan CKG & POSBINDU juga mengizinkan NIK kosong (opsional / disarankan), dan template Panduan diperbarui.',
+    ],
+  },
+  {
     id: '2026-12-28-logout-otomatis-7-menit-idle',
     date: '2026-12-28',
     title: 'Logout otomatis diperpanjang menjadi 7 menit tanpa aktivitas',

@@ -8293,7 +8293,7 @@ const POSYANDU_IMPORT_FIELDS: PosyanduImportField[] = [
   { header: 'Nama Posyandu', wajib: 'Wajib', cara: 'Harus ada di tab Master Posyandu dan sesuai wilayah kelurahan', kind: 'text' },
   { header: 'Nama Lengkap', wajib: 'Wajib', cara: 'Sesuai KTP', kind: 'text' },
   { header: 'No. KK', wajib: 'Opsional', cara: '16 digit angka (format sel Teks); kosongkan bila tidak diketahui. Tersimpan pada data peserta', kind: 'text' },
-  { header: 'NIK', wajib: 'Wajib', cara: '16 digit angka (format sel Teks). NIK baru membuat peserta baru; NIK lama memakai data peserta tersebut', kind: 'text' },
+  { header: 'NIK', wajib: 'Opsional', cara: 'Opsional / disarankan: 16 digit angka (format sel Teks). Bila diisi, NIK baru membuat peserta baru; NIK lama memakai data peserta tersebut. Kosongkan bila tidak diketahui', kind: 'text' },
   { header: 'Tanggal Lahir', wajib: 'Opsional', cara: 'Format YYYY-MM-DD; tidak boleh melebihi tanggal pemeriksaan. Umur (Tahun/Bulan/Hari) dihitung & disimpan otomatis', kind: 'date' },
   { header: 'No. Telp', wajib: 'Opsional', cara: 'Format sel Teks agar nol depan tidak hilang, mis. 081234567890', kind: 'text' },
   { header: 'Alamat', wajib: 'Opsional', cara: 'Alamat rumah peserta', kind: 'text' },
@@ -8442,6 +8442,7 @@ function downloadPosyanduImportTemplate() {
   panduanRows.push(['Umur', '-', 'Tidak ada kolomnya: dihitung otomatis dari Tanggal Lahir s.d. Tanggal Pemeriksaan (Tahun/Bulan/Hari).'])
   panduanRows.push(['Kosong = belum diisi', '-', 'Kolom opsional yang dikosongkan TIDAK dianggap "Tidak" — hanya pilihan Ya/Tidak yang diketik yang tersimpan.'])
   panduanRows.push(['Kolom opsional', '-', 'Header bertanda "Opsional" boleh dihapus / tidak disertakan — nilainya dianggap kosong. Hanya header bertanda "Wajib" yang harus ada di file.'])
+  panduanRows.push(['NIK kosong', '-', 'NIK bersifat opsional / disarankan. Baris tanpa NIK tetap bisa diimpor; peserta baru tetap dibuat berdasarkan nama, tanggal lahir, dan posyandu. NIK yang diisi harus 16 digit angka.'])
   const panduanWs = XLSX.utils.aoa_to_sheet([panduanHeader, ...panduanRows])
   panduanWs['!cols'] = [{ wch: 34 }, { wch: 12 }, { wch: 100 }]
   const wb = XLSX.utils.book_new()
@@ -9008,12 +9009,12 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         || wilayahFromKelurahan((isKader && profile?.kelurahanId ? profile.kelurahanId : item.kelurahan_id) ?? '')
         || prev.wilayah,
     }))
-    setNikInfo(`Memakai peserta terdaftar: ${item.full_name} (${item.nik}).`)
+    setNikInfo(`Memakai peserta terdaftar: ${item.full_name} (${item.nik || 'NIK belum diisi'}).`)
     setParticipantQuery('')
     setParticipantResults([])
   }
 
-  // NIK wajib 16 digit; bila sudah ada di master peserta, data lama dipakai ulang.
+  // NIK opsional / disarankan; bila diisi 16 digit dan sudah ada di master peserta, data lama dipakai ulang.
   async function checkNik(nik: string) {
     setNikInfo('')
     if (!/^\d{16}$/.test(nik) || !supabase) return
@@ -9082,7 +9083,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
       ptm_family_history: posyanduTextList(item.ptm_family_history),
       ptm_self_history: posyanduTextList(item.ptm_self_history),
     })
-    if (participant) setNikInfo(`Memakai peserta terdaftar: ${participant.full_name} (${participant.nik}).`)
+    if (participant) setNikInfo(`Memakai peserta terdaftar: ${participant.full_name} (${participant.nik || 'NIK belum diisi'}).`)
     setFormOpen(true)
   }
 
@@ -9095,7 +9096,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
     if (!String(formData.posyandu_id ?? '').trim()) return 'Nama posyandu wajib dipilih.'
     if (!String(formData.full_name ?? '').trim()) return 'Nama lengkap wajib diisi.'
     const nik = String(formData.nik ?? '').trim()
-    if (!/^\d{16}$/.test(nik)) return 'NIK harus terdiri dari 16 digit angka.'
+    if (nik && !/^\d{16}$/.test(nik)) return 'NIK harus terdiri dari 16 digit angka (atau kosongkan bila tidak diketahui).'
     const birthDate = String(formData.birth_date ?? '').trim()
     if (birthDate && posyanduAgeParts(birthDate, String(formData.exam_date ?? '').trim() || new Date().toISOString().split('T')[0]) === null) {
       return 'Tanggal lahir tidak boleh melebihi tanggal pemeriksaan.'
@@ -9130,13 +9131,17 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
           .from('posyandu_participants').update(participantPayload).eq('id', participantId)
         if (updateParticipantError) throw updateParticipantError
       } else {
-        let existingQuery = supabase
-          .from('posyandu_participants').select('id').eq('nik', participantPayload.nik)
-        if (isKader && profile?.kelurahanId) existingQuery = existingQuery.eq('kelurahan_id', profile.kelurahanId)
-        if (isKader && profile?.rwId) existingQuery = existingQuery.eq('rw_id', profile.rwId)
-        const { data: existing, error: findError } = await existingQuery.limit(1)
-        if (findError) throw findError
-        const found = (existing as { id: string }[] | null)?.[0]
+        const nikValue = String(participantPayload.nik ?? '').trim()
+        let found: { id: string } | undefined
+        if (nikValue) {
+          let existingQuery = supabase
+            .from('posyandu_participants').select('id').eq('nik', nikValue)
+          if (isKader && profile?.kelurahanId) existingQuery = existingQuery.eq('kelurahan_id', profile.kelurahanId)
+          if (isKader && profile?.rwId) existingQuery = existingQuery.eq('rw_id', profile.rwId)
+          const { data: existing, error: findError } = await existingQuery.limit(1)
+          if (findError) throw findError
+          found = (existing as { id: string }[] | null)?.[0]
+        }
         if (found) {
           participantId = found.id
           const { error: reuseError } = await supabase
@@ -9645,8 +9650,9 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
 
       const fullName = textOf('Nama Lengkap')
       if (!fullName) { errors.push(`${prefix} Nama Lengkap wajib diisi.`); return }
+      // NIK opsional / disarankan: kosong diperbolehkan, bila diisi harus 16 digit.
       const nik = cleanImportText(cellOf(rowArray, 'NIK'))
-      if (!/^\d{16}$/.test(nik)) { errors.push(`${prefix} NIK harus 16 digit angka.`); return }
+      if (nik && !/^\d{16}$/.test(nik)) { errors.push(`${prefix} NIK harus 16 digit angka (atau kosongkan bila tidak diketahui).`); return }
       const kkNumber = cleanImportText(cellOf(rowArray, 'No. KK')).replace(/\D/g, '')
       if (kkNumber && !/^\d{16}$/.test(kkNumber)) { errors.push(`${prefix} No. KK harus 16 digit angka.`); return }
       const birthDate = dateOf('Tanggal Lahir', false)
@@ -9869,15 +9875,18 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
         elderly_screening_result: screening,
       }
 
-      const prevRow = seenNik.get(nik)
-      if (prevRow) warnings.push(`${prefix} NIK ${nik} sama dengan baris ${prevRow} — satu peserta dipakai untuk ${prevRow === i + 1 ? 'dua' : 'beberapa'} pemeriksaan.`)
-      else seenNik.set(nik, i + 2)
+      if (nik) {
+        const prevRow = seenNik.get(nik)
+        if (prevRow) warnings.push(`${prefix} NIK ${nik} sama dengan baris ${prevRow} — satu peserta dipakai untuk ${prevRow === i + 1 ? 'dua' : 'beberapa'} pemeriksaan.`)
+        else seenNik.set(nik, i + 2)
+      }
       parsed.push({ rowNum: i + 2, nik, fullName, form })
     })
 
     // NIK yang sudah ada di master peserta → pakai data lama (tampilkan peringatan).
     if (parsed.length > 0 && supabase) {
-      const niks = [...new Set(parsed.map((p) => p.nik))]
+      const niks = [...new Set(parsed.map((p) => p.nik).filter(Boolean))]
+      if (niks.length === 0) return { parsed, errors, warnings }
       try {
         let query = supabase.from('posyandu_participants').select('nik, full_name').in('nik', niks)
         if (isKader && profile?.kelurahanId) query = query.eq('kelurahan_id', profile.kelurahanId)
@@ -9956,7 +9965,19 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
           let participantId = ''
           // Cari peserta existing dengan lingkup yang sama seperti form (kader
           // dibatasi kelurahan/RW-nya); kalau belum ada, buat baru.
-          let findQuery = supabase.from('posyandu_participants').select('id').eq('nik', participantPayload.nik)
+          // NIK kosong: cocokkan peserta tanpa NIK dengan nama + tanggal lahir +
+          // posyandu yang sama agar import ulang tidak menggandakan peserta.
+          const nikValue = String(participantPayload.nik ?? '').trim()
+          let findQuery = supabase.from('posyandu_participants').select('id')
+          if (nikValue) {
+            findQuery = findQuery.eq('nik', nikValue)
+          } else {
+            findQuery = findQuery
+              .eq('nik', '')
+              .eq('full_name', participantPayload.full_name)
+            if (participantPayload.birth_date) findQuery = findQuery.eq('birth_date', participantPayload.birth_date)
+            if (participantPayload.posyandu_id) findQuery = findQuery.eq('posyandu_id', participantPayload.posyandu_id)
+          }
           if (isKader && profile.kelurahanId) findQuery = findQuery.eq('kelurahan_id', profile.kelurahanId)
           if (isKader && profile.rwId) findQuery = findQuery.eq('rw_id', profile.rwId)
           const { data: existing, error: findError } = await findQuery.limit(1)
@@ -10301,7 +10322,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                   {participantResults.map((item) => (
                     <li key={item.id}>
                       <button onClick={() => useParticipant(item)} type="button">
-                        <strong>{item.full_name}</strong> · {item.nik}
+                        <strong>{item.full_name}</strong> · {item.nik || 'NIK belum diisi'}
                         <small>{item.kk_number ? `KK ${item.kk_number} · ` : ''}{posyanduList.find((p) => p.id === item.posyandu_id)?.name ?? '-'} · {kelurahan.find((k) => k.id === item.kelurahan_id)?.name ?? '-'}</small>
                       </button>
                     </li>
@@ -10309,7 +10330,7 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 </ul>
               )}
               {participantQuery.trim().length >= 2 && participantResults.length === 0 && (
-                <small className="auth-info">Peserta tidak ditemukan — data baru akan dibuat dengan NIK ini.</small>
+                <small className="auth-info">Peserta tidak ditemukan — data baru akan dibuat.</small>
               )}
             </div>
             {selectField('patient_target', 'Sasaran Pasien', [...POSYANDU_PATIENT_TARGET_OPTIONS], '— pilih —', 'posyandu-span-3')}
@@ -10374,12 +10395,11 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
                 onChange={(e) => set('kk_number', e.target.value.replace(/\D/g, '').slice(0, 16))}
               />
             </label>
-            <label className="posyandu-span-2">NIK (16 digit)
+            <label className="posyandu-span-2">NIK (16 digit, opsional/disarankan)
               <input
                 inputMode="numeric"
                 maxLength={16}
-                required
-                placeholder="16 digit angka"
+                placeholder="16 digit angka (opsional)"
                 value={formData.nik ?? ''}
                 onChange={(e) => set('nik', e.target.value.replace(/\D/g, '').slice(0, 16))}
                 onBlur={(e) => void checkNik(e.target.value)}
@@ -10793,7 +10813,8 @@ function PosyanduPage({ profile, kelurahan, rw, rt }: { profile: UserProfile | n
             <h2>Siap menyimpan {pendingImport.length} pemeriksaan</h2>
             <p style={{ fontSize: '13px', color: 'var(--muted)', margin: '4px 0' }}>
               Satu baris = satu pemeriksaan. NIK yang sudah ada di master peserta akan memakai data peserta lama;
-              NIK baru otomatis membuat peserta baru.
+              NIK baru otomatis membuat peserta baru. NIK boleh dikosongkan (opsional / disarankan) — peserta tanpa NIK
+              dicocokkan berdasarkan nama, tanggal lahir, dan posyandu.
             </p>
             {importWarnings.length > 0 && (
               <ul style={{ margin: '8px 0', paddingLeft: '18px', fontSize: '12.5px', color: '#b45309', maxHeight: '160px', overflow: 'auto', display: 'grid', gap: '3px' }}>
